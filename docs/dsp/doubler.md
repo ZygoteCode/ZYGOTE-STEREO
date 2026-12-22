@@ -2,7 +2,8 @@
 
 Codice: [`Source/DSP/Doubler/Doubler.h`](../../Source/DSP/Doubler/Doubler.h),
 [`Doubler.cpp`](../../Source/DSP/Doubler/Doubler.cpp),
-[`DoubleVoice.h`](../../Source/DSP/Doubler/DoubleVoice.h). Convenzioni matematiche:
+[`SyncTap.h`](../../Source/DSP/Doubler/SyncTap.h) (motore 0.2),
+[`DoubleVoice.h`](../../Source/DSP/Doubler/DoubleVoice.h) (motore 0.1). Convenzioni matematiche:
 [`docs/mathematics/CONVENTIONS.md`](../mathematics/CONVENTIONS.md).
 
 ## Scopo
@@ -81,6 +82,20 @@ anticipata (a `W/4`) cade dove non si sente. Senza detune né deriva di altezza 
 modulato e non fa giunzioni. Le letture sono limitate a un ritardo minimo di 1 campione e usano l'interpolazione
 della qualità scelta (Hermite in *Eco*, *Low Latency*, *Balanced*; Lagrange 5 in *High*; Lagrange 7 in *Ultra*).
 
+**Motore 0.2: giunzioni in fase.** La posizione speculare di `DoubleVoice` ignora la forma d'onda: due pezzi fuori fase
+in dissolvenza danno un buco. `SyncVoice` cerca invece, entro ±`min(W/4, 8 ms)` dal punto d'arrivo (il lato opposto della
+finestra, a 0,6·W/2), il ritardo in cui il segnale *continua*, accordi compresi, con la ricerca per correlazione di
+`SpliceSource` ([`voice_doubler.md`](voice_doubler.md) §4). Comincia a cercare a `|ramp| = 0,35·W` chiedendo una
+correlazione di 0,97; se non la trova riprova ogni 4 ms accontentandosi via via di meno, fino a `W/2`. La dissolvenza dura
+10 ms in fase, 25 ms alla cieca, a potenza costante per la correlazione misurata. Modulazioni, livelli e pan sono
+calcolati ogni 16 campioni e interpolati. Un salto del ritardo base (Delay, Drift, Mod Depth o Seed mossi durante
+l'ascolto) si raggiunge con una giunzione, non con un salto. Il duck degli attacchi scende in 0,5 ms invece che in un
+campione.
+
+Misura (`benchmarks/instrument_doubles.py`, una voce, materiale polifonico sintetico e una voce parlata, detune −7 e
++14 cents): quota di frame di 20 ms che non somigliano più alla sorgente (correlazione sotto 0,9) da 2,9 a 1,3 %, frame
+con un buco oltre 1,5 dB da 0,53 a 0,21 %; il caso peggiore, un piano elettrico, da 3,8 % a zero. Nessuna riga peggiora.
+
 ## Livello, posizione e somma
 
 ```
@@ -157,6 +172,11 @@ Le coppie di voci di default stanno su lati opposti con detune di segno opposto.
 
 ## Verifiche automatiche
 
+- `A detuned voice on a held note: engine 0.2 splices without dips, and in tune` (`tests/Unit/DoublingTests.cpp`): buco e
+  gobba sotto 0,8 dB, meno profondi del motore 0.1, altezza entro 0,7 cents.
+- `Changing the voices, the spread or the engine, or switching on and off, does not click` e
+  `Switching a module or throwing a control from one end to the other does not click`.
+
 - `A splicing voice shifts the pitch by the requested cents` (`tests/Unit/PrimitivesTests.cpp`): una voce con
   detune −20, 10 e 25 cents su una sinusoide a 500 Hz deve misurare la frequenza attesa entro 1 Hz.
 - `Doublers are deterministic per seed and add decorrelated width` (`tests/Unit/ModuleTests.cpp`): due render con
@@ -173,13 +193,13 @@ Le coppie di voci di default stanno su lati opposti con detune di segno opposto.
   ±104 cents con detune al 200 % e deriva massima).
 - **Decisione della giunzione.** La pausa è valutata sulla sorgente attuale, mentre la voce legge un segnale di
   `base` millisecondi prima: all'inizio di una pausa la giunzione può cadere sulla coda del suono precedente.
-- **Cambio di seme in riproduzione.** Rigenera le sorgenti casuali dal nuovo seme: le derive saltano a nuovi valori
-  e il ritardo letto può avere una discontinuità.
+- **Motore 0.1, controlli mossi durante l'ascolto.** Delay, Drift, Mod Depth e Seed fanno saltare il ritardo letto (un
+  click); il motore 0.2 li raggiunge con una giunzione in fase.
 - **Capacità della linea.** Con ritardo 80 ms al 200 % più finestra e modulazione, oppure con profondità di
   modulazione a velocità molto basse (per 30 cents a 0,01 Hz servono da 220 a 345 ms di escursione), il ritardo
   richiesto supera la capacità della linea e la lettura viene saturata: la modulazione non viene più resa.
-- **Giunzione fissa.** La seconda presa è sempre in posizione speculare (`−ramp`), non scelta per somiglianza con
-  la prima.
+- **Giunzione fissa (motore 0.1).** La seconda presa è sempre in posizione speculare (`−ramp`), non scelta per
+  somiglianza con la prima.
 
 ## Riferimenti alla ricerca
 
@@ -190,8 +210,8 @@ Scelte del codice che vengono dalla ricerca:
   [research/vocal_doubling/doubling_science.md](../../research/vocal_doubling/doubling_science.md), §1.5 e §2.8
   regola 1; [research/user_complaints/taxonomy.md](../../research/user_complaints/taxonomy.md), DB-02 e DB-03;
   [research/competitors/doublers_and_meters.md](../../research/competitors/doublers_and_meters.md), §4.1;
-- linea di ritardo a due prese con dissolvenza e giunzioni preferibilmente nei silenzi, `T = W/|r − 1|`:
-  `doubling_science.md` §3.2;
+- linea di ritardo a due prese con dissolvenza e giunzioni preferibilmente nei silenzi, `T = W/|r − 1|`; salto scelto
+  massimizzando la correlazione tra le prese (motore 0.2): `doubling_science.md` §3.2;
 - relazione tra pendenza del ritardo e altezza e limite di pendenza (≤ 3 ms/s per restare sotto circa 5 cents):
   `doubling_science.md` §2.5 e §2.8 regola 3; principio P5 di `taxonomy.md` (pendenza ≤ 0,29 % di default: la deriva
   di tempo del codice resta sotto 0,141 %);
@@ -207,7 +227,5 @@ Differenze tra ricerca e codice:
   3 è 9 ms e i parametri permettono da 0 a 160 ms;
 - la ricerca propone un tetto del detune in funzione di f0 e, per strumenti a intonazione fissa, un detune di default
   di 2–6 cents (`doubling_science.md` §1.6); il codice non stima f0 e usa detune di default da 4 a 14 cents;
-- la ricerca propone di scegliere il salto della giunzione massimizzando la correlazione tra le prese (alla H949,
-  §3.2); il codice usa la posizione speculare;
 - la ricerca propone una politica esplicita per il fold-down, con un modo in cui il doppio va solo nel side
   (`doublers_and_meters.md` §4.1; `mono_foldown.md` §6.8 topologia B); il codice non la offre.

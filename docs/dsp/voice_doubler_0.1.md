@@ -1,4 +1,9 @@
-# ZYGOTE VOICE DOUBLER (ZVPI, Vocal Performance Independence)
+# ZYGOTE VOICE DOUBLER, motore 0.1
+
+> Il motore della versione 0.1, conservato bit per bit: le sessioni e i preset salvati con la 0.1 si aprono con questo
+> motore. Quello attuale è descritto in [`voice_doubler.md`](voice_doubler.md). `VocalAnalyzer` (sezione 1) è comune
+> ai due. Unica differenza dalla 0.1: riacceso durante l'ascolto, il modulo riparte da una linea di ritardo vuota (prima
+> si sentiva un click), e Tone e HPF scivolano invece di scattare.
 
 Codice: [`Source/DSP/VoiceDoubler/VoiceDoubler.h`](../../Source/DSP/VoiceDoubler/VoiceDoubler.h),
 [`VoiceDoubler.cpp`](../../Source/DSP/VoiceDoubler/VoiceDoubler.cpp); la voce a ritardo variabile è `DoubleVoice`,

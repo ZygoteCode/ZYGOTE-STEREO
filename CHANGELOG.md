@@ -2,6 +2,51 @@
 
 All notable changes to ZYGOTE STEREO. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-22
+
+The doublers, compared with the vocal doublers installed on the development machine and with real second takes, and
+rebuilt where the comparison showed a weakness. Still zero latency. Sessions and presets saved by 0.1.0 sound exactly
+as they did.
+
+### Added
+- **Voice Doubler, engine 0.2.** Doubles that perform instead of repeating. A causal pitch tracker follows the voice, and
+  each double draws, for every sung note, its own held pitch (limited so that it beats at most a few times a second
+  against the lead), an attack that settles in about 100 ms, the time of its next onset and a small level offset; per
+  phrase, a timbre and a timing offset. Pairs of voices are drawn against each other, so the tonal centre stays put.
+- **Vibrato** control: the lead's vibrato is measured, and each double plays its own depth, phase and rate on top of it.
+  0 % copies the lead's vibrato, 50 % is the style's amount.
+- **Splices in phase** in both doublers: when a detuned voice has to move back in time it lands where the waveform
+  continues (correlation search to the sample, chords included), with a crossfade of constant power for the measured
+  correlation. Version 0.1 jumped blind and could leave a dip or a rough spot.
+- Consonants are lowered *before* the double reaches them (the double's own delay is the look-ahead), and unvoiced sound
+  gets no pitch movement at all.
+- **Doubling** choice (GLOBAL page): Engine 0.2 or Engine 0.1. Sessions, presets and bundles made with 0.1.0 open with
+  Engine 0.1.
+- Two factory presets (215 in all): *Two Singers* and *Same Vibrato Double*. *Phrase-Locked Double* now locks the notes too.
+
+### Changed
+- Bass Mono *Cut* and *Fold* crossfade through the dry signal when switched while audio plays, like Routing, Quality and
+  Motion mode.
+
+### Fixed
+- Clicks while audio plays, all present in 0.1.0: switching a doubler on, moving its Tone or HPF; switching Repair or
+  Integrity off; moving Mono Amount; changing Motion mode, Routing or Quality. With Engine 0.2 also moving Delay, Drift,
+  Mod Depth, Spread or Seed and changing the number of voices (Engine 0.1 is kept as it was there).
+- The style name and *PHRASE AWARE* were cut off on the VOICE DOUBLER page.
+
+### Measured
+- 213 sessions saved by the released 0.1.0 plug-in, one per factory preset, open in 0.2.0 and render the same audio, sample
+  for sample.
+- Against four installed vocal doublers, on singers never used while developing (`docs/benchmarks/DOUBLERS.md`, names kept
+  private): zero latency, the lowest CPU, the fewest rough frames with variation on, and the only one that lowers doubled
+  consonants. Against 0.1.0: rough frames from 0.60 to 0.01 %, note-to-note pitch variation from 2 to 10 cents.
+- Real second takes, for reference: 54 pairs, 1256 notes (`benchmarks/real_doubles.py`).
+
+### Known limitations
+- No blind listening tests yet. The doubles are simulated variation, not a second take.
+- The voice engine follows one voice at a time, from 65 Hz to 1 kHz; for chords and choirs use the Doubler.
+- A preset saved by 0.2.0 is refused by 0.1.0 (it was written by a newer version).
+
 ## [0.1.0] - 2026-12-22
 
 First release. VST3 only (Windows x64), zero latency in every mode, exact identity at rest.

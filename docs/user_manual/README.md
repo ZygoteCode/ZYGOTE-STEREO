@@ -9,7 +9,7 @@ l'uscita è identica bit per bit all'ingresso.
 
 ## 1. Installazione
 
-1. Scarica `ZYGOTE-STEREO-v0.1.0-windows-x64-VST3.zip` dalla pagina delle release.
+1. Scarica `ZYGOTE-STEREO-v0.2.0-windows-x64-VST3.zip` dalla pagina delle release.
 2. Copia la cartella `ZYGOTE STEREO.vst3` in `C:\Program Files\Common Files\VST3\` (servono i diritti di
    amministratore).
 3. Fai rileggere i plug-in all'host. Configurazioni: stereo → stereo, mono → stereo (una sorgente mono allargata o
@@ -116,16 +116,28 @@ naturale casuale ma ripetibile (Drift) di tempo, micro-intonazione e livello. Mi
 valori delle voci. Mod Rate / Mod Depth aggiungono un vibrato periodico (spento di default: un LFO periodico suona da
 chorus). HPF lascia il basso all'originale; Attack Keep abbassa i doppi sugli attacchi così l'originale guida; Seed
 cambia la variazione (stesso seme, stessi doppi). Ritardi di default ≥ 10 ms: sotto, una copia suona come pettine o
-flanger.
+flanger. Il detune ogni tanto deve saltare indietro nel tempo: il motore 0.2 lo fa dove la forma d'onda continua, anche
+sugli accordi, e con quel motore tutti i controlli si possono muovere durante l'ascolto senza click.
 
 ### VOICE DOUBLER (ZVPI)
 
-Esecuzioni vocali secondarie da una sola ripresa. **Style** sceglie un profilo (15) di tempo, intonazione, livello e
-timbro. Ad ogni frase ogni voce estrae una nuova variazione, cambiata durante la pausa (Phrase Aware); ad ogni sillaba
-cantata un nuovo scarto d'intonazione (**Notes**), entrato sull'attacco dove non si sente. **Consonants** abbassa le
-consonanti nei doppi (niente "s" e "t" doppie); **Breaths** tiene fuori i respiri. Intonazione delle copie entro
-±50 cents, ritardi ≥ 10 ms. Spread al 100 % = larghezza propria dello stile. Sono variazioni simulate, non una seconda
-ripresa vera.
+Esecuzioni vocali secondarie da una sola ripresa: il plug-in segue l'altezza della voce e ogni doppio canta le stesse
+note sbagliandole a modo suo. **Style** sceglie un profilo (15).
+
+| Controllo | Che cosa varia (50 % = la quantità dello stile) |
+|---|---|
+| Notes | Da una nota cantata alla successiva: intonazione, attacco, tempo, livello. A 0 % ogni frase ha un solo scarto. |
+| Vibrato | Quanto il vibrato di ogni doppio è suo: profondità, fase, velocità. A 0 % è quello della voce guida (un raddoppio più "chorus"), a 100 % sono altri cantanti. Solo motore 0.2. |
+| Pitch | Lo scarto per frase e la deriva lenta sulle vocali tenute. |
+| Timing | Quanto i doppi arrivano in momenti diversi, per frase e per nota. |
+| Timbre | Differenza di timbro tra le voci. |
+| Consonants | Abbassa le consonanti nei doppi, in anticipo: niente "s" e "t" doppie. |
+| Breaths | Tiene i respiri fuori dai doppi. |
+| PHRASE AWARE | Nuova variazione a ogni frase, cambiata nella pausa. |
+
+Intonazione delle copie entro ±50 cents, e su una nota tenuta mai più di pochi battimenti al secondo con la guida;
+ritardi ≥ 10 ms. Spread al 100 % = larghezza propria dello stile. Sono variazioni simulate, non una seconda ripresa
+vera.
 
 ### MOTION
 
@@ -142,6 +154,7 @@ ammorbiditi (niente click). Tremolo e auto-pan abbassano il livello medio, anche
 | Bass Mono | **Cut**: toglie il side sotto Mono Below; il fold-down mono resta identico. **Fold**: ripiega la banda bassa nel centro conservando l'energia; se il basso è in antifase (side più forte del mid di 3 dB per 0,4 s) prende il side: un basso che Cut cancellerebbe torna nel mono. |
 | SAFETY CLIP / Ceiling | Clip morbido verso il ceiling (lineare fino a 1,5 dB sotto), latenza zero. Protezione, non un limiter da mastering. |
 | ASCE | **Assist**: suggerimenti da applicare. **Auto**: i difetti rilevati si correggono da soli finché durano (Fold dei bassi, guardiano, polarità, ribilanciamento, soffitto del side) e si sommano alle tue impostazioni senza indebolirle. |
+| Doubling | Motore dei due doubler. **Engine 0.2**: giunzioni in fase, doppi vocali con note e vibrato propri. **Engine 0.1**: il suono della prima versione. Le sessioni e i preset salvati con la 0.1 si aprono con il motore 0.1 e suonano identici; scegli 0.2 per aggiornarli. Cambiarlo durante l'ascolto dissolve i doppi in 30 ms. |
 | RESET LUFS | Riparte con la loudness integrata (ingresso e uscita). |
 
 Input, Output, SWAP, SAFETY CLIP e Ceiling non sono salvati nei preset (dipendono dal collegamento e dalla
@@ -152,7 +165,8 @@ protezione della sessione); undo e A/B non toccano Input, Output e SWAP.
 - **Allargare una voce mono senza rovinare il mono.** Width Mode *Spectral* o *Decorrelate*, Width 130–170 %, Trans
   Guard 50–100 %. Controlla MONITOR > Mono: deve suonare come il bypass.
 - **Raddoppiare una voce.** VOICE DOUBLER acceso, stile *Natural Double*, Mix 40–50 %, Consonants ≥ 60 %. Usa AUTO
-  GAIN per confrontare.
+  GAIN per confrontare. Se i doppi suonano "chorus", alza Vibrato e Notes; se scappano troppo, passa a *Tight Double* o
+  abbassa Timing.
 - **Mastering.** Mono Below 80–120 Hz, Width 105–120 % Spectral, Integrity 50 % con Corr Floor 0,1–0,2. Guarda il
   *mono gap* nel report: non deve peggiorare rispetto all'ingresso.
 - **Riparare una registrazione.** ASCE *Auto*, oppure guarda le rilevazioni nel report e applica i suggerimenti.
@@ -162,7 +176,7 @@ protezione della sessione); undo e A/B non toccano Input, Output e SWAP.
 
 ## 5. Preset
 
-213 preset di fabbrica in 10 categorie (Vocal Imaging, Voice Doubling, Backing Vocals, Instrument Imaging, Stereo
+215 preset di fabbrica in 10 categorie (Vocal Imaging, Voice Doubling, Backing Vocals, Instrument Imaging, Stereo
 Repair, Mastering, Creative Stereo, Doubling & Ensemble, Utility, Genre). Ognuno dichiara sorgente, risultato
 atteso, intensità, limiti e come confrontarlo a parità di livello; ognuno è stato verificato in modo oggettivo
 (`docs/validation/PRESETS.md`), e i preset di riparazione anche sul difetto che correggono. I preset utente sono file
@@ -181,6 +195,6 @@ moduli accesi e dalla qualità: tabella in `docs/benchmarks/CPU.md`.
   di ogni decorrelatore, documentato da Gerzon): con larghezze estreme può sentirsi un suono "phasey".
 - Haas cambia sempre il fold-down mono.
 - Rebalance non distingue un elemento non correlato forte su un solo lato da un'immagine spostata.
-- I doppi sono simulati: passaggi molto veloci si impastano; il Voice Doubler riconosce le sillabe solo da attacchi
-  sonori (note legate senza consonante non vengono separate).
+- I doppi sono simulati: passaggi molto veloci si impastano. Il Voice Doubler segue una voce sola (da 65 Hz a 1 kHz di
+  fondamentale): su un coro o un accordo usa il DOUBLER.
 - Crossover a fase minima (compensati); nessuna fase lineare, nessun lookahead: è il prezzo della latenza zero.

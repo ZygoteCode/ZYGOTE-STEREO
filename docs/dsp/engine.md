@@ -38,6 +38,11 @@ fine del blocco: SDDE, ASCE Auto, telemetria
 Internamente tutto è in doppia precisione; ingresso e uscita sono `float`. Ogni commutazione (guadagni, mix, bypass,
 formati, scambio, limitatore) è una rampa lineare di 20 ms.
 
+**Cambi di struttura.** Topologia, qualità, modo di Motion e modo del bass mono cambiano *di che cosa è fatta* la catena,
+non una quantità: durante l'ascolto il segnale elaborato si dissolve verso il secco in 8 ms, il cambio avviene lì, poi
+torna in 8 ms. A flusso fermo, o se la catena è neutra, il cambio è immediato. Un modulo dei doppi riacceso durante
+l'ascolto riparte da una linea di ritardo vuota, con l'ingresso che vi entra in 10 ms (`LineEntry`).
+
 ## 1. Bus, formati d'ingresso e d'uscita
 
 **Bus** (`PluginProcessor`): stereo → stereo, mono → stereo (il canale viene copiato sul destro), mono → mono (la
@@ -54,7 +59,8 @@ confronto A/B (`isMonitoringParameter`, `isExcludedFromPresets`).
 
 ## 2. Topologie
 
-`Routing` sceglie l'ordine dei moduli e la sorgente dei doppi. "Doppi" indica `Doubler` seguito da `VoiceDoubler`:
+`Routing` sceglie l'ordine dei moduli e la sorgente dei doppi. "Doppi" indica `Doubler` seguito dal doubler vocale
+(`VocalPerformer`, oppure `VoiceDoubler` con il motore 0.1; ne suona uno solo):
 ricevono la stessa coppia sorgente e sommano le loro copie nello stesso accumulatore, che viene poi aggiunto al
 percorso principale.
 
@@ -162,6 +168,7 @@ correzione).
 | Safety Clip (`ceilingOn`) | on/off | off | escluso dai preset |
 | Ceiling (`ceiling`) | −12…0 dBFS | −0,3 dBFS | escluso dai preset |
 | ASCE (`asceMode`) | Assist, Auto | Assist | |
+| Doubling Engine (`doublingEngine`) | Engine 0.1, Engine 0.2 | Engine 0.2 | dalla 0.2; assente in sessioni e preset della 0.1, che si aprono con il motore 0.1 (`params::valueForOlderFile`) |
 
 Con tutti i parametri al default il motore è un'identità esatta.
 

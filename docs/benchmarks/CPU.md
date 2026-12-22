@@ -1,5 +1,9 @@
 # Costo di CPU
 
+> **Misure della versione 0.1.0**, non ancora ripetute per la 0.2.0. Della 0.2.0 è misurato solo il costo di un doppio
+> vocale, nel [confronto con gli altri doubler](DOUBLERS.md): 9–10 ms di CPU per secondo di audio contro gli 11–12 della
+> 0.1.0.
+
 Generato con `Tools/PerfTool` (`zystereo_perf modules 10` e `zystereo_perf 6`) sulla build Release, Windows x64. Il
 carico è il **tempo di CPU del thread** che elabora diviso per la durata dell'audio (miglior risultato di tre prove):
 a differenza del tempo reale non cresce se altri processi occupano la macchina. La risoluzione del timer di Windows è

@@ -1,6 +1,6 @@
 # ZSIA — ZYGOTE Spatial Intelligence Architecture
 
-Documento di architettura di ZYGOTE STEREO v0.1. Descrive i sottosistemi, dove stanno nel codice, cosa fanno davvero
+Documento di architettura di ZYGOTE STEREO v0.2. Descrive i sottosistemi, dove stanno nel codice, cosa fanno davvero
 in questa versione e cosa resta da fare. Convenzioni matematiche: `docs/mathematics/CONVENTIONS.md`.
 
 ## Principio
@@ -24,19 +24,19 @@ ingresso ─ guadagno ─ decodifica M/S (opz.) ─ scambio L/R (opz.) ─┬─
 SDDE confronta SPAE ingresso e uscita ─ SIR (rapporto) ─ ASCE: Assist (suggerimenti) o Auto (correzioni) ◄─┘
 ```
 
-Latenza: zero in ogni modo della v0.1. Nessuna allocazione, lock o I/O nel thread audio (test
+Latenza: zero in ogni modo. Nessuna allocazione, lock o I/O nel thread audio (test
 `process() does not allocate, with every module on`).
 
 ## I dieci sottosistemi
 
-| Sottosistema | Codice | Stato v0.1 |
+| Sottosistema | Codice | Stato v0.2 |
 |---|---|---|
 | SPAE — Spatial Perception Analysis Engine | `Source/DSP/Analysis/StereoAnalyzer.*`, `Loudness.h` | Banco di 6 bande Linkwitz-Riley (150, 500, 1500, 4000, 10000 Hz), momenti del secondo ordine per banda su due scale (0,3 s e 3 s), correlazione, bilancio, larghezza S/M, rapporto mono, asse principale e dispersione della matrice di covarianza, attività di attacco del mid. Loudness BS.1770-4 (momentary, short-term, integrata con gating) dello stereo **e del suo fold-down mono**, con la differenza tra i due ("mono gap", che BS.1770 da solo non vede); true peak con interpolazione 4x. |
 | SDDE — Spatial Defect Detection Engine | `Source/DSP/Analysis/DefectDetector.h` | Otto rilevatori con confidenza e isteresi (1 s sopra 0,6 / 1 s sotto 0,3): immagine fuori centro, side nei bassi, correlazione negativa, polarità invertita, side più forte del mid, perdita di fold-down mono (uscita contro ingresso, per banda), immagine instabile, larghezza artificiale. Correlazione negativa e polarità devono essere confermate sopra 150 Hz: un basso in antifase è diagnosticato come side nei bassi, non come canale invertito. |
 | SFRE — Spatial Field Reconstruction | `Source/DSP/StereoRepair/Repair.*` | Ri-centratura per banda (asse principale, pesata sulla coerenza della banda: nessuna correzione dove non c'è un'immagine coerente), recupero del centro (parte del side coerente col mid), soffitto del side, polarità (automatica solo se confermata sopra 250 Hz), allineamento del ritardo (GCC-PHAT). Le modalità Transparent / Natural / Controlled / Aggressive / Restoration / Mastering della specifica sono per ora intensità dei preset, non modalità del motore. |
 | ASCE — Adaptive Spatial Correction | `Source/Utilities/Advisor.h`, `StereoEngine::effectiveParameters()` | **Assist**: regole esplicite che leggono le rilevazioni e propongono modifiche con la misura che le ha fatte scattare; nulla si applica senza APPLY (un passo annullabile). **Auto**: le correzioni entrano da sole mentre il difetto è misurato (salita circa 1 s, discesa circa 3 s, 10 s di mantenimento per i difetti misurati sull'uscita) e si sommano alle impostazioni dell'utente senza mai indebolirle: Fold dei bassi a 120 Hz, guardia d'integrità con pavimento adatto alla causa, polarità automatica, ribilanciamento, soffitto del side. Un'immagine in movimento non viene mai corretta. |
 | SIE / MIG — Spatial Integrity Engine, Mono Integrity Guardian | `Source/DSP/Spatial/IntegrityGuard.h` | Bass mono a fase coerente (mid e side attraverso lo stesso all-pass), in modalità **Cut** (il fold-down mono non cambia) o **Fold** (la banda bassa entra nel centro conservando l'energia: un basso in antifase, che Cut cancellerebbe, torna nel mono); pavimento di correlazione (limitatore del side, il fold-down mono non cambia). |
-| SRM — Spatial Reconstruction Memory | rampe, inviluppi e isteresi nei moduli | Medie a due scale, isteresi delle rilevazioni, rampe di 20–300 ms su ogni guadagno, cambi di variazione del Voice Doubler solo nelle pause. |
+| SRM — Spatial Reconstruction Memory | rampe, inviluppi e isteresi nei moduli | Medie a due scale, isteresi delle rilevazioni, rampe di 20–300 ms su ogni guadagno; il Voice Doubler ricorda altezza, note, vibrato e consonanti in una traccia di controllo datata sul segnale (1,28 s), che ogni doppio legge nel punto in cui sta suonando. |
 | SECM — Spatial Effect Coordination Matrix | `Source/DSP/Engine/StereoEngine.cpp` | Coordinamento per posizione: il MIG lavora sull'uscita di tutti i moduli (anche i doppi), quindi limita il side complessivo qualunque modulo lo produca. Una matrice di interazione configurabile non c'è ancora. |
 | SRE — Spatial Reconstruction Engine (multi-path) | `Source/DSP/Engine/StereoEngine.cpp` | Quattro topologie: Repair > Imager > Shaper > Doublers, Repair > Doublers > Imager > Shaper, Doublers per primi, doppi in parallelo dal segnale secco. Il grafo libero di nodi della specifica (split L/R, M/S, multibanda, nodi con mix e solo) è lavoro futuro. |
 | SAM — Spatial Artifact Monitor | `UI/Scope.*`, `StereoAnalyzer` | Ascolto di originale, elaborato (delta), solo side, solo mid, fold-down mono, singolo canale; misura per banda della perdita di fold-down; spettri M/S e L/R; **mappa pan × frequenza** con larghezza = decorrelazione e colore = rischio mono (rosso dove il fold-down perde quella frequenza), ingresso sovrapposto. Prevenzione: guardia dei transienti nella decorrelazione (meno sbavatura sugli attacchi). |
@@ -56,11 +56,12 @@ Latenza: zero in ogni modo della v0.1. Nessuna allocazione, lock o I/O nel threa
 | Globale | ingresso e uscita L/R o M/S, scambio L/R, clip di sicurezza, modalità ASCE | `Source/DSP/Engine/StereoEngine.cpp` |
 | Monitoraggio | 8 uscite d'ascolto con dissolvenza di 20 ms | `Source/DSP/Monitoring/Monitor.h` |
 
-## Cosa la v0.1 non fa (ancora)
+## Cosa la v0.2 non fa (ancora)
 
 - Nessun modello ML: ogni decisione è DSP deterministico (la specifica chiede di provare prima che il DSP non basti).
-- Nessun lookahead e nessuna latenza: le funzioni che ne trarrebbero vantaggio (ancoraggio dei transienti, consonanti
-  dei doppi) usano rilevatori causali. È una scelta: latenza zero in ogni modalità.
+- Nessun lookahead e nessuna latenza: le funzioni che ne trarrebbero vantaggio (ancoraggio dei transienti) usano
+  rilevatori causali. I doppi fanno eccezione senza costare latenza: il loro ritardo naturale (almeno 10 ms) è già
+  look-ahead. È una scelta: latenza zero in ogni modalità.
 - Nessun crossover a fase lineare: Linkwitz-Riley a fase minima con compensazione all-pass (somma piatta, fase ruotata
   attorno ai crossover solo quando la banda è usata). La fase lineare porterebbe latenza e pre-ringing.
 - Nessun grafo di routing libero (quattro topologie fisse); nessuna stima del ritardo o della fase per banda.
