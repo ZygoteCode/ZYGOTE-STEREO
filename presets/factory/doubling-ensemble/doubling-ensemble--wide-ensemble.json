@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Ensemble",
   "category": "Doubling & Ensemble",
   "description": "Four hard-spread voices.",
@@ -34,6 +34,7 @@
     "voicePan1": -1,
     "voicePan2": 1,
     "voicePan3": -0.9,
-    "voicePan4": 0.9
+    "voicePan4": 0.9,
+    "doublingEngine": "Engine 0.2"
   }
 }

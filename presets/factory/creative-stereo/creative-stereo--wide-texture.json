@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Texture",
   "category": "Creative Stereo",
   "description": "Spectral width with a bright side.",

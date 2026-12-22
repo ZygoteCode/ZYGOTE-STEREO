@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Pop Bus",
   "category": "Genre",
   "description": "Pop bus starting point: width 130 % (Spectral), mono below 110 Hz, centre focus 30 %, side tilt +2 dB.",

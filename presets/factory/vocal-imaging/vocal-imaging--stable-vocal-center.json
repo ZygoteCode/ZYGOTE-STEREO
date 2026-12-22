@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stable Vocal Center",
   "category": "Vocal Imaging",
   "description": "Keeps attacks centred and lets only tails widen: a lead that never wobbles.",

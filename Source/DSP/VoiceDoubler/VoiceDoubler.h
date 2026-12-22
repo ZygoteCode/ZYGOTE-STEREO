@@ -4,6 +4,7 @@
 #include "DSP/Core/Filters.h"
 #include "DSP/Core/Modulation.h"
 #include "DSP/Doubler/DoubleVoice.h"
+#include "DSP/Doubler/SourceEq.h"
 #include "DSP/Engine/Parameters.h"
 
 #include <array>
@@ -91,7 +92,8 @@ class VoiceDoubler
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void setParameters (const StereoParameters& p) noexcept;
+    /** midStream: audio has been running; a module switched on now fades its source into the empty line. */
+    void setParameters (const StereoParameters& p, bool midStream = false) noexcept;
     [[nodiscard]] bool isActive() const noexcept { return active; }
 
     void process (double l, double r, double& outL, double& outR) noexcept;
@@ -114,9 +116,9 @@ private:
 
     VocalAnalyzer analyzer;
     DelayLine line;
-    Svf hpf;
-    Biquad toneLow, toneHigh, consonantShelf;
-    double appliedHpf = -1.0, appliedTone = 1.0e9;
+    LineEntry entry;
+    SourceEq eq;
+    Biquad consonantShelf;
     double consonantDb = 0.0, appliedConsonantDb = 1.0e9, aConsAttack = 0.0, aConsRelease = 0.0;
     double sourceGain = 1.0, sourceTarget = 1.0, aSourceGain = 0.0;
     static constexpr int kControl = 16;

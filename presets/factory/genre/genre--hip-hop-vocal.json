@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Hip-Hop Vocal",
   "category": "Genre",
   "description": "Hip-Hop vocal: Tight Double profile, 2 doubles, with a focused, dry centre.",
@@ -36,6 +36,7 @@
     "centerFocus": 0.3,
     "integrity": 0.3,
     "correlationFloor": 0.1,
-    "monoBelow": 120
+    "monoBelow": 120,
+    "doublingEngine": "Engine 0.2"
   }
 }

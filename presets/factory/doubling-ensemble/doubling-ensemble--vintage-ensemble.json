@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Vintage Ensemble",
   "category": "Doubling & Ensemble",
   "description": "Darker voices, slow vibrato, 1970s ensemble flavour.",
@@ -30,6 +30,7 @@
     "doublerTone": -0.5,
     "doublerHpf": 120.0,
     "doublerAttack": 0.5,
-    "doublerSeed": 1
+    "doublerSeed": 1,
+    "doublingEngine": "Engine 0.2"
   }
 }

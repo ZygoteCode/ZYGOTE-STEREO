@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Vocal Air Spread",
   "category": "Vocal Imaging",
   "description": "Six bands: only the air band (above 10 kHz) is widened.",

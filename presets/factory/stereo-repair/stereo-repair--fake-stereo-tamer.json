@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Fake Stereo Tamer",
   "category": "Stereo Repair",
   "description": "Calms an old fake-stereo (Haas/comb) master: side ceiling and mono bass.",

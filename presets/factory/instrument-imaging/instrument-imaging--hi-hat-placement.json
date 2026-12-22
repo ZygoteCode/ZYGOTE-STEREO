@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Hi-Hat Placement",
   "category": "Instrument Imaging",
   "description": "Moves the centre of a hi-hat track to one side, width kept.",

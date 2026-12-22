@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Brass Spread",
   "category": "Instrument Imaging",
   "description": "Brass section widened in the mids, focus kept.",

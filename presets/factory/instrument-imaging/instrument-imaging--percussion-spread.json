@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Percussion Spread",
   "category": "Instrument Imaging",
   "description": "Percussion widened above 500 Hz.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Doubles Keep Breaths",
   "category": "Voice Doubling",
   "description": "Natural doubles that keep the breaths (for breathy, intimate styles).",
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 3,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

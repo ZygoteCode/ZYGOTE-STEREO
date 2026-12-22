@@ -35,6 +35,8 @@ public:
         aUp = onePoleCoefficient (0.250, fs);
         fade.prepare (fs, 0.02);
         selectFade.prepare (fs, 0.10);
+        lowAmount.prepare (fs, 0.02);
+        lowAmount.reset (1.0);
         aFold = onePoleCoefficient (0.300, fs);
         aMakeup = onePoleCoefficient (0.200, fs);
         reset();
@@ -68,7 +70,7 @@ public:
             splitM.setFrequency (crossoverHz, fs);
             splitS.setFrequency (crossoverHz, fs);
         }
-        monoAmount_ = clamp01 (monoAmount);
+        glideTo (lowAmount, clamp01 (monoAmount), fade.value() == 0.0 && ! fade.isSmoothing());
         fade.setTarget (bassMonoOn ? 1.0 : 0.0);
     }
 
@@ -79,6 +81,7 @@ public:
         if (f > 0.0 || fade.isSmoothing())
         {
             double ml, mh, sl, sh;
+            const double a = lowAmount.next();
             splitM.split (m, ml, mh);
             splitS.split (s, sl, sh);
             double lowM = ml;
@@ -98,9 +101,9 @@ public:
                 const double selected = (1.0 - t) * eLowM + t * eLowS;
                 const double target = selected > 1.0e-14 ? std::clamp (std::sqrt ((eLowM + eLowS) / selected), 1.0, kMaxMakeup) : 1.0;
                 makeup = target + aMakeup * (makeup - target);
-                lowM = ml + monoAmount_ * (makeup * ((1.0 - t) * ml + t * sl) - ml);
+                lowM = ml + a * (makeup * ((1.0 - t) * ml + t * sl) - ml);
             }
-            const double m2 = lowM + mh, s2 = sh + (1.0 - monoAmount_) * sl;
+            const double m2 = lowM + mh, s2 = sh + (1.0 - a) * sl;
             m += f * (m2 - m);
             s += f * (s2 - s);
         }
@@ -118,9 +121,13 @@ public:
             gain = target + a * (gain - target);
             s *= gain;
         }
-        else
+        else if (gain < 1.0)
         {
-            gain = 1.0;
+            // Switched off: back to unity over 20 ms, not in one step.
+            gain = 1.0 + aDown * (gain - 1.0);
+            if (gain > 1.0 - 1.0e-6)
+                gain = 1.0;
+            s *= gain;
         }
     }
 
@@ -140,7 +147,7 @@ public:
 
 private:
     double fs = 48000.0, aPower = 0.0, aDown = 0.0, aUp = 0.0;
-    double amount = 0.0, ratioMax = 1.0, crossoverHz = -1.0, monoAmount_ = 1.0;
+    double amount = 0.0, ratioMax = 1.0, crossoverHz = -1.0;
     bool bassMonoOn = false, fold = false;
     LinkwitzRiley4 splitM, splitS;
     // Fold
@@ -148,7 +155,7 @@ private:
     double aFold = 0.0, aMakeup = 0.0, eLowM = 0.0, eLowS = 0.0, switchTimer = 0.0, makeup = 1.0;
     bool useSide = false;
     LinearSmoother selectFade;
-    LinearSmoother fade;
+    LinearSmoother fade, lowAmount;
     double eM = 0.0, eS = 0.0, gain = 1.0;
 };
 

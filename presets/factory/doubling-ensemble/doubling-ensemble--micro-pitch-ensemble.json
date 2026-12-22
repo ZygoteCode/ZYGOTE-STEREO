@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Micro-Pitch Ensemble",
   "category": "Doubling & Ensemble",
   "description": "Classic micro-pitch widening: two voices at -9/+9 cents, short delays.",
@@ -32,6 +32,7 @@
     "doublerAttack": 0.5,
     "doublerSeed": 1,
     "voiceDetune1": -9,
-    "voiceDetune2": 9
+    "voiceDetune2": 9,
+    "doublingEngine": "Engine 0.2"
   }
 }

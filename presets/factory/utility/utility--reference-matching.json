@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Reference Matching",
   "category": "Utility",
   "description": "Neutral settings with AUTO GAIN on, for level-matched comparisons.",

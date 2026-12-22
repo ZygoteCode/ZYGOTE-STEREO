@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Side Reduction",
   "category": "Stereo Repair",
   "description": "Side compressed above -6 dB S/M.",

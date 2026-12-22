@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Full Mono",
   "category": "Utility",
   "description": "Folds the signal to mono.",

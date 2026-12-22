@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Analyzer Only",
   "category": "Utility",
   "description": "Neutral: an exact identity; use the scope, meters and report.",

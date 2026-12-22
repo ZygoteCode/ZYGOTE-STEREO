@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Subtle Master Width",
   "category": "Mastering",
   "description": "Classic side +1.5 dB above 2 kHz only.",

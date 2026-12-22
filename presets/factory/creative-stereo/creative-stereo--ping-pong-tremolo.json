@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Ping-Pong Tremolo",
   "category": "Creative Stereo",
   "description": "Tremolo, synced to 1/8, square LFO.",

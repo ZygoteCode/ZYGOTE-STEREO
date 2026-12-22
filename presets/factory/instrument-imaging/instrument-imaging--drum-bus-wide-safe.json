@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Drum Bus Wide Safe",
   "category": "Instrument Imaging",
   "description": "Drum bus widened only between the hits: transient guard at 100 %, mono kick.",

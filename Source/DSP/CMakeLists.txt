@@ -7,6 +7,7 @@ add_library(zygote_stereo_dsp STATIC
     StereoRepair/Repair.cpp
     Doubler/Doubler.cpp
     VoiceDoubler/VoiceDoubler.cpp
+    VoiceDoubler/VocalPerformer.cpp
 )
 target_include_directories(zygote_stereo_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 zygote_apply_compiler_options(zygote_stereo_dsp)

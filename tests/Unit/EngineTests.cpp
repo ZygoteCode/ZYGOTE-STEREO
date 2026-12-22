@@ -76,7 +76,8 @@ TEST_CASE ("Default parameters are an exact identity", "[engine][identity]")
 TEST_CASE ("Output does not depend on the block size", "[engine][blocks]")
 {
     const double fs = 48000.0;
-    const auto p = everything();
+    auto p = everything();
+    p.doublingEngine = GENERATE (DoublingEngine::V01, DoublingEngine::V02);
     const auto inL = noise ((int) fs, 3), inR = noise ((int) fs, 4);
     std::vector<float> refL = inL, refR = inR;
     {
@@ -104,7 +105,8 @@ TEST_CASE ("Output does not depend on the block size", "[engine][blocks]")
 TEST_CASE ("process() does not allocate, with every module on", "[engine][realtime]")
 {
     const double fs = 48000.0;
-    const auto p = everything();
+    auto p = everything();
+    p.doublingEngine = GENERATE (DoublingEngine::V01, DoublingEngine::V02);
     StereoEngine e;
     e.setParameters (p);
     e.prepare (fs, 512);
@@ -132,6 +134,7 @@ TEST_CASE ("Extreme settings and signals stay finite", "[engine][robustness]")
     p.doublerDetuneScale = 2.0;
     p.motionDepth = 1.0;
     p.motionShape = 3;
+    p.doublingEngine = GENERATE (DoublingEngine::V01, DoublingEngine::V02);
     for (int signal = 0; signal < 4; ++signal)
     {
         StereoEngine e;

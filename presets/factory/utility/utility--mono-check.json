@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Mono Check",
   "category": "Utility",
   "description": "Neutral settings for checking the mono fold-down: set MONITOR to Mono.",

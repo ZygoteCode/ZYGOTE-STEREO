@@ -132,8 +132,12 @@ namespace
             { "shaper", [] (StereoParameters& p) { p.shaperOn = true; p.centerFocus = 0.3; p.sideTiltDb = 3.0; p.depth = 0.4; } },
             { "doubler, 2 voices", [] (StereoParameters& p) { p.doublerOn = true; p.doublerVoices = 2; } },
             { "doubler, 8 voices", [] (StereoParameters& p) { p.doublerOn = true; p.doublerVoices = 8; } },
+            { "doubler, 2 voices, engine 0.1", [] (StereoParameters& p) { p.doublerOn = true; p.doublerVoices = 2; p.doublingEngine = DoublingEngine::V01; } },
+            { "doubler, 8 voices, engine 0.1", [] (StereoParameters& p) { p.doublerOn = true; p.doublerVoices = 8; p.doublingEngine = DoublingEngine::V01; } },
             { "voice doubler, 2 voices", [] (StereoParameters& p) { p.vocalOn = true; p.vocalVoices = 2; } },
             { "voice doubler, 8 voices", [] (StereoParameters& p) { p.vocalOn = true; p.vocalVoices = 8; } },
+            { "voice doubler, 2 voices, engine 0.1", [] (StereoParameters& p) { p.vocalOn = true; p.vocalVoices = 2; p.doublingEngine = DoublingEngine::V01; } },
+            { "voice doubler, 8 voices, engine 0.1", [] (StereoParameters& p) { p.vocalOn = true; p.vocalVoices = 8; p.doublingEngine = DoublingEngine::V01; } },
             { "motion, width LFO", [] (StereoParameters& p) { p.motionOn = true; p.motionMode = MotionMode::WidthLfo; } },
         };
         std::printf ("| module (Balanced, 48 kHz, block 256) | real-time load (%%) |\n|---|---|\n");

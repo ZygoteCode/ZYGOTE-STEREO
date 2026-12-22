@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Ultra Wide",
   "category": "Creative Stereo",
   "description": "Maximum Haas width with the guard: as wide as stereo gets.",

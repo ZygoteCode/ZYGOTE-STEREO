@@ -7,6 +7,7 @@ add_executable(zystereo_tests
     Unit/EngineTests.cpp
     Unit/ModuleTests.cpp
     Unit/AnalysisTests.cpp
+    Unit/DoublingTests.cpp
 )
 target_include_directories(zystereo_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(zystereo_tests PRIVATE zygote_stereo_dsp Catch2::Catch2WithMain)

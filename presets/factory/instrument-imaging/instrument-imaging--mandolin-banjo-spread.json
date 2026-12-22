@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Mandolin & Banjo Spread",
   "category": "Instrument Imaging",
   "description": "Bright plucked strings widened above 1 kHz, attacks centred.",

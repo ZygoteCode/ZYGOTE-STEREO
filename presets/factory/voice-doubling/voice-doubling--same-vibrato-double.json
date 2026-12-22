@@ -1,0 +1,38 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 2,
+  "name": "Same Vibrato Double",
+  "category": "Voice Doubling",
+  "description": "Tight doubles that keep the lead's vibrato exactly: a layer rather than another singer.",
+  "intendedSource": "Lead vocal with vibrato (mono)",
+  "expectedBehavior": "A locked layer around the lead",
+  "intensity": "subtle",
+  "processingMode": "ZVPI",
+  "limitations": "Reads as one voice, thicker.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Tight Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.4,
+    "vocalSpread": 0.85,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 22,
+    "vocalPhrase": true,
+    "vocalVibrato": 0.0,
+    "doublingEngine": "Engine 0.2"
+  }
+}

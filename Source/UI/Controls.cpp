@@ -1,5 +1,7 @@
 #include "UI/Controls.h"
 
+#include <algorithm>
+
 namespace zygote::ui
 {
 Knob::Knob (juce::AudioProcessorValueTreeState& state, const char* parameterId, const juce::String& name,
@@ -96,10 +98,23 @@ ModulePanel::~ModulePanel()
     enable.button.removeListener (this);
 }
 
-void ModulePanel::addCell (juce::Component& c)
+void ModulePanel::addCell (juce::Component& c, int span)
 {
     cells.push_back (&c);
+    spans.push_back (juce::jlimit (1, columns, span));
     addAndMakeVisible (c);
+    refreshDim();
+}
+
+void ModulePanel::setCellActive (juce::Component& c, bool isActive)
+{
+    const auto it = std::find (inactive.begin(), inactive.end(), &c);
+    if (isActive == (it == inactive.end()))
+        return;
+    if (isActive)
+        inactive.erase (it);
+    else
+        inactive.push_back (&c);
     refreshDim();
 }
 
@@ -107,7 +122,7 @@ void ModulePanel::refreshDim()
 {
     const bool on = enable.button.getToggleState();
     for (auto* c : cells)
-        c->setAlpha (on ? 1.0f : 0.45f);
+        c->setAlpha (on && std::find (inactive.begin(), inactive.end(), c) == inactive.end() ? 1.0f : 0.45f);
     repaint();
 }
 
@@ -136,11 +151,21 @@ void ModulePanel::resized()
     const int n = (int) cells.size();
     if (n == 0)
         return;
-    const int rows = (n + columns - 1) / columns;
-    const int cw = r.getWidth() / columns;
-    const int rh = r.getHeight() / juce::jmax (1, rows);
-    for (int i = 0; i < n; ++i)
-        cells[(std::size_t) i]->setBounds (r.getX() + (i % columns) * cw, r.getY() + (i / columns) * rh, cw, rh);
+    std::vector<juce::Point<int>> places; // column and row of each cell
+    int column = 0, row = 0;
+    for (int span : spans)
+    {
+        if (column + span > columns)
+        {
+            column = 0;
+            ++row;
+        }
+        places.push_back ({ column, row });
+        column += span;
+    }
+    const int cw = r.getWidth() / columns, rh = r.getHeight() / (row + 1);
+    for (std::size_t i = 0; i < cells.size(); ++i)
+        cells[i]->setBounds (r.getX() + places[i].x * cw, r.getY() + places[i].y * rh, cw * spans[i], rh);
 }
 
 //==================================================================================================

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Overheads Open",
   "category": "Instrument Imaging",
   "description": "Drum overheads widened above 1 kHz, attacks centred.",

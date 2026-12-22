@@ -9,25 +9,27 @@ namespace zygote::presets
 /** Versioned, human-readable preset files (docs/user_manual/README.md, "Presets").
 
     {
-      "schema": "zygote-stereo-preset", "schemaVersion": 1,
+      "schema": "zygote-stereo-preset", "schemaVersion": 2,
       "name": "...", "category": "...", "description": "...", "intendedSource": "...",
       "expectedBehavior": "...", "limitations": "...", "author": "...", "version": "1.0.0",
       "parameters": { "<parameter id>": <value in the parameter's natural unit>, "mode": "<Mode name>" }
     }
 
     Parameters missing from a file take their default value, so presets stay valid when new
-    parameters are added. Unknown keys are ignored. Values are clamped by the parameter range. */
+    parameters are added; a preset saved by version 0.1 (schemaVersion 1) keeps the doubling engine it was
+    made with (params::valueForOlderFile). Unknown keys are ignored. Values are clamped by the parameter range. */
 struct PresetInfo
 {
     juce::String key;          // "factory:<name>" or "user:<file name>"
     juce::String name, category, description, intendedSource, expectedBehavior, limitations;
+    int schemaVersion = 1;
     bool factory = false;
     juce::File file;           // user presets
     juce::String json;         // factory presets (embedded text)
 };
 
 inline constexpr const char* kSchemaName = "zygote-stereo-preset";
-inline constexpr int kSchemaVersion = 1;
+inline constexpr int kSchemaVersion = 2;
 /** Bundle: { "schema": "zygote-stereo-bundle", "schemaVersion": 1, "presets": [ <preset>, ... ] },
     file extension .zgbundle. */
 inline constexpr const char* kBundleSchemaName = "zygote-stereo-bundle";

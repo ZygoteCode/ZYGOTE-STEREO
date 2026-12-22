@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Layered Vocal",
   "category": "Voice Doubling",
   "description": "Three layered secondary performances. Consonants are tamed in the doubles and breaths kept out.",
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 1,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

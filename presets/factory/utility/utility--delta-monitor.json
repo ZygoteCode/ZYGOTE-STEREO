@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Delta Monitor",
   "category": "Utility",
   "description": "Neutral settings for delta listening of the processing you add.",

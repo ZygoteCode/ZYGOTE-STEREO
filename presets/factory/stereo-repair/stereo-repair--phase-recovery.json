@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Phase Recovery",
   "category": "Stereo Repair",
   "description": "Automatic polarity and delay alignment.",

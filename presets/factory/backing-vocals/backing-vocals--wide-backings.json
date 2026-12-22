@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Backings",
   "category": "Backing Vocals",
   "description": "Four wide backing performances with the integrity guard.",
@@ -21,7 +21,7 @@
     "vocalOn": true,
     "vocalStyle": "Wide Double",
     "vocalVoices": 4,
-    "vocalMix": 0.55,
+    "vocalMix": 0.5,
     "vocalSpread": 1.0,
     "vocalTiming": 0.5,
     "vocalPitch": 0.5,
@@ -33,6 +33,7 @@
     "vocalSeed": 1,
     "vocalPhrase": true,
     "integrity": 0.4,
-    "correlationFloor": 0.0
+    "correlationFloor": 0.0,
+    "doublingEngine": "Engine 0.2"
   }
 }

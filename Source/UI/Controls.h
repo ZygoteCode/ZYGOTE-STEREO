@@ -68,8 +68,10 @@ public:
                  Role role, const juce::String& tooltip);
     ~ModulePanel() override;
 
-    /** Adds a child placed in the grid (row-major, `columns` per row). */
-    void addCell (juce::Component& c);
+    /** Adds a child placed in the grid (row-major, `columns` per row), `span` columns wide. */
+    void addCell (juce::Component& c, int span = 1);
+    /** Dims a cell that has no effect with the present settings (it stays usable). */
+    void setCellActive (juce::Component& c, bool isActive);
     void setColumns (int n) { columns = juce::jmax (1, n); }
 
     void paint (juce::Graphics&) override;
@@ -85,7 +87,8 @@ private:
     juce::String title;
     Role role;
     bool switchable = true;
-    std::vector<juce::Component*> cells;
+    std::vector<juce::Component*> cells, inactive;
+    std::vector<int> spans;
     int columns = 4;
 };
 

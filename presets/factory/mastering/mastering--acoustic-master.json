@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Acoustic Master",
   "category": "Mastering",
   "description": "Mastering starting point for Acoustic: spectral width 106 %, guard on, mono below 80 Hz.",

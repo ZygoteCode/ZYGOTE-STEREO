@@ -23,6 +23,9 @@ PRESETS: list[dict] = []
 SUBTLE, MODERATE, STRONG, EXTREME = "subtle", "moderate", "strong", "extreme"
 
 
+ENGINE = "Engine 0.2"   # doubling engine of the presets that use a doubler
+
+
 def P(category: str, name: str, desc: str, source: str, goal: str, intensity: str, limits: str, params: dict,
       mode: str = "", gain: str = "Gain-matched within 0.5 dB: compare with BYPASS directly.", mono_safe: bool = True,
       wider: int = 0, repairs: str = "") -> None:
@@ -30,6 +33,8 @@ def P(category: str, name: str, desc: str, source: str, goal: str, intensity: st
     mono_safe: no band of the mono fold-down may lose more than 1.5 dB (level change within 1 dB).
     repairs: the defect the preset corrects (polarity, delay, balance, side, bass, fold); the validation
     renders it on material with that defect and checks the correction (validation/validate_presets.py)."""
+    if params.get("doublerOn") or params.get("vocalOn"):
+        params = {**params, "doublingEngine": ENGINE}
     PRESETS.append(dict(category=category, name=name, description=desc, intendedSource=source, expectedBehavior=goal,
                         intensity=intensity, limitations=limits, processingMode=mode, gainMatching=gain,
                         parameters=params, monoSafe=mono_safe, wider=wider, repairs=repairs))
@@ -163,7 +168,7 @@ VD = [
     ("Rock Double", "Rock Double", 2, 0.55, 1.0, 0.6, 0.6, STRONG, "Loose, wide rock double."),
     ("Intimate Double", "Intimate Double", 1, 0.3, 0.4, 0.4, 0.35, SUBTLE, "One close double, barely off centre."),
     ("Thick Double", "Thick Vocal", 4, 0.45, 0.6, 0.45, 0.45, STRONG, "Four close voices: thickness rather than width."),
-    ("Aggressive Double", "Aggressive Ensemble", 4, 0.6, 1.0, 0.6, 0.7, EXTREME, "Loud, wide, detuned layer."),
+    ("Aggressive Double", "Aggressive Ensemble", 4, 0.5, 1.0, 0.6, 0.7, EXTREME, "Loud, wide, detuned layer."),
     ("Subtle Double", "Subtle Ensemble", 2, 0.25, 0.6, 0.4, 0.35, SUBTLE, "A barely noticeable thickener."),
     ("Humanized Double", "Natural Double", 2, 0.45, 0.85, 0.75, 0.7, MODERATE, "More timing and pitch independence per phrase."),
     ("Stereo Double", "Stereo Vocal Layer", 2, 0.45, 1.0, 0.3, 0.3, MODERATE, "A tight stereo layer."),
@@ -195,7 +200,7 @@ P(C, "Left/Right Backings", "Backing vocal split into two spread performances; t
   merge(vocal("Soft Backing Vocal", 2, 0.6, 1.0), {"width": 0.7}), mode="ZVPI", mono_safe=False, wider=1,
   gain="Doubles add level: use AUTO GAIN.")
 P(C, "Wide Backings", "Four wide backing performances with the integrity guard.", "Backing vocals", "A wide backing bed", STRONG,
-  "Very wide: check the mono fold-down.", merge(vocal("Wide Double", 4, 0.55, 1.0), guard(0.4, 0.0)), mode="ZVPI", mono_safe=False, wider=1,
+  "Very wide: check the mono fold-down.", merge(vocal("Wide Double", 4, 0.5, 1.0), guard(0.4, 0.0)), mode="ZVPI", mono_safe=False, wider=1,
   gain="Doubles add level: use AUTO GAIN.")
 P(C, "Soft Choir", "Choir-like spread, soft and darker.", "Sustained backing harmonies", "A soft choir pad", MODERATE,
   "Long variations: not for rhythmic parts.", vocal("Choir-Like", 6, 0.5, 0.9, tone=-0.3), mode="ZVPI", mono_safe=False, wider=1,
@@ -504,8 +509,9 @@ P(B, "Doubles Without Consonants", "Natural doubles with full consonant anchorin
 P(B, "Doubles Keep Breaths", "Natural doubles that keep the breaths (for breathy, intimate styles).", "Breathy lead vocal",
   "Doubles that breathe with the lead", SUBTLE, "Breaths are doubled too.", vocal("Natural Double", 2, 0.4, 0.85, breaths=0.0, seed=3),
   mode="ZVPI", mono_safe=False, wider=1, gain="Doubles add level: use AUTO GAIN.")
-P(B, "Phrase-Locked Double", "One fixed variation for the whole take (phrase awareness off): a consistent double.", "Lead vocal (mono)",
-  "A double that never changes character", MODERATE, "No new variation per phrase.", vocal("Natural Double", 2, 0.45, 0.85, phrase=False, seed=4),
+P(B, "Phrase-Locked Double", "One fixed variation for the whole take (phrase and note variation off): a consistent double.", "Lead vocal (mono)",
+  "A double that never changes character", MODERATE, "No new variation per phrase or note.",
+  merge(vocal("Natural Double", 2, 0.45, 0.85, phrase=False, seed=4), {"vocalNotes": 0.0}),
   mode="ZVPI", mono_safe=False, wider=1, gain="Doubles add level: use AUTO GAIN.")
 P(B, "Low Voice Double", "Doubles for baritone and bass voices: lower high-pass, darker.", "Low male lead vocal", "A full low double",
   MODERATE, "", vocal("Natural Double", 2, 0.45, 0.85, hpf=80, tone=-0.2, seed=5), mode="ZVPI", mono_safe=False, wider=1,
@@ -585,6 +591,20 @@ P(B, "Locked Pitch Double", "Natural doubles with the note-level pitch variation
 
 
 # =================================================================================================
+# v0.2 additions: the doubles' own vibrato
+# =================================================================================================
+P(B, "Two Singers", "Two doubles that perform on their own: vibrato with its own depth, phase and rate, every note missed "
+  "differently.", "Lead vocal with vibrato (mono)", "Doubles that read as other takes, not as a chorus effect", MODERATE,
+  "Simulated performances, not a second take. Loose by design: use Tight Double for fast lyrics.",
+  merge(vocal("Natural Double", 2, 0.45, 0.9, seed=21), {"vocalNotes": 0.7, "vocalVibrato": 1.0}), mode="ZVPI", mono_safe=False,
+  wider=1, gain="Doubles add level: use AUTO GAIN.")
+P(B, "Same Vibrato Double", "Tight doubles that keep the lead's vibrato exactly: a layer rather than another singer.",
+  "Lead vocal with vibrato (mono)", "A locked layer around the lead", SUBTLE, "Reads as one voice, thicker.",
+  merge(vocal("Tight Double", 2, 0.4, 0.85, seed=22), {"vocalVibrato": 0.0}), mode="ZVPI", mono_safe=False, wider=1,
+  gain="Doubles add level: use AUTO GAIN.")
+
+
+# =================================================================================================
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -605,7 +625,7 @@ def main():
     for p in PRESETS:
         folder = OUT / slug(p["category"])
         folder.mkdir(parents=True, exist_ok=True)
-        doc = {"schema": "zygote-stereo-preset", "schemaVersion": 1, "name": p["name"], "category": p["category"],
+        doc = {"schema": "zygote-stereo-preset", "schemaVersion": 2, "name": p["name"], "category": p["category"],
                "description": p["description"], "intendedSource": p["intendedSource"], "expectedBehavior": p["expectedBehavior"],
                "intensity": p["intensity"], "processingMode": p["processingMode"], "limitations": p["limitations"],
                "gainMatching": p["gainMatching"], "author": "ZygoteCode", "version": "1.0.0",

@@ -107,6 +107,10 @@ void Repair::prepare (double sampleRate)
     flipFadeR.reset (0.0);
     bandFade.prepare (fs, 0.03);
     bandFade.reset (0.0);
+    centerAmount.prepare (fs, 0.03);
+    centerAmount.reset (0.0);
+    sideAmount.prepare (fs, 0.03);
+    sideAmount.reset (0.0);
     splitLowL.setFrequency (250.0, fs);
     splitLowR.setFrequency (250.0, fs);
     splitHighL.setFrequency (4000.0, fs);
@@ -160,8 +164,9 @@ void Repair::setParameters (const StereoParameters& p) noexcept
 {
     on = p.repairOn;
     balanceAmount = on ? clamp01 (p.balanceCorrection) : 0.0;
-    centerAmount = on ? clamp01 (p.centerRecovery) : 0.0;
-    sideAmount = on ? clamp01 (p.sideReduction) : 0.0;
+    const double centre = on ? clamp01 (p.centerRecovery) : 0.0, side = on ? clamp01 (p.sideReduction) : 0.0;
+    glideTo (centerAmount, centre, bandFade.value() == 0.0 && ! bandFade.isSmoothing());
+    glideTo (sideAmount, side, sideGrDb == 0.0 && ceilingGain == 1.0);
     sideCeilingDb = std::clamp (p.sideCeilingDb, -30.0, 6.0);
     polarity = on ? p.polarity : PolarityMode::Off;
     alignOn = on && p.delayAlign;
@@ -171,9 +176,9 @@ void Repair::setParameters (const StereoParameters& p) noexcept
     flipFadeR.setTarget (flipR ? 1.0 : 0.0);
     if (! alignOn)
         lagRamp.setTarget (0.0);
-    bandFade.setTarget ((balanceAmount > 0.0 || centerAmount > 0.0) ? 1.0 : 0.0);
+    bandFade.setTarget ((balanceAmount > 0.0 || centre > 0.0) ? 1.0 : 0.0);
 
-    active = balanceAmount > 0.0 || centerAmount > 0.0 || sideAmount > 0.0 || polarity != PolarityMode::Off || alignOn
+    active = balanceAmount > 0.0 || centre > 0.0 || side > 0.0 || sideAmount.value() > 0.0 || polarity != PolarityMode::Off || alignOn
              || flipFadeL.value() != 0.0 || flipFadeR.value() != 0.0 || flipFadeL.isSmoothing() || flipFadeR.isSmoothing()
              || lagRamp.value() != 0.0 || lagRamp.isSmoothing() || bandFade.value() != 0.0 || bandFade.isSmoothing()
              || sideGrDb > 0.0 || ceilingGain != 1.0;
@@ -256,6 +261,7 @@ void Repair::process (double& l, double& r) noexcept
         br[0] = compLowR.allPass (br[0]);
 
         double sumL = 0.0, sumR = 0.0;
+        const double centre = centerAmount.next();
         // The re-centring targets follow 3 s statistics and are ramped over 300 ms: they are recomputed at
         // control rate (every 32 samples), not per sample (atan2, tan and pow).
         const bool retarget = ++balanceCount >= kBalanceInterval;
@@ -276,7 +282,7 @@ void Repair::process (double& l, double& r) noexcept
                 bMM[i] = flushTiny (m * m + aBeta * (bMM[i] - m * m));
                 bMS[i] = flushTiny (m * s + aBeta * (bMS[i] - m * s));
                 beta[i].setTarget (bMM[i] > 1.0e-14 ? std::clamp (bMS[i] / bMM[i], -1.0, 1.0) : 0.0);
-                s -= centerAmount * beta[i].next() * m;
+                s -= centre * beta[i].next() * m;
                 sumL += (m + s) * kSqrtHalf;
                 sumR += (m - s) * kSqrtHalf;
                 continue;
@@ -308,7 +314,7 @@ void Repair::process (double& l, double& r) noexcept
             bMM[i] = flushTiny (m * m + aBeta * (bMM[i] - m * m));
             bMS[i] = flushTiny (m * s + aBeta * (bMS[i] - m * s));
             beta[i].setTarget (bMM[i] > 1.0e-14 ? std::clamp (bMS[i] / bMM[i], -1.0, 1.0) : 0.0);
-            s -= centerAmount * beta[i].next() * m;
+            s -= centre * beta[i].next() * m;
             sumL += (m + s) * kSqrtHalf;
             sumR += (m - s) * kSqrtHalf;
         }
@@ -317,7 +323,7 @@ void Repair::process (double& l, double& r) noexcept
     }
 
     // Side ceiling.
-    if (sideAmount > 0.0 || sideGrDb > 0.0 || ceilingGain != 1.0)
+    if (const double side = sideAmount.next(); side > 0.0 || sideGrDb > 0.0 || ceilingGain != 1.0)
     {
         const double m = (l + r) * kSqrtHalf;
         double s = (l - r) * kSqrtHalf;
@@ -335,8 +341,8 @@ void Repair::process (double& l, double& r) noexcept
                 excess = over;
             else if (over > -knee * 0.5)
                 excess = (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
-            const double ratio = 1.0 + 3.0 * sideAmount;
-            sideGrDb = sideAmount > 0.0 ? excess * (1.0 - 1.0 / ratio) : 0.0;
+            const double ratio = 1.0 + 3.0 * side;
+            sideGrDb = side > 0.0 ? excess * (1.0 - 1.0 / ratio) : 0.0;
             ceilingTarget = dbToGain (-sideGrDb);
             ceilingStep = (ceilingTarget - ceilingGain) / kCeilingInterval;
         }

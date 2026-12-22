@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Bass Center",
   "category": "Stereo Repair",
   "description": "Everything below 120 Hz to mono, phase-coherent.",

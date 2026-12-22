@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Hip-Hop Bus",
   "category": "Genre",
   "description": "Hip-Hop bus starting point: width 110 % (Spectral), mono below 150 Hz, centre focus 35 %.",

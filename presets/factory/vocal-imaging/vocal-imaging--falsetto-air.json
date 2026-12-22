@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Falsetto Air",
   "category": "Vocal Imaging",
   "description": "Falsetto and breathy highs: width only in the air band, darker side below.",

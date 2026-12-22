@@ -1,14 +1,14 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Phrase-Locked Double",
   "category": "Voice Doubling",
-  "description": "One fixed variation for the whole take (phrase awareness off): a consistent double.",
+  "description": "One fixed variation for the whole take (phrase and note variation off): a consistent double.",
   "intendedSource": "Lead vocal (mono)",
   "expectedBehavior": "A double that never changes character",
   "intensity": "moderate",
   "processingMode": "ZVPI",
-  "limitations": "No new variation per phrase.",
+  "limitations": "No new variation per phrase or note.",
   "gainMatching": "Doubles add level: use AUTO GAIN.",
   "author": "ZygoteCode",
   "version": "1.0.0",
@@ -31,6 +31,8 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 4,
-    "vocalPhrase": false
+    "vocalPhrase": false,
+    "vocalNotes": 0.0,
+    "doublingEngine": "Engine 0.2"
   }
 }

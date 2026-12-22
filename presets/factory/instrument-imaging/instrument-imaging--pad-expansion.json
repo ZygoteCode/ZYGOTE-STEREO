@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Pad Expansion",
   "category": "Instrument Imaging",
   "description": "Very wide pads with tail widening.",

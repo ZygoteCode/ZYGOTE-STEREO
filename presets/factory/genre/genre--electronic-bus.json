@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Electronic Bus",
   "category": "Genre",
   "description": "Electronic bus starting point: width 140 % (Spectral), mono below 120 Hz, centre focus 20 %, side tilt +2 dB.",

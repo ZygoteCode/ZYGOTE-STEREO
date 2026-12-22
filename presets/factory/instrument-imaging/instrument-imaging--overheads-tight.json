@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Overheads Tight",
   "category": "Instrument Imaging",
   "description": "Overheads narrowed in the low mids where the kick and snare bleed.",

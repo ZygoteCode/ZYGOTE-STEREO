@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Interview Two Mics",
   "category": "Stereo Repair",
   "description": "Two mics on one table: delay aligned, centre recovered.",

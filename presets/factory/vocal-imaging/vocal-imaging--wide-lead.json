@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Lead",
   "category": "Vocal Imaging",
   "description": "A wide lead for dense pop arrangements: spectral decorrelation with the integrity guard holding the floor.",

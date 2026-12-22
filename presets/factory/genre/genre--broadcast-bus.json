@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Broadcast Bus",
   "category": "Genre",
   "description": "Broadcast bus starting point: width 80 % (Classic), mono below 150 Hz, centre focus 40 %.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Depth Field",
   "category": "Creative Stereo",
   "description": "Strong depth pattern with a darker side: distance impression.",

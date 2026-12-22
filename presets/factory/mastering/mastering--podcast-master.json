@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Podcast Master",
   "category": "Mastering",
   "description": "Mastering starting point for Podcast: spectral width 90 %, guard on, mono below 150 Hz.",

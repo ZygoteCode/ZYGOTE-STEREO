@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Soft Stereo Lead",
   "category": "Vocal Imaging",
   "description": "Gentle decorrelation with a softer, more open centre (negative focus).",

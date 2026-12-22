@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Modern Pop Vocal",
   "category": "Vocal Imaging",
   "description": "Focused centre, airy wide top: presence focus plus brighter side.",

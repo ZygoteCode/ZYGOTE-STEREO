@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Extreme Modulation",
   "category": "Creative Stereo",
   "description": "Fast square tremolo between the channels.",

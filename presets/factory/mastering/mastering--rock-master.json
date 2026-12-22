@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Rock Master",
   "category": "Mastering",
   "description": "Mastering starting point for Rock: spectral width 108 %, guard on, mono below 100 Hz.",

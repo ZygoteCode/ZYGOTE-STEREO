@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo Check",
   "category": "Utility",
   "description": "Neutral settings: compare MONITOR Stereo, Side and Mono.",

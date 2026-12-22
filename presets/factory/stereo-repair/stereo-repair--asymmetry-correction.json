@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Asymmetry Correction",
   "category": "Stereo Repair",
   "description": "Rebalance with stronger centre recovery, per band.",

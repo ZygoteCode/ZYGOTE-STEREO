@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "High-Frequency Width",
   "category": "Mastering",
   "description": "Width only above 6 kHz.",

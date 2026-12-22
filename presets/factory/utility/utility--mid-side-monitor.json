@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Mid/Side Monitor",
   "category": "Utility",
   "description": "Neutral settings: listen to MONITOR Mid and Side.",

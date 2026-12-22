@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Bass Guitar Mono",
   "category": "Instrument Imaging",
   "description": "Bass DI or amp kept mono below 200 Hz, a little width above.",

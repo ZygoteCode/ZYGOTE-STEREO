@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Rotating Pad",
   "category": "Creative Stereo",
   "description": "Rotation, synced to 1 bar, triangle LFO.",

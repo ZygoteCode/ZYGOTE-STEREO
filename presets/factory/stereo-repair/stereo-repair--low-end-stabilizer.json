@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Low-End Stabilizer",
   "category": "Stereo Repair",
   "description": "Bass mono below 150 Hz and the low mids narrowed.",

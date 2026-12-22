@@ -30,6 +30,13 @@ bool isExcludedFromPresets (const juce::String& parameterId)
     return isMonitoringParameter (parameterId) || parameterId == id::quality || parameterId == id::ceilingOn || parameterId == id::ceiling;
 }
 
+float valueForOlderFile (const juce::RangedAudioParameter& parameter)
+{
+    if (parameter.getParameterID() == id::doublingEngine)
+        return parameter.convertTo0to1 ((float) (int) stereo::DoublingEngine::V01);
+    return parameter.getDefaultValue();
+}
+
 namespace
 {
     using Layout = AudioProcessorValueTreeState::ParameterLayout;
@@ -69,9 +76,9 @@ namespace
     }
 
     void addFloat (Layout& layout, const String& pid, const String& name, NormalisableRange<float> range, float def, Formatter fmt,
-                   const String& label = {}, float parseScale = 1.0f)
+                   const String& label = {}, float parseScale = 1.0f, int since = 1)
     {
-        layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid, 1 }, name, range, def,
+        layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid, since }, name, range, def,
                                                            AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (fmt).withValueFromStringFunction (numberParser (parseScale))));
     }
 
@@ -80,9 +87,9 @@ namespace
         layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid, 1 }, name, def));
     }
 
-    void addChoice (Layout& layout, const String& pid, const String& name, const StringArray& choices, int def)
+    void addChoice (Layout& layout, const String& pid, const String& name, const StringArray& choices, int def, int since = 1)
     {
-        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid, 1 }, name, choices, def));
+        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid, since }, name, choices, def));
     }
 
     void addInt (Layout& layout, const String& pid, const String& name, int lo, int hi, int def)
@@ -222,6 +229,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     addFloat (layout, id::motionDepth, "Motion Depth", linear (0.0f, 1.0f, 0.001f), (float) d.motionDepth, pct, "%", 100.0f);
     addChoice (layout, id::motionShape, "Motion Shape", { "Sine", "Triangle", "Saw", "Square", "Smooth Random", "Sample & Hold" }, 0);
     addFloat (layout, id::motionPhase, "Motion Phase", linear (0.0f, 360.0f, 1.0f), 0.0f, deg, "deg");
+
+    // Added in 0.2, at the end: the parameters of 0.1 keep their positions.
+    addFloat (layout, id::vocalVibrato, "Vibrato Variation", linear (0.0f, 1.0f, 0.001f), (float) d.vocalVibrato, pct, "%", 100.0f, 2);
+    addChoice (layout, id::doublingEngine, "Doubling Engine", { "Engine 0.1", "Engine 0.2" }, (int) d.doublingEngine, 2);
     return layout;
 }
 
@@ -325,6 +336,8 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
     bind (id::vocalTone, [] (P& p, float v, int) { p.vocalTone = v; });
     bind (id::vocalSeed, [] (P& p, float v, int) { p.vocalSeed = (std::uint32_t) roundToInt (v); });
     bind (id::vocalNotes, [] (P& p, float v, int) { p.vocalNotes = v; });
+    bind (id::vocalVibrato, [] (P& p, float v, int) { p.vocalVibrato = v; });
+    bind (id::doublingEngine, [] (P& p, float v, int) { p.doublingEngine = (stereo::DoublingEngine) jlimit (0, 1, roundToInt (v)); });
     bind (id::motionOn, [] (P& p, float v, int) { p.motionOn = v >= 0.5f; });
     bind (id::motionMode, [] (P& p, float v, int) { p.motionMode = (stereo::MotionMode) roundToInt (v); });
     bind (id::motionRate, [] (P& p, float v, int) { p.motionRateHz = v; });

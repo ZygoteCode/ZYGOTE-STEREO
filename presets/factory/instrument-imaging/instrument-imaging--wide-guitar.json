@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Guitar",
   "category": "Instrument Imaging",
   "description": "Mono guitar opened with the ZVDA doubler (two voices left/right) and a mono-safe low end.",
@@ -33,6 +33,7 @@
     "doublerSeed": 1,
     "integrity": 0.4,
     "correlationFloor": 0.0,
-    "monoBelow": 120
+    "monoBelow": 120,
+    "doublingEngine": "Engine 0.2"
   }
 }

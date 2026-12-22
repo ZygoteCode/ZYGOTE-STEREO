@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Low Voice Double",
   "category": "Voice Doubling",
   "description": "Doubles for baritone and bass voices: lower high-pass, darker.",
@@ -31,6 +31,7 @@
     "vocalHpf": 80,
     "vocalTone": -0.2,
     "vocalSeed": 5,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

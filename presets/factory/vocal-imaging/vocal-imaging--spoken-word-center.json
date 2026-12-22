@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Spoken Word Center",
   "category": "Vocal Imaging",
   "description": "Narration: narrow, recovered centre, no stereo room smear.",

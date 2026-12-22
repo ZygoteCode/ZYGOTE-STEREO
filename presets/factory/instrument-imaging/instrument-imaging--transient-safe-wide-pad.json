@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Transient-Safe Wide Pad",
   "category": "Instrument Imaging",
   "description": "Decorrelated width with the transient guard at 100 %: wide sustain, unsmeared attacks.",

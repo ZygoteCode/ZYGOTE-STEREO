@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Center Recovery",
   "category": "Stereo Repair",
   "description": "Recovers a smeared or lopsided centre: rebalance plus centre recovery.",

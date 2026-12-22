@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Gang Vocals",
   "category": "Backing Vocals",
   "description": "Eight loose rock voices: a shouted crowd from one take.",
@@ -32,6 +32,7 @@
     "vocalTone": 0.0,
     "vocalSeed": 1,
     "vocalPhrase": true,
-    "outputGain": -2.0
+    "outputGain": -2.0,
+    "doublingEngine": "Engine 0.2"
   }
 }

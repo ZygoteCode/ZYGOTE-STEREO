@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Frequency Placement",
   "category": "Creative Stereo",
   "description": "Low band left of centre, highs to the right: a frequency-dependent placement for sound design.",

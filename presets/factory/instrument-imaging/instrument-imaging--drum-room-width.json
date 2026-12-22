@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Drum Room Width",
   "category": "Instrument Imaging",
   "description": "Room mics opened up while attacks stay centred.",

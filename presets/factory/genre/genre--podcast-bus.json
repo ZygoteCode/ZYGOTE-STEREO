@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Podcast Bus",
   "category": "Genre",
   "description": "Podcast bus starting point: width 60 % (Classic), mono below 150 Hz, centre focus 50 %.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Transparent Width",
   "category": "Mastering",
   "description": "Spectral width +10 % with the integrity guard: barely more space.",

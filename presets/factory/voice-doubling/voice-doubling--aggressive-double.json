@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Aggressive Double",
   "category": "Voice Doubling",
   "description": "Loud, wide, detuned layer. Consonants are tamed in the doubles and breaths kept out.",
@@ -21,7 +21,7 @@
     "vocalOn": true,
     "vocalStyle": "Aggressive Ensemble",
     "vocalVoices": 4,
-    "vocalMix": 0.6,
+    "vocalMix": 0.5,
     "vocalSpread": 1.0,
     "vocalTiming": 0.6,
     "vocalPitch": 0.7,
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 1,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

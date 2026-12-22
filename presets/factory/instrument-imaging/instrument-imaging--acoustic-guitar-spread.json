@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Acoustic Guitar Spread",
   "category": "Instrument Imaging",
   "description": "Spectral width above 300 Hz on a stereo or mono acoustic guitar.",

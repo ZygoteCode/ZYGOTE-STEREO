@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Haas Guitar Spread",
   "category": "Instrument Imaging",
   "description": "A mono guitar spread with a short Haas delay.",

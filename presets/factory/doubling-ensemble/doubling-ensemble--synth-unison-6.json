@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Synth Unison 6",
   "category": "Doubling & Ensemble",
   "description": "Unison-style detuned voices.",
@@ -30,6 +30,7 @@
     "doublerTone": 0.0,
     "doublerHpf": 120.0,
     "doublerAttack": 0.5,
-    "doublerSeed": 1
+    "doublerSeed": 1,
+    "doublingEngine": "Engine 0.2"
   }
 }

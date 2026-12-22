@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Cinematic Bus",
   "category": "Genre",
   "description": "Cinematic bus starting point: width 160 % (Decorrelate), mono below 100 Hz, side tilt +1 dB.",

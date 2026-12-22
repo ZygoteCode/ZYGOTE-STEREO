@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Out-of-Phase Bass Rescue",
   "category": "Stereo Repair",
   "description": "Folds an out-of-phase or very wide bass into the centre and keeps its energy (Fold), where a plain bass mono would delete it.",

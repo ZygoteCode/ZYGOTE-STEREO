@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Rap Vocal Center",
   "category": "Vocal Imaging",
   "description": "Rap lead: very centred and focused, stereo effects narrowed, mono low end.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Metal Master",
   "category": "Mastering",
   "description": "Mastering starting point for Metal: spectral width 106 %, guard on, mono below 110 Hz.",

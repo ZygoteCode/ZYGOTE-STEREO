@@ -11,6 +11,7 @@
 #include "DSP/StereoImager/Imager.h"
 #include "DSP/StereoRepair/Repair.h"
 #include "DSP/StereoShaper/Shaper.h"
+#include "DSP/VoiceDoubler/VocalPerformer.h"
 #include "DSP/VoiceDoubler/VoiceDoubler.h"
 
 #include <array>
@@ -79,19 +80,35 @@ public:
 private:
     void runChain (double& l, double& r, double dryL, double dryR) noexcept;
     void applyModules (const StereoParameters& p) noexcept;
+    [[nodiscard]] bool chainIsIdentity() const noexcept;
     bool updateAuto (double dt) noexcept;
 
     double fs = 48000.0;
 
     bool prepared = false;
+    bool streaming = false; // audio has been processed since prepare() or reset()
     StereoParameters params {};
+    /** Settings that change what the chain is made of, not an amount: while audio runs they are swapped at the
+        bottom of a short fade to the dry signal (8 ms down, 8 ms up). */
+    struct Structure
+    {
+        Routing routing = Routing::Standard;
+        Quality quality = Quality::Balanced;
+        MotionMode motion = MotionMode::AutoPan;
+        BassMonoMode monoMode = BassMonoMode::Cut;
+        bool operator== (const Structure&) const = default;
+    };
+    [[nodiscard]] Structure wantedStructure() const noexcept { return { params.routing, params.quality, params.motionMode, params.monoMode }; }
+    Structure structure {};
+    LinearSmoother structureFade;
     StereoAnalyzer analyzerIn, analyzerOut;
     DefectDetector defects;
     Repair repair;
     Imager imager;
     Shaper shaper;
     Doubler doubler;
-    VoiceDoubler vocal;
+    VoiceDoubler vocal;       // ZVPI, engine 0.1
+    VocalPerformer performer; // ZVPI, engine 0.2
     Motion motion;
     IntegrityGuard guard;
     MonitorStage monitor;

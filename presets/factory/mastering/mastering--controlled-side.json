@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Controlled Side",
   "category": "Mastering",
   "description": "Side ceiling at -4 dB S/M with a gentle ratio.",

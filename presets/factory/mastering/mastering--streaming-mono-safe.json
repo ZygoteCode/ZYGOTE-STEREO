@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Streaming Mono-Safe",
   "category": "Mastering",
   "description": "Guard at a 0.3 correlation floor and mono bass: safe on phones and smart speakers.",

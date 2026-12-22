@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Trap Bus",
   "category": "Genre",
   "description": "Trap bus starting point: width 115 % (Spectral), mono below 160 Hz, centre focus 30 %, side tilt +2 dB.",

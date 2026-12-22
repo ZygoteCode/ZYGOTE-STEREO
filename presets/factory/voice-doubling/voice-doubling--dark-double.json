@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Dark Double",
   "category": "Voice Doubling",
   "description": "Natural Double profile with 2 voices, darker doubles.",
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": -0.4,
     "vocalSeed": 4,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo Motion",
   "category": "Creative Stereo",
   "description": "Synced width LFO, half-note cycle.",

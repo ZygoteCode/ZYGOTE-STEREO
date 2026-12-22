@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Delayed Mic Fix",
   "category": "Stereo Repair",
   "description": "Constant delay between the two channels removed.",

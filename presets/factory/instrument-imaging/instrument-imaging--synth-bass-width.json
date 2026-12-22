@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Synth Bass Width",
   "category": "Instrument Imaging",
   "description": "Synth bass with mono low end and wide harmonics.",

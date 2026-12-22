@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo FX Tamer",
   "category": "Vocal Imaging",
   "description": "Keeps a lead centred while its stereo delays stay wide only in the tails.",

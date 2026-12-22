@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Shimmering Stereo",
   "category": "Creative Stereo",
   "description": "Doubler with fast shimmering modulation plus width.",
@@ -32,6 +32,7 @@
     "doublerAttack": 0.5,
     "doublerSeed": 1,
     "width": 1.3,
-    "widthMode": "Spectral"
+    "widthMode": "Spectral",
+    "doublingEngine": "Engine 0.2"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Mono Below 80 Hz",
   "category": "Utility",
   "description": "Bass mono at 80 Hz.",

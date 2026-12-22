@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Low-End Anchor",
   "category": "Mastering",
   "description": "Mono below 100 Hz, nothing else.",

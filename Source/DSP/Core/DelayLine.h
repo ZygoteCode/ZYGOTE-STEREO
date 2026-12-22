@@ -77,6 +77,8 @@ public:
     }
 
     [[nodiscard]] int capacity() const noexcept { return mask - 8; }
+    /** Sample written d samples ago (d >= 0), no interpolation. */
+    [[nodiscard]] double at (int d) const noexcept { return tap (d); }
 
 private:
     [[nodiscard]] double tap (int d) const noexcept { return buffer[(std::size_t) ((write - 1 - std::max (d, 0)) & mask)]; }

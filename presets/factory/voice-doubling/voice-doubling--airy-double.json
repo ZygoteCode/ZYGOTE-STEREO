@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Airy Double",
   "category": "Voice Doubling",
   "description": "Pop Double profile with 2 voices, brighter doubles.",
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.4,
     "vocalSeed": 5,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

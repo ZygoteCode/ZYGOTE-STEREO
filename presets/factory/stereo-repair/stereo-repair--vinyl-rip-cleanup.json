@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Vinyl Rip Cleanup",
   "category": "Stereo Repair",
   "description": "Bass mono below 150 Hz and a side ceiling for rumble-wide rips.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Airy Backings",
   "category": "Backing Vocals",
   "description": "Spread backings with an airy, high-passed double layer.",
@@ -33,6 +33,7 @@
     "vocalSeed": 1,
     "vocalPhrase": true,
     "width": 1.2,
-    "widthMode": "Spectral"
+    "widthMode": "Spectral",
+    "doublingEngine": "Engine 0.2"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Left/Right Backings",
   "category": "Backing Vocals",
   "description": "Backing vocal split into two spread performances; the source itself narrowed.",
@@ -32,6 +32,7 @@
     "vocalTone": 0.0,
     "vocalSeed": 1,
     "vocalPhrase": true,
-    "width": 0.7
+    "width": 0.7,
+    "doublingEngine": "Engine 0.2"
   }
 }

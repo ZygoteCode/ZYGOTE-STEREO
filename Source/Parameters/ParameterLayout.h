@@ -10,7 +10,7 @@
 namespace zygote::params
 {
 /** Stable parameter identifiers. NEVER rename or reuse an ID: hosts store automation and sessions
-    by ID. The integer passed to juce::ParameterID is the version hint (1 = v0.1). */
+    by ID. The integer passed to juce::ParameterID is the version hint (1 = v0.1, 2 = v0.2). */
 namespace id
 {
     // global
@@ -92,6 +92,9 @@ namespace id
     inline constexpr const char* vocalTone = "vocalTone";
     inline constexpr const char* vocalSeed = "vocalSeed";
     inline constexpr const char* vocalNotes = "vocalNotes";
+    inline constexpr const char* vocalVibrato = "vocalVibrato";     // since 0.2
+    // both doublers
+    inline constexpr const char* doublingEngine = "doublingEngine"; // since 0.2
     // motion
     inline constexpr const char* motionOn = "motionOn";
     inline constexpr const char* motionMode = "motionMode";
@@ -122,7 +125,12 @@ inline constexpr int kBandChoices[] = { 1, 2, 3, 4, 6, 8 };
 inline constexpr double kDivisionBeats[] = { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0, 1.5, 0.75 };
 
 /** Version of the saved state layout (stored as an attribute; used to migrate old sessions). */
-inline constexpr int kStateVersion = 1;
+inline constexpr int kStateVersion = 2; // 2: v0.2, with the doubling engine
+
+/** Normalised value for a parameter that a file saved by an older version does not contain. New parameters
+    take their default, with one exception: version 0.1 had one doubling engine and did not say which, so what
+    it saved opens with engine 0.1 and sounds as it did. */
+float valueForOlderFile (const juce::RangedAudioParameter& parameter);
 
 /** Parameters presets neither store nor apply: bypass and the monitoring selector (listening
     choices), the quality mode (an engineering choice of CPU against precision), the input / output

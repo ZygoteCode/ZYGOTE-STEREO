@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Harp & Mallets",
   "category": "Instrument Imaging",
   "description": "Harp, marimba or vibes: wide top, focused low mids.",

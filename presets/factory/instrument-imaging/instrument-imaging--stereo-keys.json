@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo Keys",
   "category": "Instrument Imaging",
   "description": "Decorrelated width for mono keys and electric pianos.",

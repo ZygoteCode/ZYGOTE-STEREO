@@ -127,3 +127,122 @@ TEST_CASE ("Parameter IDs are unique and the factory presets load", "[plugin][pr
     INFO (factory << " factory presets");
     REQUIRE (factory >= 0);
 }
+
+namespace
+{
+/** The state a version 0.1 plug-in would have saved: no parameters added since, state version 1. */
+juce::MemoryBlock asSavedByVersion01 (zygote::ZygoteStereoProcessor& p)
+{
+    juce::MemoryBlock data, old;
+    p.getStateInformation (data);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (data.getData(), (int) data.getSize());
+    REQUIRE (xml != nullptr);
+    xml->setAttribute ("stateVersion", 1);
+    int removed = 0;
+    for (auto* e = xml->getFirstChildElement(); e != nullptr;)
+    {
+        auto* next = e->getNextElement();
+        const auto id = e->getStringAttribute ("id");
+        if (id == zygote::params::id::doublingEngine || id == zygote::params::id::vocalVibrato)
+        {
+            xml->removeChildElement (e, true);
+            ++removed;
+        }
+        e = next;
+    }
+    REQUIRE (removed == 2);
+    // The A/B slot as well.
+    for (auto* e : xml->getChildIterator())
+        for (auto* slot : e->getChildIterator())
+        {
+            slot->removeAttribute (zygote::params::id::doublingEngine);
+            slot->removeAttribute (zygote::params::id::vocalVibrato);
+        }
+    juce::AudioProcessor::copyXmlToBinary (*xml, old);
+    return old;
+}
+
+int engineOf (zygote::ZygoteStereoProcessor& p)
+{
+    return juce::roundToInt (p.getValueTreeState().getRawParameterValue (zygote::params::id::doublingEngine)->load());
+}
+} // namespace
+
+TEST_CASE ("A session saved by version 0.1 opens with doubling engine 0.1; a new instance has 0.2", "[plugin][state][compat]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    juce::MemoryBlock old;
+    {
+        zygote::ZygoteStereoProcessor p;
+        REQUIRE (engineOf (p) == 1);
+        setParam (p, zygote::params::id::vocalOn, 1.0f);
+        setParam (p, zygote::params::id::vocalMix, 0.7f);
+        p.getEditHistory().selectSlot (1);
+        setParam (p, zygote::params::id::doublerOn, 1.0f);
+        old = asSavedByVersion01 (p);
+    }
+    zygote::ZygoteStereoProcessor q;
+    q.setStateInformation (old.getData(), (int) old.getSize());
+    REQUIRE (engineOf (q) == 0);
+    REQUIRE (q.getValueTreeState().getRawParameterValue (zygote::params::id::doublerOn)->load() > 0.5f);
+    q.getEditHistory().selectSlot (0); // the other slot was made with version 0.1 too
+    REQUIRE (engineOf (q) == 0);
+    REQUIRE_THAT (q.getValueTreeState().getRawParameterValue (zygote::params::id::vocalMix)->load(), Catch::Matchers::WithinAbs (0.7, 1e-3));
+
+    // Saved again by this version, the choice stays; so does the other one.
+    for (float engine : { 0.0f, 1.0f })
+    {
+        juce::MemoryBlock again;
+        setParam (q, zygote::params::id::doublingEngine, engine);
+        q.getStateInformation (again);
+        zygote::ZygoteStereoProcessor r;
+        r.setStateInformation (again.getData(), (int) again.getSize());
+        REQUIRE (engineOf (r) == (int) engine);
+    }
+}
+
+TEST_CASE ("Presets: those of version 0.1 keep its doubling engine, new ones say theirs", "[plugin][presets][compat]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    zygote::ZygoteStereoProcessor p;
+    auto& pm = p.getPresetManager();
+    auto preset = [] (int schema, const juce::String& extra) {
+        return "{\"schema\":\"zygote-stereo-preset\",\"schemaVersion\":" + juce::String (schema) + ",\"name\":\"Test\",\"parameters\":{\"vocalOn\":true" + extra + "}}";
+    };
+    REQUIRE (pm.applyJson (preset (1, {}), {}).wasOk());
+    REQUIRE (engineOf (p) == 0);
+    REQUIRE (pm.applyJson (preset (2, {}), {}).wasOk());
+    REQUIRE (engineOf (p) == 1);
+    REQUIRE (pm.applyJson (preset (2, ",\"doublingEngine\":\"Engine 0.1\""), {}).wasOk());
+    REQUIRE (engineOf (p) == 0);
+    REQUIRE (pm.applyJson (pm.captureCurrent ("Copy", "User", {}), {}).wasOk()); // saved and loaded again: unchanged
+    REQUIRE (engineOf (p) == 0);
+    REQUIRE (pm.applyJson (preset (3, {}), {}).failed()); // a later version's file is refused, not misread
+
+    int doubled = 0;
+    for (int i = 0; i < (int) pm.getPresets().size(); ++i)
+        if (pm.getPresets()[(size_t) i].factory)
+        {
+            REQUIRE (pm.load (i));
+            const auto& s = p.getValueTreeState();
+            if (s.getRawParameterValue (zygote::params::id::vocalOn)->load() > 0.5f || s.getRawParameterValue (zygote::params::id::doublerOn)->load() > 0.5f)
+            {
+                ++doubled;
+                INFO (pm.getPresets()[(size_t) i].name);
+                REQUIRE (engineOf (p) == 1);
+            }
+        }
+    REQUIRE (doubled > 50);
+}
+
+TEST_CASE ("The parameters of version 0.1 keep their order, new ones follow", "[plugin][compat]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    zygote::ZygoteStereoProcessor p;
+    const auto& all = p.getParameters();
+    auto idAt = [&all] (int i) { return dynamic_cast<juce::RangedAudioParameter*> (all[i])->getParameterID(); };
+    REQUIRE (idAt (0) == zygote::params::id::bypass);
+    REQUIRE (idAt (all.size() - 3) == zygote::params::id::motionPhase); // the last one of 0.1
+    REQUIRE (idAt (all.size() - 2) == zygote::params::id::vocalVibrato);
+    REQUIRE (idAt (all.size() - 1) == zygote::params::id::doublingEngine);
+}

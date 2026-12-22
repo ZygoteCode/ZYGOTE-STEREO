@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Ambient Master",
   "category": "Mastering",
   "description": "Mastering starting point for Ambient: spectral width 125 %, guard on, mono below 90 Hz.",

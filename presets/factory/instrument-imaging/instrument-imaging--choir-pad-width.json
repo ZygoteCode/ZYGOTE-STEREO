@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Choir Pad Width",
   "category": "Instrument Imaging",
   "description": "Choir pads opened with spectral decorrelation.",

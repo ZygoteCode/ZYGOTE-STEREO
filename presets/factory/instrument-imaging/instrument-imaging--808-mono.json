@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "808 Mono",
   "category": "Instrument Imaging",
   "description": "Sub bass made fully mono.",

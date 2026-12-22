@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Animated Synth",
   "category": "Creative Stereo",
   "description": "Synced rotation, quarter notes, triangle.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Swap-Free Narrow 50",
   "category": "Utility",
   "description": "Half the side.",

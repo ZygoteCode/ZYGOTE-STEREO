@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo Rebalance",
   "category": "Stereo Repair",
   "description": "Per-band rebalance of a lopsided coherent image.",
@@ -8,7 +8,7 @@
   "expectedBehavior": "A centred image",
   "intensity": "moderate",
   "processingMode": "",
-  "limitations": "Hard-panned, uncorrelated parts do not move.",
+  "limitations": "Evenly spread ambience does not move it; a loud one-sided uncorrelated part does.",
   "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
   "author": "ZygoteCode",
   "version": "1.0.0",

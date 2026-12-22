@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Acoustic Bus",
   "category": "Genre",
   "description": "Acoustic bus starting point: width 115 % (Spectral), mono below 90 Hz, centre focus 10 %.",

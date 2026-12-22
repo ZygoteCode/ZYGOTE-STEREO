@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Metal Bus",
   "category": "Genre",
   "description": "Metal bus starting point: width 115 % (Classic), mono below 120 Hz, centre focus 20 %.",

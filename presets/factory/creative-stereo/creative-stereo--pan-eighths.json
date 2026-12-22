@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Pan Eighths",
   "category": "Creative Stereo",
   "description": "Auto-Pan, synced to 1/8, triangle LFO.",

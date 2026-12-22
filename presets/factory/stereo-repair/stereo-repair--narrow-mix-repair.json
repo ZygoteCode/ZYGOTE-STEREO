@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Narrow Mix Repair",
   "category": "Stereo Repair",
   "description": "Opens a narrow mix with mono-safe spectral decorrelation.",

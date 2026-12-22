@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Slow Rotation 2 Bars",
   "category": "Creative Stereo",
   "description": "Rotation, synced to 2 bars, sine LFO.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Keys Low Left High Right",
   "category": "Instrument Imaging",
   "description": "Piano-like placement: low register to the left, high register to the right.",

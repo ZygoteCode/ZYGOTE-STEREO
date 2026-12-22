@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Centered Vocal",
   "category": "Vocal Imaging",
   "description": "Pulls a lead that leans or smears back to a solid centre: coherent rebalance plus centre recovery.",

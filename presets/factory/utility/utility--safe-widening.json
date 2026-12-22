@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Safe Widening",
   "category": "Utility",
   "description": "+30 % decorrelated width with the guard at 0.2: mono fold-down unchanged.",

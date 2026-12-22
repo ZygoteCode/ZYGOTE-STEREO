@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Gentle Stereo Expansion",
   "category": "Mastering",
   "description": "Three bands, wider mids and top, mono low end.",

@@ -42,6 +42,8 @@ inline bool applySetting (stereo::StereoParameters& p, const std::string& key, c
     else if (key == "monoMode") p.monoMode = (BassMonoMode) i;
     else if (key == "decorrelationGuard") p.decorrelationGuard = v;
     else if (key == "vocalNotes") p.vocalNotes = v;
+    else if (key == "vocalVibrato") p.vocalVibrato = v;
+    else if (key == "doublingEngine") p.doublingEngine = (DoublingEngine) i;
     else if (key == "integrity") p.integrity = v;
     else if (key == "correlationFloor") p.correlationFloor = v;
     else if (key == "monoBelow") p.monoBelowHz = v < 20.0 ? 0.0 : v;

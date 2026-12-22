@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Podcast Voice",
   "category": "Genre",
   "description": "Podcast voice: centred, narrow, mono below 150 Hz, centre recovered.",

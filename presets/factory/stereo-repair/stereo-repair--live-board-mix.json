@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Live Board Mix",
   "category": "Stereo Repair",
   "description": "Board mixes: centre recovery, side ceiling, mono bass.",

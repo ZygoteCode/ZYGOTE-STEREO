@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Jazz Master",
   "category": "Mastering",
   "description": "Mastering starting point for Jazz: spectral width 105 %, guard on, mono below 70 Hz.",

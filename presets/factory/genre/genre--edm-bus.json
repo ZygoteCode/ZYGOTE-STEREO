@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "EDM Bus",
   "category": "Genre",
   "description": "EDM bus starting point: width 150 % (Spectral), mono below 120 Hz, centre focus 30 %, side tilt +3 dB.",

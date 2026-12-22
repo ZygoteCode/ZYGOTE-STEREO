@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Rotating Doubles",
   "category": "Creative Stereo",
   "description": "Doubles plus a slow rotation of the whole image.",
@@ -38,6 +38,7 @@
     "motionShape": "Smooth Random",
     "motionSync": false,
     "motionDivision": "1/4",
-    "motionPhase": 0.0
+    "motionPhase": 0.0,
+    "doublingEngine": "Engine 0.2"
   }
 }

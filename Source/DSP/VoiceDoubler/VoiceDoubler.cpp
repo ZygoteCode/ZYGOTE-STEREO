@@ -143,6 +143,7 @@ void VoiceDoubler::prepare (double sampleRate)
     fs = sampleRate;
     analyzer.prepare (fs);
     line.prepare ((int) std::ceil (0.25 * fs) + 64);
+    entry.prepare (fs);
     mixGain.prepare (fs, 0.03);
     mixGain.reset (0.0);
     for (int v = 0; v < kMaxVoices; ++v)
@@ -157,8 +158,8 @@ void VoiceDoubler::prepare (double sampleRate)
     aConsAttack = onePoleCoefficient (0.002, fs);
     aConsRelease = onePoleCoefficient (0.040, fs);
     aSourceGain = onePoleCoefficient (0.020, fs);
-    appliedHpf = -1.0;
-    appliedTone = appliedConsonantDb = 1.0e9;
+    eq.prepare (fs);
+    appliedConsonantDb = 1.0e9;
     appliedStyle = VoiceStyle::Count;
     reset();
 }
@@ -167,9 +168,7 @@ void VoiceDoubler::reset() noexcept
 {
     analyzer.reset();
     line.reset();
-    hpf.reset();
-    toneLow.reset();
-    toneHigh.reset();
+    eq.reset();
     consonantShelf.reset();
     for (int v = 0; v < kMaxVoices; ++v)
     {
@@ -243,7 +242,7 @@ void VoiceDoubler::drawPhrase (int phraseIndex, bool immediate) noexcept
     }
 }
 
-void VoiceDoubler::setParameters (const StereoParameters& p) noexcept
+void VoiceDoubler::setParameters (const StereoParameters& p, bool midStream) noexcept
 {
     const bool redraw = p.vocalStyle != appliedStyle || p.vocalSeed != appliedSeed || p.vocalTiming != params.vocalTiming
                         || p.vocalPitch != params.vocalPitch || p.vocalTimbre != params.vocalTimbre
@@ -267,25 +266,19 @@ void VoiceDoubler::setParameters (const StereoParameters& p) noexcept
         drawNotes (std::max (0, analyzer.syllableIndex()));
     interp = interpolationFor (p.quality);
     numVoices = std::clamp (p.vocalVoices, 1, kMaxVoices);
-    const double hz = std::clamp (p.vocalHpfHz, 20.0, 1000.0);
-    if (hz != appliedHpf)
-    {
-        appliedHpf = hz;
-        hpf.setParameters (hz, kButterworthQ, fs);
-    }
     const auto& st = voiceStyleProfile (p.vocalStyle);
-    const double tone = std::clamp (p.vocalTone + st.tone, -1.0, 1.0);
-    if (tone != appliedTone)
-    {
-        appliedTone = tone;
-        toneLow.setLowShelf (900.0, -3.0 * tone, fs, 0.6);
-        toneHigh.setHighShelf (2500.0, 6.0 * tone, fs, 0.6);
-    }
+    eq.set (p.vocalHpfHz, p.vocalTone + st.tone, midStream && active);
     mixGain.setTarget (p.vocalOn ? clamp01 (p.vocalMix) : 0.0);
     const double spread = clamp01 (p.vocalSpread) * st.spread; // the style's own pan width, scaled
     for (int v = 0; v < kMaxVoices; ++v)
         equalPowerPan (kPans[v] * spread, panL[(std::size_t) v], panR[(std::size_t) v]); // once per block
-    active = p.vocalOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
+    const bool on = p.vocalOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
+    if (on && ! active)
+    {
+        line.reset(); // switched on again: what the line held when it was switched off must not play
+        entry.open (midStream);
+    }
+    active = on;
 }
 
 void VoiceDoubler::process (double l, double r, double& outL, double& outR) noexcept
@@ -298,9 +291,7 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
         drawNotes (analyzer.syllableIndex());
 
     // Doubles' source: high-pass, tone, consonant shelf, consonant / breath duck.
-    double src = hpf.process (mono).hp;
-    if (appliedTone != 0.0)
-        src = toneHigh.process (toneLow.process (src));
+    double src = eq.process (mono);
     const double cons = analyzer.consonant(), breath = analyzer.breath();
     const double consAmount = clamp01 (params.vocalConsonants), breathAmount = clamp01 (params.vocalBreaths);
     const double shelfTarget = -18.0 * consAmount * cons;
@@ -320,7 +311,7 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
         sourceTarget = dbToGain (-6.0 * consAmount * cons - 20.0 * breathAmount * breath);
     }
     sourceGain = sourceTarget + aSourceGain * (sourceGain - sourceTarget);
-    line.push (src * sourceGain);
+    line.push (entry.process (src * sourceGain));
 
     const double mix = mixGain.next();
     const auto& st = voiceStyleProfile (params.vocalStyle);

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Indie Bus",
   "category": "Genre",
   "description": "Indie bus starting point: width 125 % (Decorrelate), mono below 100 Hz, centre focus 10 %, side tilt +1 dB.",

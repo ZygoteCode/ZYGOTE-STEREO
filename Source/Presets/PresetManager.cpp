@@ -74,6 +74,7 @@ juce::Result PresetManager::parse (const juce::String& text, PresetInfo& info, j
     if (! root["parameters"].isObject())
         return juce::Result::fail ("the preset has no parameters object");
 
+    info.schemaVersion  = (int) root["schemaVersion"];
     info.name           = root["name"].toString().trim();
     info.category       = root["category"].toString().trim();
     info.description    = root["description"].toString();
@@ -155,7 +156,8 @@ juce::Result PresetManager::applyJson (const juce::String& text, const juce::Str
         if (ranged == nullptr || params::isExcludedFromPresets (ranged->getParameterID()))
             continue;
         const auto pid = ranged->getParameterID();
-        float normalised = ranged->getDefaultValue();
+        const float missing = info.schemaVersion < kSchemaVersion ? params::valueForOlderFile (*ranged) : ranged->getDefaultValue();
+        float normalised = missing;
         const auto value = params[juce::Identifier (pid)];
         if (! value.isVoid())
         {
@@ -163,7 +165,7 @@ juce::Result PresetManager::applyJson (const juce::String& text, const juce::Str
             {
                 // Choices (mode, detectors, characters...) are stored by name, robust to reordering.
                 const int index = choice->choices.indexOf (value.toString(), true);
-                normalised = index >= 0 ? ranged->convertTo0to1 ((float) index) : ranged->getDefaultValue();
+                normalised = index >= 0 ? ranged->convertTo0to1 ((float) index) : missing;
             }
             else if (value.isBool())
             {

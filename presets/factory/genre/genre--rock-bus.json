@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Rock Bus",
   "category": "Genre",
   "description": "Rock bus starting point: width 120 % (Decorrelate), mono below 110 Hz, centre focus 20 %.",

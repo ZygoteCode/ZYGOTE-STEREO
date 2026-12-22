@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide but Controlled",
   "category": "Mastering",
   "description": "+20 % spectral width with the guard at 0.1.",

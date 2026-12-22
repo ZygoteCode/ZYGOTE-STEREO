@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Stereo Focus",
   "category": "Stereo Repair",
   "description": "Narrows the low mids and focuses the presence band.",

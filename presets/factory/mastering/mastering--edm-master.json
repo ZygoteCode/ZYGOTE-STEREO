@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "EDM Master",
   "category": "Mastering",
   "description": "Mastering starting point for EDM: spectral width 115 %, guard on, mono below 120 Hz.",

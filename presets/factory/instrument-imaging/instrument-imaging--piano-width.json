@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Piano Width",
   "category": "Instrument Imaging",
   "description": "Stereo piano: bass narrowed, mids and top widened.",

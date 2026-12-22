@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Tom Spread",
   "category": "Instrument Imaging",
   "description": "Toms spread wider with their low end centred.",

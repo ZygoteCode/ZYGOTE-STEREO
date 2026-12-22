@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "String Ensemble",
   "category": "Instrument Imaging",
   "description": "Strings widened with the doubler in ensemble mode (four voices, slow drift).",
@@ -33,6 +33,7 @@
     "doublerSeed": 1,
     "integrity": 0.4,
     "correlationFloor": 0.0,
-    "monoBelow": 120
+    "monoBelow": 120,
+    "doublingEngine": "Engine 0.2"
   }
 }

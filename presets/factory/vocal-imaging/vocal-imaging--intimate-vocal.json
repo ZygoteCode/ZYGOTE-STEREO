@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Intimate Vocal",
   "category": "Vocal Imaging",
   "description": "Narrow, close and present: side down in the presence band, slight centre focus, tight bass.",

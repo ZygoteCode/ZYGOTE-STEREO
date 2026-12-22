@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Experimental Field",
   "category": "Creative Stereo",
   "description": "Smooth-random rotation and a Haas spread.",

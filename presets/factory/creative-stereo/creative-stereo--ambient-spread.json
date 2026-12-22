@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Ambient Spread",
   "category": "Creative Stereo",
   "description": "Wide decorrelation, depth and tail widening.",

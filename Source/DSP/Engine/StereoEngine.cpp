@@ -40,6 +40,7 @@ void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
     shaper.prepare (fs);
     doubler.prepare (fs);
     vocal.prepare (fs);
+    performer.prepare (fs);
     motion.prepare (fs, 0x5a17);
     guard.prepare (fs);
     monitor.prepare (fs);
@@ -48,6 +49,8 @@ void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
     truePeak.prepare();
     for (auto* s : { &inputGain, &outputGain, &mix, &bypassFade, &decodeInput, &swapInput, &encodeOutput, &ceilingMix })
         s->prepare (fs, 0.02);
+    structureFade.prepare (fs, 0.008);
+    structureFade.reset (1.0);
     inputGain.reset (dbToGain (params.inputGainDb));
     outputGain.reset (dbToGain (params.outputGainDb));
     mix.reset (params.mix);
@@ -59,6 +62,7 @@ void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
     aAuto = onePoleCoefficient (3.0, fs);
     aAutoGain = onePoleCoefficient (0.5, fs);
     prepared = true;
+    streaming = false;
     setParameters (params);
     reset();
 }
@@ -74,11 +78,13 @@ void StereoEngine::reset() noexcept
     shaper.reset();
     doubler.reset();
     vocal.reset();
+    performer.reset();
     motion.reset();
     guard.reset();
     loudIn.reset();
     loudOut.reset();
     truePeak.reset();
+    streaming = false;
     pDry = pWet = 0.0;
     autoGain = 1.0;
     autoAmount = {};
@@ -101,8 +107,23 @@ void StereoEngine::setParameters (const StereoParameters& p) noexcept
     ceilingMix.setTarget (p.ceilingOn ? 1.0 : 0.0);
     ceilingGain = dbToGain (std::clamp (p.ceilingDb, -12.0, 0.0));
     ceilingKnee = ceilingGain * dbToGain (-1.5);
+    if (const bool heard = streaming && ! chainIsIdentity(); ! heard || wantedStructure() == structure)
+    {
+        structure = wantedStructure();
+        structureFade.setTarget (1.0);
+    }
+    else
+    {
+        structureFade.setTarget (0.0); // process() swaps when the processed signal has faded out
+    }
     applyModules (effectiveParameters());
     monitor.setMode (p.monitor);
+}
+
+bool StereoEngine::chainIsIdentity() const noexcept
+{
+    return ! repair.isActive() && ! imager.isActive() && ! shaper.isActive() && ! doubler.isActive() && ! vocal.isActive()
+           && ! performer.isActive() && ! motion.isActive() && ! guardActive;
 }
 
 void StereoEngine::applyModules (const StereoParameters& p) noexcept
@@ -110,8 +131,13 @@ void StereoEngine::applyModules (const StereoParameters& p) noexcept
     repair.setParameters (p);
     imager.setParameters (p);
     shaper.setParameters (p);
-    doubler.setParameters (p);
-    vocal.setParameters (p);
+    doubler.setParameters (p, streaming);
+    // One doubling engine sounds; switching crossfades them through their mix ramps (30 ms).
+    StereoParameters silent = p;
+    silent.vocalOn = false;
+    const bool first = p.doublingEngine == DoublingEngine::V01;
+    vocal.setParameters (first ? p : silent, streaming);
+    performer.setParameters (first ? silent : p, streaming);
     motion.setParameters (p);
     guard.setParameters (p.integrity, p.correlationFloor, p.monoBelowHz, p.monoBelowAmount, p.monoMode == BassMonoMode::Fold);
     guardActive = guard.needsProcessing();
@@ -120,6 +146,10 @@ void StereoEngine::applyModules (const StereoParameters& p) noexcept
 StereoParameters StereoEngine::effectiveParameters() const noexcept
 {
     StereoParameters e = params;
+    e.routing = structure.routing;
+    e.quality = structure.quality;
+    e.motionMode = structure.motion;
+    e.monoMode = structure.monoMode;
     auto amount = [this] (DefectType t) { return autoAmount[(std::size_t) t]; };
     constexpr double on = 1.0e-3;
 
@@ -218,6 +248,8 @@ void StereoEngine::runChain (double& l, double& r, double dryL, double dryR) noe
             doubler.process (srcL, srcR, addL, addR);
         if (vocal.isActive())
             vocal.process (srcL, srcR, addL, addR);
+        if (performer.isActive())
+            performer.process (srcL, srcR, addL, addR);
     };
     auto imaging = [this] (double& a, double& b) {
         if (repair.isActive())
@@ -228,7 +260,7 @@ void StereoEngine::runChain (double& l, double& r, double dryL, double dryR) noe
             shaper.process (a, b);
     };
 
-    switch (params.routing)
+    switch (structure.routing)
     {
         case Routing::Standard:
         {
@@ -300,8 +332,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         outputMirrorsInput = false;
     }
     analysisRunning = analyse;
-    const bool identity = ! repair.isActive() && ! imager.isActive() && ! shaper.isActive() && ! doubler.isActive()
-                          && ! vocal.isActive() && ! motion.isActive() && ! guardActive && ! params.autoGain && autoGain == 1.0
+    const bool identity = chainIsIdentity() && ! params.autoGain && autoGain == 1.0
                           && outputGain.value() == 1.0 && ! outputGain.isSmoothing() && ceilingMix.value() == 0.0
                           && ! ceilingMix.isSmoothing();
     if (! identity && outputMirrorsInput)
@@ -349,7 +380,18 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
             guardActive = guard.needsProcessing(); // a finished fade-out returns to the exact identity
         }
 
-        const double wet = mix.next();
+        double wet = mix.next();
+        if (structureFade.isSmoothing() || structureFade.value() < 1.0)
+        {
+            const double open = structureFade.next();
+            if (open <= 0.0)
+            {
+                structure = wantedStructure();
+                applyModules (effectiveParameters());
+                structureFade.setTarget (1.0);
+            }
+            wet *= open;
+        }
         if (wet < 1.0 || mix.isSmoothing())
         {
             l = inL + wet * (l - inL);
@@ -429,6 +471,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         pkOutR = std::max (pkOutR, (float) std::abs (r));
     }
 
+    streaming = streaming || numSamples > 0;
     const double dt = numSamples / fs;
     if (analyse)
     {
@@ -457,10 +500,11 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
     for (int b = 0; b < 3; ++b)
         tele.repairBalanceDb[(std::size_t) b] = (float) repair.balanceCorrectionDb (b);
     tele.doublerDuckDb = (float) gainToDb (doubler.duckGain());
-    tele.vocalVoiced = (float) vocal.analysis().voiced();
-    tele.vocalConsonant = (float) vocal.analysis().consonant();
-    tele.vocalBreath = (float) vocal.analysis().breath();
-    tele.vocalPhrase = vocal.analysis().phraseIndex();
+    const auto& voice = params.doublingEngine == DoublingEngine::V01 ? vocal.analysis() : performer.analysis();
+    tele.vocalVoiced = (float) voice.voiced();
+    tele.vocalConsonant = (float) voice.consonant();
+    tele.vocalBreath = (float) voice.breath();
+    tele.vocalPhrase = voice.phraseIndex();
     tele.motionLfo = (float) motion.lfoValue();
     tele.autoGainDb = (float) gainToDb (autoGain);
     tele.peakInL = pkInL;

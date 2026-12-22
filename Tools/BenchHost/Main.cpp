@@ -11,7 +11,7 @@
 // jobs.json: { "sampleRate": 48000, "block": 512, "passes": 1, "warmup": 0.5, "jobs": [
 //   { "in": "a.wav", "out": "b.wav", "set": { "Depth": 0.5 }, "text": { "Mode": "Soft" }, "passes": 2 } ] }
 // "set" takes normalised values (0..1), "text" takes the plug-in's own text for a value, "state" loads a state saved
-// with --state-out first, "sc" feeds a file to the first sidechain bus (the product must have one). Every job gets a
+// with --state-out first, "save" writes the state after the pass, "sc" feeds a file to the first sidechain bus (the product must have one). Every job gets a
 // fresh instance unless "reuse": true. With "passes": 2 the whole file is played once before the pass that is
 // recorded (for products that adapt or learn while they play). The report lists, per job, the latency, the
 // parameters as the plug-in shows them after setting, and the processing time.
@@ -436,6 +436,16 @@ int main (int argc, char** argv)
                 else
                     r = runJob (*p, in, scPath.isNotEmpty() ? &sc : nullptr, out, fs, block, passes, warmup,
                                 job.getProperty ("set", juce::var()), job.getProperty ("text", juce::var()));
+                if (const auto save = job.getProperty ("save", "").toString(); r.ok && save.isNotEmpty())
+                {
+                    juce::MemoryBlock data;
+                    p->getStateInformation (data);
+                    if (! juce::File (save).replaceWithData (data.getData(), data.getSize()))
+                    {
+                        r.ok = false;
+                        r.error = "cannot write " + save;
+                    }
+                }
                 if (r.ok && ! zygote::tools::writeWavFloat32 (outPath.toStdString(), out, err))
                 {
                     r.ok = false;

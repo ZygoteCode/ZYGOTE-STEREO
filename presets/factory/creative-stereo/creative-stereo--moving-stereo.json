@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Moving Stereo",
   "category": "Creative Stereo",
   "description": "Slow auto-pan of the whole image.",

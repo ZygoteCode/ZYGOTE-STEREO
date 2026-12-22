@@ -220,4 +220,34 @@ private:
     int steps = 1, remaining = 0;
 };
 
+/** Moves an amount to v: ramped when a control jumps while the stage is heard, at once while it is idle or when the
+    change is under 5 % (what slow automation and ASCE Auto do from block to block). */
+inline void glideTo (LinearSmoother& amount, double v, bool idle) noexcept
+{
+    if (idle || (! amount.isSmoothing() && std::abs (v - amount.value()) < 0.05))
+        amount.reset (v);
+    else
+        amount.setTarget (v);
+}
+
+/** Raised entry (10 ms) of a signal into a delay line that has just been cleared in the middle of the stream:
+    without it the line would begin with a step, heard one delay later. At the start of a stream open() leaves
+    the signal untouched, sample for sample. */
+class LineEntry
+{
+public:
+    void prepare (double fs) noexcept { step = 1.0 / (0.010 * fs); }
+    void open (bool midStream) noexcept { position = midStream ? 0.0 : 1.0; }
+    double process (double x) noexcept
+    {
+        if (position >= 1.0)
+            return x;
+        position = std::min (1.0, position + step);
+        return x * position * position * (3.0 - 2.0 * position);
+    }
+
+private:
+    double position = 1.0, step = 1.0;
+};
+
 } // namespace zygote::stereo

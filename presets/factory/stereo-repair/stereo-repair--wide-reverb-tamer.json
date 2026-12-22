@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Wide Reverb Tamer",
   "category": "Stereo Repair",
   "description": "Over-wide reverb returns brought under a side ceiling.",

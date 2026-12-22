@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Orchestral Bus",
   "category": "Genre",
   "description": "Orchestral bus starting point: width 110 % (Classic), mono below 70 Hz.",

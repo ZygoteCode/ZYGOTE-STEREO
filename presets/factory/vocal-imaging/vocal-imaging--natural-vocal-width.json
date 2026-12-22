@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Natural Vocal Width",
   "category": "Vocal Imaging",
   "description": "A little air around the lead: decorrelated width above 1.2 kHz only, centre untouched.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Backing Pad Wide",
   "category": "Backing Vocals",
   "description": "Sustained backings turned into a wide pad: six voices and tail width.",
@@ -32,6 +32,7 @@
     "vocalTone": 0.0,
     "vocalSeed": 9,
     "vocalPhrase": true,
-    "tailWidth": 0.4
+    "tailWidth": 0.4,
+    "doublingEngine": "Engine 0.2"
   }
 }

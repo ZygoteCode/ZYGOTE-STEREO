@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Auto Stereo Repair",
   "category": "Stereo Repair",
   "description": "ASCE Auto: polarity, delay-free re-centring, bass mono (fold), side ceiling and the integrity guard engage by themselves while a defect is measured, and release when it is gone.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Vinyl Master Safe",
   "category": "Mastering",
   "description": "Vinyl pre-master: mono below 150 Hz and a side ceiling.",

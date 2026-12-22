@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Mono Compatibility",
   "category": "Stereo Repair",
   "description": "Guard at a positive correlation floor with mono bass.",

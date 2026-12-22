@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Ambient Bus",
   "category": "Genre",
   "description": "Ambient bus starting point: width 170 % (Decorrelate), mono below 90 Hz, side tilt +2 dB.",

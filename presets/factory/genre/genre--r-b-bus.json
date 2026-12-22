@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "R&B Bus",
   "category": "Genre",
   "description": "R&B bus starting point: width 130 % (Spectral), mono below 120 Hz, centre focus 20 %, side tilt +2 dB.",

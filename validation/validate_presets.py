@@ -42,7 +42,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -88,6 +88,8 @@ def to_render_settings(params: dict) -> list[str]:
             v = ["Cut", "Fold"].index(v)
         elif k == "asceMode":
             v = ["Assist", "Auto"].index(v)
+        elif k == "doublingEngine":
+            v = ["Engine 0.1", "Engine 0.2"].index(v)
         elif k in ("inputMode", "outputMode"):
             v = ["L/R", "M/S"].index(v)
         elif k == "bands":
@@ -301,18 +303,18 @@ def check(preset: dict, res: dict, rep: dict | None) -> list[str]:
     return fails
 
 
+def job(p):
+    settings = to_render_settings(p["parameters"])
+    res = {m: render(m, settings, 3.0) for m in GENERAL}
+    kind = p.get("validation", {}).get("repairs", "")
+    rep = render(REPAIR_MATERIAL[kind], settings, 5.0) if kind else None
+    return p, res, rep, check(p, res, rep)
+
+
 def main():
     files = sorted((ROOT / "presets" / "factory").rglob("*.json"))
     presets = [json.loads(f.read_text(encoding="utf-8")) for f in files]
-
-    def job(p):
-        settings = to_render_settings(p["parameters"])
-        res = {m: render(m, settings, 3.0) for m in GENERAL}
-        kind = p.get("validation", {}).get("repairs", "")
-        rep = render(REPAIR_MATERIAL[kind], settings, 5.0) if kind else None
-        return p, res, rep, check(p, res, rep)
-
-    with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as ex:
+    with ProcessPoolExecutor(max(2, (os.cpu_count() or 4) - 2)) as ex:   # processes: the measuring is Python work
         results = list(ex.map(job, presets))
     out_dir = ROOT / "validation" / "generated"
     out_dir.mkdir(parents=True, exist_ok=True)

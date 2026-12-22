@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Correlation Analysis",
   "category": "Utility",
   "description": "Neutral settings for the correlation meter and history.",

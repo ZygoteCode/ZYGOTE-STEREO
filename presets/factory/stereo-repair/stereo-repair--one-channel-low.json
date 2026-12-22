@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "One Channel Low",
   "category": "Stereo Repair",
   "description": "Rebalance of a recording with one channel low.",

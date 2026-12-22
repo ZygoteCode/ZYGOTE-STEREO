@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Acoustic Duo",
   "category": "Instrument Imaging",
   "description": "Two mics on one acoustic instrument: aligned and rebalanced.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Bright Vocal Spread",
   "category": "Vocal Imaging",
   "description": "Width only in the brilliance band with a brighter side.",

@@ -88,6 +88,15 @@ enum class AsceMode
     Auto
 };
 
+/** Sound of the two doublers. V01 is the engine of version 0.1, kept bit for bit: sessions and presets made
+    with it open with it. V02 (docs/dsp/doubler.md, docs/dsp/voice_doubler.md) splices in phase, and gives the
+    voice doubles their own notes. */
+enum class DoublingEngine
+{
+    V01 = 0,
+    V02
+};
+
 /** Voice Doubler styles (docs/dsp/voice_doubler.md, table of style profiles). */
 enum class VoiceStyle
 {
@@ -129,6 +138,7 @@ struct StereoParameters
     bool ceilingOn = false;                 // output safety: soft clip towards the ceiling
     double ceilingDb = -0.3;                // -12..0 dBFS
     AsceMode asce = AsceMode::Assist;
+    DoublingEngine doublingEngine = DoublingEngine::V02;
 
     // Spatial Integrity (MIG)
     double integrity = 0.0;                 // 0..1, side limiting towards the correlation floor
@@ -204,6 +214,7 @@ struct StereoParameters
     double vocalBreaths = 0.5;              // 0..1 breaths kept out of the doubles
     bool vocalPhraseAware = true;           // new variation per phrase, changed in the pauses
     double vocalNotes = 0.5;                // 0..1 new pitch offset per sung syllable (note), on top of the phrase's
+    double vocalVibrato = 0.5;              // 0..1 how independent the doubles' vibrato is (engine 0.2)
     double vocalHpfHz = 150.0;
     double vocalTone = 0.0;
     std::uint32_t vocalSeed = 1;

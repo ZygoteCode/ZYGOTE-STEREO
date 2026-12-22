@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Natural Mastering",
   "category": "Mastering",
   "description": "Mono bass below 90 Hz, +8 % spectral width, guard on.",

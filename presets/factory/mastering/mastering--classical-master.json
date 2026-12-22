@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Classical Master",
   "category": "Mastering",
   "description": "Mastering starting point for Classical: spectral width 100 %, guard on.",

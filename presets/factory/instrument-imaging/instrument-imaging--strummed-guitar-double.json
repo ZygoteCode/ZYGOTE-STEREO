@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Strummed Guitar Double",
   "category": "Instrument Imaging",
   "description": "A strummed acoustic doubled into a wide pair.",
@@ -33,6 +33,7 @@
     "doublerSeed": 1,
     "integrity": 0.4,
     "correlationFloor": 0.0,
-    "monoBelow": 120
+    "monoBelow": 120,
+    "doublingEngine": "Engine 0.2"
   }
 }

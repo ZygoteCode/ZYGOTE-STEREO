@@ -81,7 +81,8 @@ public:
 private:
     double fs = 48000.0;
     bool active = false, on = false;
-    double balanceAmount = 0.0, centerAmount = 0.0, sideAmount = 0.0, sideCeilingDb = -6.0;
+    double balanceAmount = 0.0, sideCeilingDb = -6.0;
+    LinearSmoother centerAmount, sideAmount; // 30 ms ramps (glideTo)
     PolarityMode polarity = PolarityMode::Off;
     bool alignOn = false;
 

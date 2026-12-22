@@ -239,23 +239,31 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     }
 
     makePage (Page::VoiceDoubler, id::vocalOn, "VOICE DOUBLER  (ZVPI)", Role::Voice,
-              "Secondary vocal performances: phrase-aware variation, consonant anchoring, breaths kept out.", 14);
-    addChoice (Page::VoiceDoubler, id::vocalStyle, "Style", "Profile of timing, pitch, level and timbre variation (see the manual).");
+              "Secondary vocal performances: every note gets its own pitch, attack, timing and vibrato; consonants and "
+              "breaths stay with the lead.", 15);
+    // Style (names of up to 26 letters) and the phrase switch share one double cell.
+    pageChoices.push_back (std::make_unique<ui::ChoiceBox> (s, id::vocalStyle, "Style", "Profile of timing, pitch, level, vibrato and timbre variation (see the manual)."));
+    pageToggles.push_back (std::make_unique<ui::Toggle> (s, id::vocalPhrase, "PHRASE AWARE", "New variation for every phrase, changed in the pauses (inaudible)."));
+    stackCells.push_back (std::make_unique<ui::StackCell> (*pageChoices.back(), *pageToggles.back(), 0.6f));
+    pages[(size_t) Page::VoiceDoubler]->addCell (*stackCells.back(), 2);
     addKnob (Page::VoiceDoubler, id::vocalVoices, "Voices", Role::Voice, "Number of secondary performances.");
     addKnob (Page::VoiceDoubler, id::vocalMix, "Mix", Role::Voice, "Level of the doubles.");
     addKnob (Page::VoiceDoubler, id::vocalSpread, "Spread", Role::Voice, "Stereo spread of the doubles (100 % = the style's own width).");
     addKnob (Page::VoiceDoubler, id::vocalTiming, "Timing", Role::Voice, "Timing variation (50 % = the style's amount).");
     addKnob (Page::VoiceDoubler, id::vocalPitch, "Pitch", Role::Voice, "Pitch variation per phrase and drift on sustained vowels (50 % = the style).");
+    addKnob (Page::VoiceDoubler, id::vocalNotes, "Notes", Role::Voice,
+             "What changes from one sung note to the next: pitch, attack, timing and level (a double-tracker misses each "
+             "note differently). 50 % = the style.");
+    addKnob (Page::VoiceDoubler, id::vocalVibrato, "Vibrato", Role::Voice,
+             "How far each double's vibrato is its own (depth, phase, rate): 0 % copies the lead's, 50 % = the style. "
+             "Engine 0.2 only (GLOBAL page, Doubling).");
+    vibratoKnob = pageKnobs.back().get();
     addKnob (Page::VoiceDoubler, id::vocalTimbre, "Timbre", Role::Voice, "Per-voice spectral tilt variation.");
     addKnob (Page::VoiceDoubler, id::vocalConsonants, "Consonants", Role::Voice, "Doubled consonants tamed (up to -18 dB above 3 kHz): no flamming S and T.");
     addKnob (Page::VoiceDoubler, id::vocalBreaths, "Breaths", Role::Voice, "Breaths kept out of the doubles (up to -20 dB).");
-    addToggle (Page::VoiceDoubler, id::vocalPhrase, "PHRASE AWARE", "New variation for every phrase, changed in the pauses (inaudible).");
     addKnob (Page::VoiceDoubler, id::vocalHpf, "HPF", Role::Voice, "High-pass of the doubles.");
     addKnob (Page::VoiceDoubler, id::vocalTone, "Tone", Role::Voice, "Darker (-) or brighter (+) doubles, on top of the style.");
-    addKnob (Page::VoiceDoubler, id::vocalSeed, "Seed", Role::Voice, "Variation seed.");
-    addKnob (Page::VoiceDoubler, id::vocalNotes, "Notes", Role::Voice,
-             "New pitch offset for every sung syllable (a double-tracker misses each note differently); glided in at the "
-             "onset, where the attack hides it.");
+    addKnob (Page::VoiceDoubler, id::vocalSeed, "Seed", Role::Voice, "Variation seed: the same seed renders the same doubles.");
 
     makePage (Page::Motion, id::motionOn, "MOTION", Role::Motion, "Spatial modulation: auto-pan, width LFO, rotation, stereo tremolo.", 7);
     addChoice (Page::Motion, id::motionMode, "Mode", "What the LFO moves.");
@@ -266,7 +274,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addChoice (Page::Motion, id::motionShape, "Shape", "LFO shape (corners softened: no clicks).");
     addKnob (Page::Motion, id::motionPhase, "Phase", Role::Motion, "LFO phase offset; for Tremolo, the offset of the right channel.");
 
-    makePage (Page::Global, nullptr, "GLOBAL", Role::Integrity, "Input / output format, bass mono mode, output safety, ASCE.", 8);
+    makePage (Page::Global, nullptr, "GLOBAL", Role::Integrity, "Input / output format, bass mono mode, output safety, ASCE, doubling engine.", 9);
     addChoice (Page::Global, id::inputMode, "Input", "L/R, or M/S: the left channel carries M, the right S (M/S microphones). "
                                                      "Decoded with L = (M+S)/sqrt2, R = (M-S)/sqrt2. Not saved in presets.");
     addChoice (Page::Global, id::outputMode, "Output", "L/R, or M/S encoded (M on the left channel, S on the right). Not saved in presets.");
@@ -278,6 +286,9 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::Global, id::ceiling, "Ceiling", Role::Integrity, "Highest output sample level of the safety clip.");
     addChoice (Page::Global, id::asceMode, "ASCE", "Assist: suggestions you apply. Auto: the detected defects are corrected by "
                                                   "themselves while they last (bass mono, guard, polarity, rebalance, side ceiling).");
+    addChoice (Page::Global, id::doublingEngine, "Doubling", "Sound of the two doublers. Engine 0.2: splices in phase; voice doubles "
+                                                            "with their own notes and vibrato. Engine 0.1: sessions and presets saved "
+                                                            "with version 0.1 open with it and sound as they did.");
     resetLoudness.setTooltip ("Restarts the integrated loudness (input and output).");
     resetLoudness.onClick = [this] { processor.resetLoudness(); };
     cell (Page::Global, resetLoudness);
@@ -402,6 +413,9 @@ void ZygoteStereoEditor::refreshSuggestions()
 
 void ZygoteStereoEditor::refreshFromProcessor()
 {
+    if (vibratoKnob != nullptr)
+        pages[(size_t) Page::VoiceDoubler]->setCellActive (
+            *vibratoKnob, processor.getValueTreeState().getRawParameterValue (id::doublingEngine)->load() > 0.5f);
     if (processor.getEditHistory().getChangeCount() != historySeen)
         refreshHistoryButtons();
     const int n = processor.readScope (scopeL.data(), scopeR.data(), scopeInL.data(), scopeInR.data(), (int) scopeL.size());

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Electric Guitar Width",
   "category": "Instrument Imaging",
   "description": "Stereo electric guitars widened in the mids, low end kept tight.",

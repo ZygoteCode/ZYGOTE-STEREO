@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Pop Master",
   "category": "Mastering",
   "description": "Mastering starting point for Pop: spectral width 112 %, guard on, mono below 100 Hz.",

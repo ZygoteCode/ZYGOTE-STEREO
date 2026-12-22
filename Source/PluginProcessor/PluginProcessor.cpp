@@ -215,11 +215,11 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
     for (const auto& child : tree)
         present.add (child.getProperty ("id").toString());
     state.replaceState (tree);
-    // Parameters a session does not contain (saved by an older version) take their defaults.
+    // Parameters a session does not contain: it was saved by an older version.
     for (auto* p : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (! present.contains (ranged->getParameterID()))
-                ranged->setValueNotifyingHost (ranged->getDefaultValue());
+                ranged->setValueNotifyingHost (params::valueForOlderFile (*ranged));
     history.restoreCompareState (compare);
 }
 

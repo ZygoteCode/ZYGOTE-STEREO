@@ -96,6 +96,7 @@ private:
     std::array<juce::TextButton, (size_t) Page::Count> tabs;
     std::vector<std::unique_ptr<ui::Knob>> pageKnobs;
     std::vector<std::unique_ptr<ui::ChoiceBox>> pageChoices;
+    ui::Knob* vibratoKnob = nullptr; // dimmed with doubling engine 0.1, which copies the lead's vibrato
     std::vector<std::unique_ptr<ui::Toggle>> pageToggles;
     std::vector<std::unique_ptr<ui::StackCell>> stackCells;
     juce::TextButton resetLoudness { "RESET LUFS" };

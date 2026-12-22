@@ -33,7 +33,7 @@ int main (int argc, char** argv)
     set (zygote::params::id::widthMode, 1.0f);
     set (zygote::params::id::integrity, 0.5f);
     set (zygote::params::id::monoBelow, 120.0f);
-    set (zygote::params::id::doublerOn, 1.0f);
+    set (pageName == "voice" ? zygote::params::id::vocalOn : zygote::params::id::doublerOn, 1.0f);
     const double fs = 48000.0;
     const int block = 480;
     processor.setPlayConfigDetails (2, 2, fs, block);

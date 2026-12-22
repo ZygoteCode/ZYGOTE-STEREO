@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Whisper Backings",
   "category": "Backing Vocals",
   "description": "Whispered backings: soft, dark, consonants anchored.",
@@ -31,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": -0.4,
     "vocalSeed": 7,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "doublingEngine": "Engine 0.2"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Vocal Bus Width",
   "category": "Vocal Imaging",
   "description": "Vocal bus: mids and top widened, low mids narrowed.",

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Phone Video Audio",
   "category": "Stereo Repair",
   "description": "Phone recordings: centre recovery and mono bass.",

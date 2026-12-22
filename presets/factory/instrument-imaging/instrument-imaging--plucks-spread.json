@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "Plucks Spread",
   "category": "Instrument Imaging",
   "description": "Short plucks widened only on their tails.",
