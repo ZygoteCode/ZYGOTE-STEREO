@@ -22,11 +22,18 @@ namespace id
     inline constexpr const char* routing = "routing";
     inline constexpr const char* monitor = "monitor";
     inline constexpr const char* autoGain = "autoGain";
+    inline constexpr const char* inputMode = "inputMode";
+    inline constexpr const char* outputMode = "outputMode";
+    inline constexpr const char* swapChannels = "swapChannels";
+    inline constexpr const char* ceilingOn = "ceilingOn";
+    inline constexpr const char* ceiling = "ceiling";
+    inline constexpr const char* asceMode = "asceMode";
     // spatial integrity
     inline constexpr const char* integrity = "integrity";
     inline constexpr const char* correlationFloor = "correlationFloor";
     inline constexpr const char* monoBelow = "monoBelow";
     inline constexpr const char* monoAmount = "monoAmount";
+    inline constexpr const char* monoMode = "monoMode";
     // imager
     inline constexpr const char* imagerOn = "imagerOn";
     inline constexpr const char* width = "width";
@@ -40,6 +47,7 @@ namespace id
     inline constexpr const char* bands = "bands";
     inline constexpr const char* transientCenter = "transientCenter";
     inline constexpr const char* tailWidth = "tailWidth";
+    inline constexpr const char* decorrelationGuard = "decorrelationGuard";
     // repair
     inline constexpr const char* repairOn = "repairOn";
     inline constexpr const char* balanceFix = "balanceFix";
@@ -83,6 +91,7 @@ namespace id
     inline constexpr const char* vocalHpf = "vocalHpf";
     inline constexpr const char* vocalTone = "vocalTone";
     inline constexpr const char* vocalSeed = "vocalSeed";
+    inline constexpr const char* vocalNotes = "vocalNotes";
     // motion
     inline constexpr const char* motionOn = "motionOn";
     inline constexpr const char* motionMode = "motionMode";
@@ -101,6 +110,7 @@ juce::String bandMidId (int k);
 juce::String bandSideId (int k);
 juce::String bandSoloId (int k);
 juce::String bandMuteId (int k);
+juce::String bandPanId (int k);
 juce::String voiceLevelId (int k);
 juce::String voicePanId (int k);
 juce::String voiceDelayId (int k);
@@ -115,9 +125,11 @@ inline constexpr double kDivisionBeats[] = { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25
 inline constexpr int kStateVersion = 1;
 
 /** Parameters presets neither store nor apply: bypass and the monitoring selector (listening
-    choices), and the quality mode (an engineering choice of CPU against precision). */
+    choices), the quality mode (an engineering choice of CPU against precision), the input / output
+    channel format and swap (a property of the session's wiring) and the output safety ceiling. */
 bool isExcludedFromPresets (const juce::String& parameterId);
-/** Monitoring switches: undo / redo and A/B leave them alone. */
+/** Monitoring and wiring switches (bypass, monitor, input / output format, swap): undo / redo and A/B
+    leave them alone. */
 bool isMonitoringParameter (const juce::String& parameterId);
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

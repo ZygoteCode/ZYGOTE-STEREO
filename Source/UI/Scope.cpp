@@ -222,7 +222,7 @@ void BandFieldView::paint (juce::Graphics& g)
 {
     auto b = getLocalBounds().toFloat();
     drawPanel (g, b);
-    title (g, b, "WIDTH BY FREQUENCY  (bar: S/M dB, grey = input; dot: correlation; mono change below)");
+    title (g, b, "WIDTH BY FREQUENCY");
     auto area = b.reduced (10.0f, 6.0f).withTrimmedTop (16.0f);
     auto labels = area.removeFromBottom (30.0f);
     const float w = area.getWidth() / kAnalysisBands;
@@ -268,6 +268,231 @@ void BandFieldView::paint (juce::Graphics& g)
 }
 
 //==================================================================================================
+SpectrumView::SpectrumView()
+{
+    window.resize ((std::size_t) kSize);
+    for (int i = 0; i < kSize; ++i)
+        window[(std::size_t) i] = 0.5f - 0.5f * std::cos (2.0f * juce::MathConstants<float>::pi * (float) i / (float) kSize);
+    work.assign ((std::size_t) (2 * kSize), 0.0f);
+    for (auto& r : ring)
+        r.assign ((std::size_t) kSize, 0.0f);
+    for (auto* v : { &pL, &pR, &pM, &pS, &cRe, &cIm, &qL, &qR, &qM, &qS, &qRe, &qIm })
+        v->assign ((std::size_t) kBins, 0.0f);
+}
+
+void SpectrumView::setMode (Mode m)
+{
+    mode = m;
+    repaint();
+}
+
+void SpectrumView::push (const float* l, const float* r, const float* il, const float* ir, int n)
+{
+    const float* src[4] = { l, r, il, ir };
+    for (int i = 0; i < n; ++i)
+    {
+        for (int c = 0; c < 4; ++c)
+            ring[(std::size_t) c][(std::size_t) ringPos] = src[c][i];
+        ringPos = (ringPos + 1) % kSize;
+    }
+    newSamples += n;
+    if (newSamples >= kSize / 4 && isVisible())
+    {
+        newSamples = 0;
+        analyse();
+        repaint();
+    }
+}
+
+void SpectrumView::analyse()
+{
+    std::array<std::vector<float>, 4> spec;
+    for (int c = 0; c < 4; ++c)
+    {
+        const auto& src = ring[(std::size_t) c];
+        for (int i = 0; i < kSize; ++i)
+            work[(std::size_t) i] = src[(std::size_t) ((ringPos + i) % kSize)] * window[(std::size_t) i];
+        std::fill (work.begin() + kSize, work.end(), 0.0f);
+        fft.performRealOnlyForwardTransform (work.data(), true);
+        spec[(std::size_t) c].assign (work.begin(), work.begin() + 2 * kBins);
+    }
+    constexpr float keep = 0.55f, take = 1.0f - keep;
+    auto accumulate = [] (std::vector<float>& acc, std::size_t k, float v) { acc[k] = keep * acc[k] + take * v; };
+    for (int k = 0; k < kBins; ++k)
+    {
+        const auto i = (std::size_t) k;
+        for (int side = 0; side < 2; ++side)
+        {
+            const auto& a = spec[(std::size_t) (2 * side)];
+            const auto& b = spec[(std::size_t) (2 * side + 1)];
+            const float lr = a[2 * i], li = a[2 * i + 1], rr = b[2 * i], ri = b[2 * i + 1];
+            const float l2 = lr * lr + li * li, r2 = rr * rr + ri * ri;
+            const float m2 = 0.5f * ((lr + rr) * (lr + rr) + (li + ri) * (li + ri));
+            const float s2 = 0.5f * ((lr - rr) * (lr - rr) + (li - ri) * (li - ri));
+            const float xr = lr * rr + li * ri, xi = li * rr - lr * ri; // L conj(R)
+            if (side == 0)
+            {
+                accumulate (pL, i, l2);
+                accumulate (pR, i, r2);
+                accumulate (pM, i, m2);
+                accumulate (pS, i, s2);
+                accumulate (cRe, i, xr);
+                accumulate (cIm, i, xi);
+            }
+            else
+            {
+                accumulate (qL, i, l2);
+                accumulate (qR, i, r2);
+                accumulate (qM, i, m2);
+                accumulate (qS, i, s2);
+                accumulate (qRe, i, xr);
+                accumulate (qIm, i, xi);
+            }
+        }
+    }
+    hasData = true;
+}
+
+void SpectrumView::paint (juce::Graphics& g)
+{
+    auto b = getLocalBounds().toFloat();
+    drawPanel (g, b);
+    const char* titles[] = { "SPECTRUM  MID / SIDE", "SPECTRUM  LEFT / RIGHT", "PAN MAP  (red = lost in mono)" };
+    title (g, b, titles[(int) mode]);
+    auto area = b.reduced (10.0f, 6.0f).withTrimmedTop (16.0f);
+    if (! hasData)
+    {
+        g.setColour (colours::textMuted);
+        g.setFont (font (11.0f));
+        g.drawText ("waiting for signal", area, juce::Justification::centred);
+        return;
+    }
+    const double nyquist = 0.5 * fs, binHz = fs / kSize;
+    const float offsetDb = -20.0f * std::log10 ((float) kSize / 4.0f); // a full-scale sine reads 0 dB
+    auto sumBins = [&] (const std::vector<float>& v, double f0, double f1) {
+        int k0 = juce::jlimit (1, kBins - 1, (int) std::floor (f0 / binHz));
+        int k1 = juce::jlimit (k0, kBins - 1, (int) std::ceil (f1 / binHz));
+        float sum = 0.0f;
+        for (int k = k0; k <= k1; ++k)
+            sum += v[(std::size_t) k];
+        return sum / (float) (k1 - k0 + 1);
+    };
+    const double fLo = 20.0, fHi = std::min (20000.0, nyquist);
+    auto xOf = [&] (double f) { return area.getX() + area.getWidth() * (float) (std::log (f / fLo) / std::log (fHi / fLo)); };
+
+    if (mode != Mode::PanMap)
+    {
+        auto plotArea = area.withTrimmedBottom (14.0f);
+        auto yOf = [&] (float db) { return plotArea.getBottom() - plotArea.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 100.0f) / 100.0f); };
+        g.setColour (colours::panelEdge);
+        for (float db : { -80.0f, -60.0f, -40.0f, -20.0f })
+            g.drawHorizontalLine ((int) yOf (db), plotArea.getX(), plotArea.getRight());
+        g.setFont (font (9.5f));
+        for (double f : { 100.0, 1000.0, 10000.0 })
+        {
+            g.setColour (colours::panelEdge);
+            g.drawVerticalLine ((int) xOf (f), plotArea.getY(), plotArea.getBottom());
+            g.setColour (colours::textMuted);
+            g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "k" : juce::String ((int) f),
+                        juce::Rectangle<float> (xOf (f) - 20.0f, plotArea.getBottom() + 1.0f, 40.0f, 12.0f), juce::Justification::centred);
+        }
+        for (float db : { -80.0f, -60.0f, -40.0f, -20.0f })
+            g.drawText (juce::String ((int) db), juce::Rectangle<float> (plotArea.getX(), yOf (db) - 6.0f, 26.0f, 12.0f), juce::Justification::centredLeft);
+        auto curve = [&] (const std::vector<float>& v, juce::Colour c, float thickness) {
+            juce::Path p;
+            constexpr int points = 240;
+            for (int i = 0; i < points; ++i)
+            {
+                const double f = fLo * std::pow (fHi / fLo, (double) i / (points - 1));
+                const float db = 10.0f * std::log10 (sumBins (v, f * 0.9439, f * 1.0595) + 1.0e-20f) + offsetDb;
+                const float x = xOf (f), y = yOf (db);
+                if (i == 0)
+                    p.startNewSubPath (x, y);
+                else
+                    p.lineTo (x, y);
+            }
+            g.setColour (c);
+            g.strokePath (p, juce::PathStrokeType (thickness));
+        };
+        const bool ms = mode == Mode::MidSide;
+        curve (ms ? qM : qL, colours::textMuted.withAlpha (0.7f), 1.0f);
+        curve (ms ? qS : qR, colours::metalDark, 1.0f);
+        curve (ms ? pM : pL, ms ? colours::accent : colours::meterLow, 1.6f);
+        curve (ms ? pS : pR, ms ? colours::shaper : colours::integrity, 1.6f);
+        return;
+    }
+
+    // Pan map.
+    auto plotArea = area.withTrimmedBottom (14.0f).withTrimmedLeft (28.0f);
+    auto xPan = [&] (float pan) { return plotArea.getCentreX() + 0.5f * plotArea.getWidth() * juce::jlimit (-1.0f, 1.0f, pan); };
+    auto yRow = [&] (int row) { return plotArea.getBottom() - plotArea.getHeight() * ((float) row + 0.5f) / (float) kRows; };
+    g.setColour (colours::panelEdge);
+    g.drawVerticalLine ((int) plotArea.getCentreX(), plotArea.getY(), plotArea.getBottom());
+    for (float pan : { -0.5f, 0.5f })
+        g.drawVerticalLine ((int) xPan (pan), plotArea.getY(), plotArea.getBottom());
+    g.setFont (font (9.5f));
+    g.setColour (colours::textMuted);
+    const double fMin = 30.0;
+    auto rowFreq = [&] (int row) { return fMin * std::pow (fHi / fMin, (double) row / kRows); };
+    for (double f : { 100.0, 1000.0, 10000.0 })
+    {
+        const float rowPos = (float) (std::log (f / fMin) / std::log (fHi / fMin)) * (float) kRows;
+        const float y = plotArea.getBottom() - plotArea.getHeight() * rowPos / (float) kRows;
+        g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "k" : juce::String ((int) f),
+                    juce::Rectangle<float> (area.getX(), y - 6.0f, 26.0f, 12.0f), juce::Justification::centredLeft);
+    }
+    g.drawText ("L", juce::Rectangle<float> (plotArea.getX(), plotArea.getBottom() + 1.0f, 20.0f, 12.0f), juce::Justification::centredLeft);
+    g.drawText ("C", juce::Rectangle<float> (plotArea.getCentreX() - 10.0f, plotArea.getBottom() + 1.0f, 20.0f, 12.0f), juce::Justification::centred);
+    g.drawText ("R", juce::Rectangle<float> (plotArea.getRight() - 20.0f, plotArea.getBottom() + 1.0f, 20.0f, 12.0f), juce::Justification::centredRight);
+
+    struct Row
+    {
+        float level = -200.0f, pan = 0.0f, coherence = 1.0f, mono = 1.0f;
+    };
+    auto rowStats = [&] (int row, const std::vector<float>& l, const std::vector<float>& r, const std::vector<float>& m,
+                         const std::vector<float>& xr, const std::vector<float>& xi) {
+        Row out;
+        const double f0 = rowFreq (row), f1 = rowFreq (row + 1);
+        const float el = sumBins (l, f0, f1), er = sumBins (r, f0, f1), em = sumBins (m, f0, f1);
+        const float re = sumBins (xr, f0, f1), im = sumBins (xi, f0, f1);
+        out.level = 10.0f * std::log10 (0.5f * (el + er) + 1.0e-20f) + offsetDb;
+        const float sl = std::sqrt (el), sr = std::sqrt (er);
+        out.pan = (sl + sr) > 1.0e-12f ? (sr - sl) / (sr + sl) : 0.0f;
+        out.coherence = (el * er) > 1.0e-30f ? juce::jlimit (0.0f, 1.0f, (re * re + im * im) / (el * er)) : 1.0f;
+        out.mono = (el + er) > 1.0e-20f ? juce::jlimit (0.0f, 1.0f, em / (el + er)) : 1.0f;
+        return out;
+    };
+    std::array<Row, kRows> outRows, inRows;
+    float top = -200.0f;
+    for (int row = 0; row < kRows; ++row)
+    {
+        outRows[(std::size_t) row] = rowStats (row, pL, pR, pM, cRe, cIm);
+        inRows[(std::size_t) row] = rowStats (row, qL, qR, qM, qRe, qIm);
+        top = std::max ({ top, outRows[(std::size_t) row].level, inRows[(std::size_t) row].level });
+    }
+    const float rowH = plotArea.getHeight() / (float) kRows;
+    for (int row = 0; row < kRows; ++row)
+    {
+        const auto& in = inRows[(std::size_t) row];
+        const auto& o = outRows[(std::size_t) row];
+        const float y = yRow (row);
+        if (in.level > top - 60.0f)
+        {
+            g.setColour (colours::textMuted.withAlpha (0.6f));
+            g.drawEllipse (xPan (in.pan) - 3.0f, y - 3.0f, 6.0f, 6.0f, 1.0f);
+        }
+        if (o.level <= top - 60.0f)
+            continue;
+        const float alpha = juce::jlimit (0.2f, 1.0f, (o.level - (top - 60.0f)) / 45.0f);
+        const float risk = juce::jlimit (0.0f, 1.0f, (0.5f - o.mono) / 0.25f);
+        const auto colour = colours::accent.interpolatedWith (colours::warning, risk).withAlpha (alpha);
+        const float half = std::max (3.0f, (1.0f - o.coherence) * plotArea.getWidth() * 0.25f);
+        g.setColour (colour);
+        g.fillRoundedRectangle (juce::Rectangle<float> (xPan (o.pan) - half, y - rowH * 0.4f, 2.0f * half, rowH * 0.8f), rowH * 0.4f);
+    }
+}
+
+//==================================================================================================
 void FieldLevels::set (const stereo::EngineTelemetry& t)
 {
     const float v[4] = { t.output.levelL, t.output.levelR, t.output.levelM, t.output.levelS };
@@ -309,6 +534,7 @@ void FieldLevels::paint (juce::Graphics& g)
 void IntegrityReport::set (const stereo::EngineTelemetry& t)
 {
     tele = t;
+    truePeakHold = std::max (t.truePeakOutDb, truePeakHold - 0.25f); // slow fall: ~7.5 dB/s at 30 Hz
     repaint();
 }
 
@@ -340,10 +566,36 @@ void IntegrityReport::paint (juce::Graphics& g)
           out.monoRatioDb < in.monoRatioDb - 2.0f ? colours::warning : colours::textPrimary);
     line ("Balance  in > out", live ? db (in.slowBalanceDb) + "  >  " + db (out.slowBalanceDb) : "-");
     line ("Level change", live ? db (out.slowLevelDb - in.slowLevelDb) : "-");
+    auto lufs = [] (float v) { return v <= -119.0f ? juce::String ("-") : juce::String (v, 1); };
+    const auto& li = tele.loudnessIn;
+    const auto& lo = tele.loudnessOut;
+    line ("Loudness S-T  stereo / mono", live ? lufs (lo.shortTerm) + " / " + lufs (lo.monoShortTerm) + " LUFS" : "-");
+    const float gapIn = li.monoShortTerm - li.shortTerm, gapOut = lo.monoShortTerm - lo.shortTerm;
+    line ("Mono gap  in > out", live ? db (gapIn) + "  >  " + db (gapOut) : "-", gapOut < gapIn - 1.5f ? colours::warning : colours::textPrimary);
+    line ("Integrated  stereo / mono", lo.integrated > -119.0f ? lufs (lo.integrated) + " / " + lufs (lo.monoIntegrated) + " LUFS" : "-");
+    line ("True peak out", live ? juce::String (truePeakHold, 1) + " dBTP" : "-", truePeakHold > -0.1f ? colours::warning : colours::textPrimary);
+    if (tele.ceilingReductionDb > 0.05f)
+        line ("Safety clip", db (-tele.ceilingReductionDb), colours::integrity);
+    if (tele.asceAuto)
+    {
+        static const char* fixes[] = { "rebalance", "bass mono (fold)", "integrity guard", "polarity", "side ceiling",
+                                       "integrity guard", "", "integrity guard" };
+        bool any = false;
+        for (int i = 0; i < stereo::kNumDefects; ++i)
+            if (const float a = tele.autoAmount[(std::size_t) i]; a > 0.02f && fixes[i][0] != 0)
+            {
+                line (juce::String ("ASCE auto: ") + fixes[i], juce::String (juce::roundToInt (a * 100.0f)) + " %", colours::repair);
+                any = true;
+            }
+        if (! any)
+            line ("ASCE auto", "watching", colours::textMuted);
+    }
     if (tele.guardSideGainDb < -0.1f)
         line ("Integrity guard: side", db (tele.guardSideGainDb), colours::integrity);
     if (tele.bassMonoActive)
-        line ("Bass mono", "active", colours::integrity);
+        line ("Bass mono", tele.bassFoldFromSide ? juce::String ("fold (from side)")
+                                                 : (tele.bassFoldMakeupDb > 0.05f ? "fold, " + db (tele.bassFoldMakeupDb) : juce::String ("active")),
+              colours::integrity);
     if (tele.repairPolarityFlipped)
         line ("Repair: polarity", "right channel inverted", colours::repair);
     if (std::abs (tele.repairAlignmentMs) > 0.01f)

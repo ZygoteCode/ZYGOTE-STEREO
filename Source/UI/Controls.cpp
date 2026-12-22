@@ -44,7 +44,14 @@ Toggle::Toggle (juce::AudioProcessorValueTreeState& state, const char* parameter
     button.setTitle (text);
     button.setDescription (tooltip);
     addAndMakeVisible (button);
-    attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, parameterId, button);
+    if (parameterId != nullptr)
+        attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, parameterId, button);
+    else
+    {
+        // A panel without an on/off switch: the title is shown as a permanently lit label.
+        button.setToggleState (true, juce::dontSendNotification);
+        button.setInterceptsMouseClicks (false, false);
+    }
 }
 
 //==================================================================================================
@@ -74,10 +81,13 @@ void ChoiceBox::resized()
 //==================================================================================================
 ModulePanel::ModulePanel (juce::AudioProcessorValueTreeState& state, const char* enableParameterId, const juce::String& t,
                           Role r, const juce::String& tooltip)
-    : enable (state, enableParameterId, t.toUpperCase(), tooltip), title (t), role (r)
+    : enable (state, enableParameterId, t.toUpperCase(), tooltip), title (t), role (r), switchable (enableParameterId != nullptr)
 {
     setTitle (t + " module");
     addAndMakeVisible (enable);
+    enable.setVisible (switchable); // a panel without an on/off parameter shows its title only
+    if (! switchable)
+        setTooltip (tooltip);
     enable.button.addListener (this);
 }
 
@@ -109,6 +119,12 @@ void ModulePanel::paint (juce::Graphics& g)
     auto bar = r.removeFromTop (30.0f).reduced (1.0f, 1.0f);
     g.setColour ((on ? colourOf (role) : colours::textMuted).withAlpha (on ? 0.85f : 0.4f));
     g.fillRoundedRectangle (bar.removeFromLeft (4.0f).withTrimmedTop (6.0f).withTrimmedBottom (6.0f).translated (6.0f, 0.0f), 2.0f);
+    if (! switchable)
+    {
+        g.setColour (colours::textPrimary);
+        g.setFont (font (13.0f, true));
+        g.drawText (title.toUpperCase(), bar.withTrimmedLeft (14.0f), juce::Justification::centredLeft);
+    }
 }
 
 void ModulePanel::resized()

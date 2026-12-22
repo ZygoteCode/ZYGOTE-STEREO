@@ -1,0 +1,36 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Note-Level Double",
+  "category": "Voice Doubling",
+  "description": "Natural doubles with a new pitch miss for every sung note (Notes 100 %).",
+  "intendedSource": "Lead vocal (mono)",
+  "expectedBehavior": "Doubles that differ note by note like a real second take",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "Simulated variation.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Natural Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.45,
+    "vocalSpread": 0.85,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 11,
+    "vocalPhrase": true,
+    "vocalNotes": 1.0
+  }
+}

@@ -17,3 +17,15 @@ if (ZYGOTE_BUILD_PLUGIN)
     target_link_libraries(zystereo_ui_snapshot PRIVATE zystereo_plugin_shared)
     set_target_properties(zystereo_ui_snapshot PROPERTIES FOLDER "ZYGOTE")
 endif()
+
+# zystereo_bench_host: minimal offline VST3 host for comparisons at equal settings (benchmarks/).
+# Loads ZYGOTE STEREO's own bundle and other installed VST3 plug-ins through the same code path.
+if (ZYGOTE_BUILD_PLUGIN)
+    add_executable(zystereo_bench_host BenchHost/Main.cpp RenderTool/WavFile.cpp)
+    target_include_directories(zystereo_bench_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(zystereo_bench_host PRIVATE
+        JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(zystereo_bench_host PRIVATE
+        juce::juce_audio_processors juce::juce_recommended_config_flags)
+    set_target_properties(zystereo_bench_host PROPERTIES FOLDER "ZYGOTE")
+endif()

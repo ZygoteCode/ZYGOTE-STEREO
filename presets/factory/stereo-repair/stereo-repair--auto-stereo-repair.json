@@ -1,0 +1,22 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Auto Stereo Repair",
+  "category": "Stereo Repair",
+  "description": "ASCE Auto: polarity, delay-free re-centring, bass mono (fold), side ceiling and the integrity guard engage by themselves while a defect is measured, and release when it is gone.",
+  "intendedSource": "Problem recordings, unknown material",
+  "expectedBehavior": "Defects corrected without settings",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Waits for 1 s of confident detection before acting; a moving image is never corrected.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 0
+  },
+  "parameters": {
+    "asceMode": "Auto"
+  }
+}

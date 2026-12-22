@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DSP/Analysis/DefectDetector.h"
+#include "DSP/Analysis/Loudness.h"
 #include "DSP/Analysis/StereoAnalyzer.h"
 #include "DSP/Doubler/Doubler.h"
 #include "DSP/Engine/Parameters.h"
@@ -13,6 +14,7 @@
 #include "DSP/VoiceDoubler/VoiceDoubler.h"
 
 #include <array>
+#include <atomic>
 
 namespace zygote::stereo
 {
@@ -34,6 +36,13 @@ struct EngineTelemetry
     float motionLfo = 0.0f;
     float autoGainDb = 0.0f;
     float peakInL = 0.0f, peakInR = 0.0f, peakOutL = 0.0f, peakOutR = 0.0f;
+    LoudnessReading loudnessIn {}, loudnessOut {};
+    float truePeakOutDb = -120.0f;       // largest true peak of the block (4x interpolation)
+    float ceilingReductionDb = 0.0f;     // largest gain reduction of the safety clip in the block
+    bool bassFoldFromSide = false;       // Fold: the folded bass comes from the side (out-of-phase bass)
+    float bassFoldMakeupDb = 0.0f;
+    bool asceAuto = false;
+    std::array<float, kNumDefects> autoAmount {}; // ASCE Auto: how far each correction is engaged (0..1)
 };
 
 /** ZSIA - ZYGOTE Spatial Intelligence Architecture, top level (docs/architecture/ZSIA.md).
@@ -50,6 +59,8 @@ public:
     /** Audio thread, before process(). */
     void setParameters (const StereoParameters& p) noexcept;
     void setTransport (double bpm, double ppqPosition, bool playing) noexcept;
+    /** Any thread: restarts the integrated loudness (input and output) at the next block. */
+    void requestLoudnessReset() noexcept { loudnessReset.store (true); }
 
     /** In place, stereo. */
     void process (float* left, float* right, int numSamples) noexcept;
@@ -57,8 +68,13 @@ public:
     [[nodiscard]] const EngineTelemetry& telemetry() const noexcept { return tele; }
     [[nodiscard]] double sampleRate() const noexcept { return fs; }
 
+    /** The parameters the modules run with: the user's, plus the corrections ASCE Auto has engaged. */
+    [[nodiscard]] StereoParameters effectiveParameters() const noexcept;
+
 private:
     void runChain (double& l, double& r, double dryL, double dryR) noexcept;
+    void applyModules (const StereoParameters& p) noexcept;
+    bool updateAuto (double dt) noexcept;
 
     double fs = 48000.0;
 
@@ -75,6 +91,12 @@ private:
     IntegrityGuard guard;
     MonitorStage monitor;
     LinearSmoother inputGain, outputGain, mix, bypassFade;
+    LinearSmoother decodeInput, swapInput, encodeOutput, ceilingMix;
+    double ceilingGain = 1.0, ceilingKnee = 1.0;
+    LoudnessMeter loudIn, loudOut;
+    TruePeakMeter truePeak;
+    std::atomic<bool> loudnessReset { false };
+    std::array<double, kNumDefects> autoAmount {}, autoHold {};
     bool guardActive = false;
     // auto gain: fold-down power of the dry and of the processed signal over 3 s
     double pDry = 0.0, pWet = 0.0, aAuto = 0.0, autoGain = 1.0, aAutoGain = 0.0;

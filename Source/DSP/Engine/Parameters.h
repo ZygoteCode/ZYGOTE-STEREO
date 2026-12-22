@@ -63,6 +63,31 @@ enum class MotionMode
     Tremolo
 };
 
+/** Channel format of the input or of the output: left/right, or mid/side (left channel = M, right = S,
+    orthonormal: L = (M + S)/sqrt2, R = (M - S)/sqrt2). Used for M/S microphone recordings and M/S buses. */
+enum class ChannelMode
+{
+    LeftRight = 0,
+    MidSide
+};
+
+/** Bass mono (Integrity): Cut removes the side below the frequency (the mono fold-down is unchanged,
+    the stereo loses the side energy); Fold folds the low band into the centre keeping its energy,
+    taking the side when the bass is mostly out of phase (docs/dsp/integrity.md). */
+enum class BassMonoMode
+{
+    Cut = 0,
+    Fold
+};
+
+/** ASCE (Adaptive Spatial Correction Engine): Assist proposes corrections (applied by the user);
+    Auto applies them by itself while the detection lasts (docs/architecture/ZSIA.md). */
+enum class AsceMode
+{
+    Assist = 0,
+    Auto
+};
+
 /** Voice Doubler styles (docs/dsp/VOICE_DOUBLER.md, table of style profiles). */
 enum class VoiceStyle
 {
@@ -99,12 +124,18 @@ struct StereoParameters
     Routing routing = Routing::Standard;
     Monitor monitor = Monitor::Stereo;
     bool autoGain = false;                  // slow loudness match of the output to the input
+    ChannelMode inputMode = ChannelMode::LeftRight, outputMode = ChannelMode::LeftRight;
+    bool swapChannels = false;              // left and right exchanged at the input
+    bool ceilingOn = false;                 // output safety: soft clip towards the ceiling
+    double ceilingDb = -0.3;                // -12..0 dBFS
+    AsceMode asce = AsceMode::Assist;
 
     // Spatial Integrity (MIG)
     double integrity = 0.0;                 // 0..1, side limiting towards the correlation floor
     double correlationFloor = -0.1;         // -1..0.6
     double monoBelowHz = 0.0;               // 0 = off, else 40..500 Hz: side removed below
     double monoBelowAmount = 1.0;           // 0..1
+    BassMonoMode monoMode = BassMonoMode::Cut;
 
     // Imager
     bool imagerOn = true;
@@ -120,9 +151,11 @@ struct StereoParameters
     std::array<double, kMaxBands> bandWidth { 1, 1, 1, 1, 1, 1, 1, 1 };       // 0..2
     std::array<double, kMaxBands> bandMidDb {};                               // -12..12
     std::array<double, kMaxBands> bandSideDb {};                              // -24..12
+    std::array<double, kMaxBands> bandPan {};                                 // -1..1, balance of each band
     std::array<bool, kMaxBands> bandSolo {}, bandMute {};
     double transientCenter = 0.0;           // 0..1: side lowered during attacks
     double tailWidth = 0.0;                 // -1..1: side raised (+) or lowered (-) while the sound decays
+    double decorrelationGuard = 0.5;        // 0..1: decorrelated widening lowered on attacks (less smearing)
 
     // Repair
     bool repairOn = false;
@@ -170,6 +203,7 @@ struct StereoParameters
     double vocalConsonants = 0.6;           // 0..1 consonant anchoring (doubled consonants tamed)
     double vocalBreaths = 0.5;              // 0..1 breaths kept out of the doubles
     bool vocalPhraseAware = true;           // new variation per phrase, changed in the pauses
+    double vocalNotes = 0.5;                // 0..1 new pitch offset per sung syllable (note), on top of the phrase's
     double vocalHpfHz = 150.0;
     double vocalTone = 0.0;
     std::uint32_t vocalSeed = 1;

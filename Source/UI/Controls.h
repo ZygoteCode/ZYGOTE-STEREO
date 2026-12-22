@@ -61,7 +61,7 @@ private:
 
 /** Titled module panel (IMAGER / REPAIR / DOUBLER ...) with its enable switch in the title bar and
     a grid of child controls. Children are dimmed while the module is switched off. */
-class ModulePanel final : public juce::Component, private juce::Button::Listener
+class ModulePanel final : public juce::Component, public juce::SettableTooltipClient, private juce::Button::Listener
 {
 public:
     ModulePanel (juce::AudioProcessorValueTreeState& state, const char* enableParameterId, const juce::String& title,
@@ -84,6 +84,7 @@ private:
 
     juce::String title;
     Role role;
+    bool switchable = true;
     std::vector<juce::Component*> cells;
     int columns = 4;
 };

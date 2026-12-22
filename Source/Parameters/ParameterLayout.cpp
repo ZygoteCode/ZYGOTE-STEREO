@@ -13,6 +13,7 @@ juce::String bandMidId (int k) { return "bandMid" + String (k); }
 juce::String bandSideId (int k) { return "bandSide" + String (k); }
 juce::String bandSoloId (int k) { return "bandSolo" + String (k); }
 juce::String bandMuteId (int k) { return "bandMute" + String (k); }
+juce::String bandPanId (int k) { return "bandPan" + String (k); }
 juce::String voiceLevelId (int k) { return "voiceLevel" + String (k); }
 juce::String voicePanId (int k) { return "voicePan" + String (k); }
 juce::String voiceDelayId (int k) { return "voiceDelay" + String (k); }
@@ -20,12 +21,13 @@ juce::String voiceDetuneId (int k) { return "voiceDetune" + String (k); }
 
 bool isMonitoringParameter (const juce::String& parameterId)
 {
-    return parameterId == id::bypass || parameterId == id::monitor;
+    return parameterId == id::bypass || parameterId == id::monitor || parameterId == id::inputMode || parameterId == id::outputMode
+           || parameterId == id::swapChannels;
 }
 
 bool isExcludedFromPresets (const juce::String& parameterId)
 {
-    return isMonitoringParameter (parameterId) || parameterId == id::quality;
+    return isMonitoringParameter (parameterId) || parameterId == id::quality || parameterId == id::ceilingOn || parameterId == id::ceiling;
 }
 
 namespace
@@ -112,12 +114,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     addChoice (layout, id::routing, "Routing", { "Repair > Image > Shape > Double", "Repair > Double > Image > Shape", "Double > Repair > Image > Shape", "Parallel Doubles" }, 0);
     addChoice (layout, id::monitor, "Monitor", { "Stereo", "Mono", "Mid", "Side", "Left", "Right", "Delta", "Mono Delta" }, 0);
     addBool (layout, id::autoGain, "Auto Gain", false);
+    addChoice (layout, id::inputMode, "Input Format", { "L/R", "M/S" }, 0);
+    addChoice (layout, id::outputMode, "Output Format", { "L/R", "M/S" }, 0);
+    addBool (layout, id::swapChannels, "Swap L/R", false);
+    addBool (layout, id::ceilingOn, "Safety Clip", false);
+    addFloat (layout, id::ceiling, "Ceiling", linear (-12.0f, 0.0f, 0.1f), (float) d.ceilingDb, dB, "dBFS");
+    addChoice (layout, id::asceMode, "ASCE", { "Assist", "Auto" }, 0);
 
     // Spatial integrity
     addFloat (layout, id::integrity, "Integrity", linear (0.0f, 1.0f, 0.001f), 0.0f, pct, "%", 100.0f);
     addFloat (layout, id::correlationFloor, "Correlation Floor", linear (-1.0f, 0.6f, 0.01f), (float) d.correlationFloor, corr);
     addFloat (layout, id::monoBelow, "Mono Below", skewed (0.0f, 500.0f, 120.0f, 1.0f), 0.0f, hzOff, "Hz");
     addFloat (layout, id::monoAmount, "Mono Amount", linear (0.0f, 1.0f, 0.001f), 1.0f, pct, "%", 100.0f);
+    addChoice (layout, id::monoMode, "Bass Mono Mode", { "Cut", "Fold" }, 0);
 
     // Imager
     addBool (layout, id::imagerOn, "Imager On", true);
@@ -137,11 +146,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
         addFloat (layout, bandWidthId (k), "Band " + String (k) + " Width", linear (0.0f, 2.0f, 0.001f), 1.0f, pct, "%", 100.0f);
         addFloat (layout, bandMidId (k), "Band " + String (k) + " Mid", linear (-24.0f, 12.0f, 0.1f), 0.0f, dB, "dB");
         addFloat (layout, bandSideId (k), "Band " + String (k) + " Side", linear (-30.0f, 12.0f, 0.1f), 0.0f, dB, "dB");
+        addFloat (layout, bandPanId (k), "Band " + String (k) + " Pan", linear (-1.0f, 1.0f, 0.001f), 0.0f, balance, "", 100.0f);
         addBool (layout, bandSoloId (k), "Band " + String (k) + " Solo", false);
         addBool (layout, bandMuteId (k), "Band " + String (k) + " Mute", false);
     }
     addFloat (layout, id::transientCenter, "Transient Center", linear (0.0f, 1.0f, 0.001f), 0.0f, pct, "%", 100.0f);
     addFloat (layout, id::tailWidth, "Tail Width", linear (-1.0f, 1.0f, 0.001f), 0.0f, signedPct, "%", 100.0f);
+    addFloat (layout, id::decorrelationGuard, "Transient Guard", linear (0.0f, 1.0f, 0.001f), (float) d.decorrelationGuard, pct, "%", 100.0f);
 
     // Repair
     addBool (layout, id::repairOn, "Repair On", false);
@@ -200,6 +211,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     addFloat (layout, id::vocalHpf, "Voice Doubler HPF", skewed (20.0f, 1000.0f, 150.0f, 1.0f), (float) d.vocalHpfHz, hz, "Hz");
     addFloat (layout, id::vocalTone, "Voice Doubler Tone", linear (-1.0f, 1.0f, 0.001f), 0.0f, signedPct, "%", 100.0f);
     addInt (layout, id::vocalSeed, "Voice Doubler Seed", 1, 999, 1);
+    addFloat (layout, id::vocalNotes, "Note Variation", linear (0.0f, 1.0f, 0.001f), (float) d.vocalNotes, pct, "%", 100.0f);
 
     // Motion
     addBool (layout, id::motionOn, "Motion On", false);
@@ -231,10 +243,17 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
     bind (id::routing, [] (P& p, float v, int) { p.routing = (stereo::Routing) roundToInt (v); });
     bind (id::monitor, [] (P& p, float v, int) { p.monitor = (stereo::Monitor) roundToInt (v); });
     bind (id::autoGain, [] (P& p, float v, int) { p.autoGain = v >= 0.5f; });
+    bind (id::inputMode, [] (P& p, float v, int) { p.inputMode = (stereo::ChannelMode) jlimit (0, 1, roundToInt (v)); });
+    bind (id::outputMode, [] (P& p, float v, int) { p.outputMode = (stereo::ChannelMode) jlimit (0, 1, roundToInt (v)); });
+    bind (id::swapChannels, [] (P& p, float v, int) { p.swapChannels = v >= 0.5f; });
+    bind (id::ceilingOn, [] (P& p, float v, int) { p.ceilingOn = v >= 0.5f; });
+    bind (id::ceiling, [] (P& p, float v, int) { p.ceilingDb = v; });
+    bind (id::asceMode, [] (P& p, float v, int) { p.asce = (stereo::AsceMode) jlimit (0, 1, roundToInt (v)); });
     bind (id::integrity, [] (P& p, float v, int) { p.integrity = v; });
     bind (id::correlationFloor, [] (P& p, float v, int) { p.correlationFloor = v; });
     bind (id::monoBelow, [] (P& p, float v, int) { p.monoBelowHz = v < 20.0f ? 0.0 : (double) v; });
     bind (id::monoAmount, [] (P& p, float v, int) { p.monoBelowAmount = v; });
+    bind (id::monoMode, [] (P& p, float v, int) { p.monoMode = (stereo::BassMonoMode) jlimit (0, 1, roundToInt (v)); });
     bind (id::imagerOn, [] (P& p, float v, int) { p.imagerOn = v >= 0.5f; });
     bind (id::width, [] (P& p, float v, int) { p.width = v; });
     bind (id::widthMode, [] (P& p, float v, int) { p.widthMode = (stereo::WidthMode) roundToInt (v); });
@@ -252,11 +271,13 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
         bind (bandWidthId (k), [] (P& p, float v, int i) { p.bandWidth[(std::size_t) i] = v; }, k - 1);
         bind (bandMidId (k), [] (P& p, float v, int i) { p.bandMidDb[(std::size_t) i] = v; }, k - 1);
         bind (bandSideId (k), [] (P& p, float v, int i) { p.bandSideDb[(std::size_t) i] = v; }, k - 1);
+        bind (bandPanId (k), [] (P& p, float v, int i) { p.bandPan[(std::size_t) i] = v; }, k - 1);
         bind (bandSoloId (k), [] (P& p, float v, int i) { p.bandSolo[(std::size_t) i] = v >= 0.5f; }, k - 1);
         bind (bandMuteId (k), [] (P& p, float v, int i) { p.bandMute[(std::size_t) i] = v >= 0.5f; }, k - 1);
     }
     bind (id::transientCenter, [] (P& p, float v, int) { p.transientCenter = v; });
     bind (id::tailWidth, [] (P& p, float v, int) { p.tailWidth = v; });
+    bind (id::decorrelationGuard, [] (P& p, float v, int) { p.decorrelationGuard = v; });
     bind (id::repairOn, [] (P& p, float v, int) { p.repairOn = v >= 0.5f; });
     bind (id::balanceFix, [] (P& p, float v, int) { p.balanceCorrection = v; });
     bind (id::centerRecovery, [] (P& p, float v, int) { p.centerRecovery = v; });
@@ -303,6 +324,7 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
     bind (id::vocalHpf, [] (P& p, float v, int) { p.vocalHpfHz = v; });
     bind (id::vocalTone, [] (P& p, float v, int) { p.vocalTone = v; });
     bind (id::vocalSeed, [] (P& p, float v, int) { p.vocalSeed = (std::uint32_t) roundToInt (v); });
+    bind (id::vocalNotes, [] (P& p, float v, int) { p.vocalNotes = v; });
     bind (id::motionOn, [] (P& p, float v, int) { p.motionOn = v >= 0.5f; });
     bind (id::motionMode, [] (P& p, float v, int) { p.motionMode = (stereo::MotionMode) roundToInt (v); });
     bind (id::motionRate, [] (P& p, float v, int) { p.motionRateHz = v; });

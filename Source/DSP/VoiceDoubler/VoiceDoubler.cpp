@@ -69,9 +69,12 @@ void VocalAnalyzer::reset() noexcept
     phraseDb = -60.0;
     voicedValue = consonantValue = breathValue = 0.0;
     pauseTime = 0.0;
+    unvoicedTime = 1.0;
     pause = true;
     phraseOpen = false;
+    voicedState = false;
     phrase = 0;
+    syllable = 0;
     counter = 0;
 }
 
@@ -96,6 +99,25 @@ void VocalAnalyzer::push (double x) noexcept
         phraseDb = level + aPhrase * (phraseDb - level);
     breathValue = (1.0 - voicedValue) * (1.0 - consonantValue) * smoothstep (above, 4.0, 10.0)
                   * smoothstep (phraseDb - level, 12.0, 18.0);
+
+    if (voicedState)
+    {
+        if (voicedValue < 0.3)
+        {
+            voicedState = false;
+            unvoicedTime = 0.0;
+        }
+    }
+    else
+    {
+        unvoicedTime += kTick / fs;
+        if (voicedValue > 0.6)
+        {
+            voicedState = true;
+            if (unvoicedTime >= 0.030)
+                ++syllable; // a new voiced onset: a new syllable, usually a new note
+        }
+    }
 
     pause = above < 6.0;
     if (pause)
@@ -128,6 +150,7 @@ void VoiceDoubler::prepare (double sampleRate)
         timing[(std::size_t) v].prepare (fs, 0.10);
         pitch[(std::size_t) v].prepare (fs, 0.20);
         level[(std::size_t) v].prepare (fs, 0.20);
+        notePitch[(std::size_t) v].prepare (fs, 0.04);
         appliedTimbre[(std::size_t) v] = 1.0e9;
     }
     aConsAttack = onePoleCoefficient (0.002, fs);
@@ -158,6 +181,25 @@ void VoiceDoubler::reset() noexcept
     sourceGain = 1.0;
     drawnPhrase = -1;
     drawPhrase (0, true);
+    drawnSyllable = -1;
+    drawNotes (0, true);
+}
+
+void VoiceDoubler::drawNotes (int syllableIndex, bool immediate) noexcept
+{
+    drawnSyllable = syllableIndex;
+    const auto& st = voiceStyleProfile (params.vocalStyle);
+    const double range = 0.7 * st.pitchVarCents * 2.0 * clamp01 (params.vocalNotes);
+    for (int v = 0; v < kMaxVoices; ++v)
+    {
+        const auto i = (std::size_t) v;
+        Rng rng (mixSeed (params.vocalSeed, (std::uint64_t) v, (std::uint64_t) syllableIndex + 1000003));
+        const double c = range * rng.bipolar();
+        if (immediate)
+            notePitch[i].reset (c);
+        else
+            notePitch[i].setTarget (c);
+    }
 }
 
 void VoiceDoubler::drawPhrase (int phraseIndex, bool immediate) noexcept
@@ -210,8 +252,12 @@ void VoiceDoubler::setParameters (const StereoParameters& p) noexcept
             drift[(std::size_t) v].setRate (0.4);
         }
     }
+    const bool redrawNotes = redraw || p.vocalNotes != notesApplied;
+    notesApplied = p.vocalNotes;
     if (redraw)
         drawPhrase (std::max (0, analyzer.phraseIndex()));
+    if (redrawNotes)
+        drawNotes (std::max (0, analyzer.syllableIndex()));
     interp = interpolationFor (p.quality);
     numVoices = std::clamp (p.vocalVoices, 1, kMaxVoices);
     const double hz = std::clamp (p.vocalHpfHz, 20.0, 1000.0);
@@ -238,6 +284,8 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
     analyzer.push (mono);
     if (params.vocalPhraseAware && analyzer.phraseIndex() != drawnPhrase)
         drawPhrase (analyzer.phraseIndex());
+    if (analyzer.syllableIndex() != drawnSyllable)
+        drawNotes (analyzer.syllableIndex());
 
     // Doubles' source: high-pass, tone, consonant shelf, consonant / breath duck.
     double src = hpf.process (mono).hp;
@@ -270,7 +318,7 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
         const auto i = (std::size_t) v;
         // Timing moves only in pauses; pitch and level glide everywhere (slowly).
         const double tMs = pause ? timing[i].next() : timing[i].value();
-        const double cents = pitch[i].next() + st.driftCents * pitchScale * voiced * drift[i].next();
+        const double cents = pitch[i].next() + notePitch[i].next() + st.driftCents * pitchScale * voiced * drift[i].next();
         const double lvl = level[i].next();
         if (v >= numVoices || mix <= 0.0)
             continue;

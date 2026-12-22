@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Transient-Safe Wide Pad",
+  "category": "Instrument Imaging",
+  "description": "Decorrelated width with the transient guard at 100 %: wide sustain, unsmeared attacks.",
+  "intendedSource": "Plucked pads, keys, guitars",
+  "expectedBehavior": "Width without smeared attacks",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.8,
+    "widthMode": "Decorrelate",
+    "decorrelationGuard": 1.0,
+    "integrity": 0.5,
+    "correlationFloor": 0.0,
+    "monoBelow": 120
+  }
+}

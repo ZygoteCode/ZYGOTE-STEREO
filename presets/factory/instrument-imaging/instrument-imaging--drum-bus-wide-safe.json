@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Drum Bus Wide Safe",
+  "category": "Instrument Imaging",
+  "description": "Drum bus widened only between the hits: transient guard at 100 %, mono kick.",
+  "intendedSource": "Drum bus",
+  "expectedBehavior": "Wide room, punchy centred hits",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.5,
+    "widthMode": "Spectral",
+    "decorrelationGuard": 1.0,
+    "transientCenter": 0.4,
+    "integrity": 0.5,
+    "correlationFloor": 0.0,
+    "monoBelow": 120
+  }
+}

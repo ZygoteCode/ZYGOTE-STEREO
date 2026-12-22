@@ -10,7 +10,8 @@ namespace
     using ui::Role;
     namespace c = ui::colours;
 
-    const char* kPageNames[] = { "IMAGER", "BANDS", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION" };
+    const char* kPageNames[] = { "IMAGER", "BANDS", "PAN / SOLO", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION", "GLOBAL" };
+    const char* kViewNames[] = { "BANDS", "M/S", "L/R", "PAN MAP" };
 } // namespace
 
 ui::Knob& ZygoteStereoEditor::knob (std::vector<std::unique_ptr<ui::Knob>>& list, const juce::String& pid, const juce::String& name,
@@ -31,8 +32,9 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
                                  r->setValueNotifyingHost (r->getDefaultValue());
                  }),
       quality (p.getValueTreeState(), id::quality, "Quality",
-               "Eco: linear interpolation, 4 decorrelator sections. Balanced: Hermite, 8. High: Lagrange 6-point, 12. "
-               "Ultra: Lagrange 8-point, 16. Every mode is zero-latency; the CPU cost is in the manual."),
+               "Interpolation of the modulated delays and decorrelator sections. Eco: Hermite, 4. Low Latency and "
+               "Balanced: Hermite, 8. High: Lagrange 6-point, 12. Ultra: Lagrange 8-point, 16. Every mode is "
+               "zero-latency; the CPU cost of each is in the manual."),
       monitor (p.getValueTreeState(), id::monitor, "Monitor",
                "Listen to the stereo output, its mono fold-down, the side only, one channel, or the delta (what the "
                "plug-in adds or removes). Not saved in presets."),
@@ -71,10 +73,28 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     // Analysis.
     for (juce::Component* comp : std::initializer_list<juce::Component*> { &scope, &correlation, &levels, &bandView, &history, &report })
         addAndMakeVisible (comp);
+    addChildComponent (spectrum);
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& v = viewButtons[(size_t) i];
+        v.setButtonText (kViewNames[i]);
+        v.setClickingTogglesState (true);
+        v.setRadioGroupId (0x5f1e);
+        v.setColour (juce::TextButton::buttonOnColourId, c::accent.withAlpha (0.55f));
+        v.setTooltip (i == 0 ? "Width, correlation and mono change of six analysis bands."
+                      : i == 1 ? "Spectra of mid and side, output and input (grey)."
+                      : i == 2 ? "Spectra of left and right, output and input (grey)."
+                               : "Where each frequency sits (L-C-R), how decorrelated it is (blob width) and whether it is lost in "
+                                 "mono (red). Grey rings: the input.");
+        v.onClick = [this, i] { if (viewButtons[(size_t) i].getToggleState()) setAnalysisView (i); };
+        addAndMakeVisible (v);
+    }
     scopeL.resize (4096);
     scopeR.resize (4096);
     scopeInL.resize (4096);
     scopeInR.resize (4096);
+    for (auto* v : { &specL, &specR, &specInL, &specInR })
+        v->resize ((size_t) ZygoteStereoProcessor::kSpectrumCapacity);
 
     assistTitle.setText ("ASSIST", juce::dontSendNotification);
     assistTitle.setColour (juce::Label::textColourId, c::textMuted);
@@ -138,13 +158,16 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
         cell (pg, *pageToggles.back());
     };
 
-    makePage (Page::Imager, id::imagerOn, "IMAGER", Role::Imager, "Width, mid/side, balance, rotation, dynamic width.", 7);
+    makePage (Page::Imager, id::imagerOn, "IMAGER", Role::Imager, "Width, mid/side, balance, rotation, dynamic width.", 8);
     addKnob (Page::Imager, id::balance, "Balance", Role::Imager, "Left/right balance (unity at centre).");
     addKnob (Page::Imager, id::rotation, "Rotation", Role::Imager, "Rotates the image (L/R rotation): moves it without narrowing it.");
     addKnob (Page::Imager, id::transientCenter, "Attack Ctr", Role::Imager, "Keeps attacks centred: the side is lowered during transients of the mid.");
     addKnob (Page::Imager, id::tailWidth, "Tail Width", Role::Imager, "Widens (+) or narrows (-) the side while the sound decays.");
     addKnob (Page::Imager, id::decorrelationLow, "Decor Low", Role::Imager, "Decorrelate mode: the decorrelated widening starts above this frequency.");
     addKnob (Page::Imager, id::haasMax, "Haas Max", Role::Imager, "Haas mode: interchannel delay at 200 % width.");
+    addKnob (Page::Imager, id::decorrelationGuard, "Trans Guard", Role::Imager,
+             "Decorrelate and Spectral: the decorrelated widening is lowered on attacks (the decorrelator would smear "
+             "them), so the width goes to the sustained sound.");
     addChoice (Page::Imager, id::bands, "Bands", "Number of bands of the multiband imager (BANDS page).");
 
     makePage (Page::Bands, id::imagerOn, "BANDS", Role::Imager, "Per-band width, mid and side (Linkwitz-Riley crossovers, phase-compensated).", 16);
@@ -157,6 +180,22 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
         addKnob (Page::Bands, bandMidId (k), "M" + juce::String (k), Role::Imager, "Mid gain of band " + juce::String (k) + ".");
     for (int k = 1; k <= stereo::kMaxBands; ++k)
         addKnob (Page::Bands, bandSideId (k), "S" + juce::String (k), Role::Imager, "Side gain of band " + juce::String (k) + ".");
+
+    makePage (Page::BandPan, id::imagerOn, "PAN / SOLO", Role::Imager,
+              "Position of each band (frequency-dependent placement) and band solo / mute.", stereo::kMaxBands);
+    for (int k = 1; k <= stereo::kMaxBands; ++k)
+    {
+        auto& pan = knob (pageKnobs, bandPanId (k), "Pan " + juce::String (k), Role::Imager,
+                          "Balance of band " + juce::String (k) + ": moves that frequency range left or right.");
+        pageToggles.push_back (std::make_unique<ui::Toggle> (s, bandSoloId (k).toRawUTF8(), "SOLO", "Listen to band " + juce::String (k) + " only."));
+        auto& solo = *pageToggles.back();
+        pageToggles.push_back (std::make_unique<ui::Toggle> (s, bandMuteId (k).toRawUTF8(), "MUTE", "Silence band " + juce::String (k) + "."));
+        auto& mute = *pageToggles.back();
+        stackCells.push_back (std::make_unique<ui::StackCell> (solo, mute));
+        auto& toggles = *stackCells.back();
+        stackCells.push_back (std::make_unique<ui::StackCell> (pan, toggles, 0.62f));
+        cell (Page::BandPan, *stackCells.back());
+    }
 
     makePage (Page::Repair, id::repairOn, "REPAIR", Role::Repair, "Stereo repair and rebalance.", 6);
     addKnob (Page::Repair, id::balanceFix, "Rebalance", Role::Repair, "Brings the coherent image back to the centre, per band (hard-panned uncorrelated parts do not move it).");
@@ -199,7 +238,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     }
 
     makePage (Page::VoiceDoubler, id::vocalOn, "VOICE DOUBLER  (ZVPI)", Role::Voice,
-              "Secondary vocal performances: phrase-aware variation, consonant anchoring, breaths kept out.", 13);
+              "Secondary vocal performances: phrase-aware variation, consonant anchoring, breaths kept out.", 14);
     addChoice (Page::VoiceDoubler, id::vocalStyle, "Style", "Profile of timing, pitch, level and timbre variation (see the manual).");
     addKnob (Page::VoiceDoubler, id::vocalVoices, "Voices", Role::Voice, "Number of secondary performances.");
     addKnob (Page::VoiceDoubler, id::vocalMix, "Mix", Role::Voice, "Level of the doubles.");
@@ -213,6 +252,9 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::VoiceDoubler, id::vocalHpf, "HPF", Role::Voice, "High-pass of the doubles.");
     addKnob (Page::VoiceDoubler, id::vocalTone, "Tone", Role::Voice, "Darker (-) or brighter (+) doubles, on top of the style.");
     addKnob (Page::VoiceDoubler, id::vocalSeed, "Seed", Role::Voice, "Variation seed.");
+    addKnob (Page::VoiceDoubler, id::vocalNotes, "Notes", Role::Voice,
+             "New pitch offset for every sung syllable (a double-tracker misses each note differently); glided in at the "
+             "onset, where the attack hides it.");
 
     makePage (Page::Motion, id::motionOn, "MOTION", Role::Motion, "Spatial modulation: auto-pan, width LFO, rotation, stereo tremolo.", 7);
     addChoice (Page::Motion, id::motionMode, "Mode", "What the LFO moves.");
@@ -222,6 +264,22 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::Motion, id::motionDepth, "Depth", Role::Motion, "Depth of the movement.");
     addChoice (Page::Motion, id::motionShape, "Shape", "LFO shape (corners softened: no clicks).");
     addKnob (Page::Motion, id::motionPhase, "Phase", Role::Motion, "LFO phase offset; for Tremolo, the offset of the right channel.");
+
+    makePage (Page::Global, nullptr, "GLOBAL", Role::Integrity, "Input / output format, bass mono mode, output safety, ASCE.", 8);
+    addChoice (Page::Global, id::inputMode, "Input", "L/R, or M/S: the left channel carries M, the right S (M/S microphones). "
+                                                     "Decoded with L = (M+S)/sqrt2, R = (M-S)/sqrt2. Not saved in presets.");
+    addChoice (Page::Global, id::outputMode, "Output", "L/R, or M/S encoded (M on the left channel, S on the right). Not saved in presets.");
+    addToggle (Page::Global, id::swapChannels, "SWAP L/R", "Exchanges left and right at the input. Not saved in presets.");
+    addChoice (Page::Global, id::monoMode, "Bass Mono", "Cut: the side below Mono Below is removed (mono fold-down unchanged). "
+                                                       "Fold: the low band is folded into the centre keeping its energy; an "
+                                                       "out-of-phase bass, which Cut would delete, comes back.");
+    addToggle (Page::Global, id::ceilingOn, "SAFETY CLIP", "Soft clip towards the ceiling (zero latency). Not saved in presets.");
+    addKnob (Page::Global, id::ceiling, "Ceiling", Role::Integrity, "Highest output sample level of the safety clip.");
+    addChoice (Page::Global, id::asceMode, "ASCE", "Assist: suggestions you apply. Auto: the detected defects are corrected by "
+                                                  "themselves while they last (bass mono, guard, polarity, rebalance, side ceiling).");
+    resetLoudness.setTooltip ("Restarts the integrated loudness (input and output).");
+    resetLoudness.onClick = [this] { processor.resetLoudness(); };
+    cell (Page::Global, resetLoudness);
 
     for (int i = 0; i < (int) Page::Count; ++i)
     {
@@ -237,6 +295,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     setLookAndFeel (&lookAndFeel);
     setWantsKeyboardFocus (true);
     showPage (Page::Imager);
+    setAnalysisView (0);
     refreshHistoryButtons();
     setResizable (true, true);
     setResizeLimits (1000, 680, 2000, 1360);
@@ -282,6 +341,17 @@ bool ZygoteStereoEditor::keyPressed (const juce::KeyPress& key)
     return false;
 }
 
+void ZygoteStereoEditor::setAnalysisView (int view)
+{
+    analysisView = juce::jlimit (0, 3, view);
+    for (int i = 0; i < 4; ++i)
+        viewButtons[(size_t) i].setToggleState (i == analysisView, juce::dontSendNotification);
+    bandView.setVisible (analysisView == 0);
+    spectrum.setVisible (analysisView > 0);
+    if (analysisView > 0)
+        spectrum.setMode ((ui::SpectrumView::Mode) (analysisView - 1));
+}
+
 void ZygoteStereoEditor::refreshHistoryButtons()
 {
     auto& h = processor.getEditHistory();
@@ -297,6 +367,26 @@ void ZygoteStereoEditor::refreshHistoryButtons()
 
 void ZygoteStereoEditor::refreshSuggestions()
 {
+    if (tele.asceAuto)
+    {
+        // ASCE Auto corrects by itself: the area lists what it is doing instead of suggestions.
+        suggestions.clear();
+        static const char* what[] = { "Re-centring the coherent image (rebalance)", "Bass mono, folded: side energy in the bass",
+                                      "Integrity guard: negative correlation", "Polarity: a channel looks inverted",
+                                      "Side ceiling: side louder than mid", "Integrity guard: the processing lost mono",
+                                      "", "Integrity guard: artificial width" };
+        juce::StringArray lines;
+        for (int i = 0; i < stereo::kNumDefects; ++i)
+            if (const float a = tele.autoAmount[(size_t) i]; a > 0.02f && what[i][0] != 0)
+                lines.add (juce::String ("AUTO ") + juce::String (juce::roundToInt (a * 100.0f)) + " %: " + what[i]);
+        for (int i = 0; i < 3; ++i)
+        {
+            suggestionText[(size_t) i].setText (i < lines.size() ? lines[i] : (i == 0 ? juce::String ("AUTO: nothing to correct.") : juce::String()),
+                                                juce::dontSendNotification);
+            applyButton[(size_t) i].setVisible (false);
+        }
+        return;
+    }
     suggestions = advise (tele, processor.getValueTreeState());
     for (int i = 0; i < 3; ++i)
     {
@@ -317,6 +407,10 @@ void ZygoteStereoEditor::refreshFromProcessor()
         scope.pushPoints (scopeL.data(), scopeR.data(), scopeInL.data(), scopeInR.data(), n);
         scope.repaint();
     }
+    spectrum.setSampleRate (processor.getEngineSampleRate());
+    const int frames = processor.readSpectrum (specL.data(), specR.data(), specInL.data(), specInR.data(), (int) specL.size());
+    if (frames > 0)
+        spectrum.push (specL.data(), specR.data(), specInL.data(), specInR.data(), frames);
     if (processor.readTelemetry (tele))
     {
         correlation.set (tele.output.correlation, tele.output.slowCorrelation, tele.output.balanceDb, tele.output.monoRatioDb);
@@ -446,6 +540,17 @@ void ZygoteStereoEditor::resized()
     history.setBounds (r.removeFromBottom (r.getHeight() * 2 / 5));
     r.removeFromBottom (px (6.0f));
     bandView.setBounds (r);
+    spectrum.setBounds (r);
+    {
+        // View selector in the title strip of the centre panel, at its right.
+        auto strip = r.withHeight (px (18.0f)).translated (0, px (2.0f)).withTrimmedRight (px (8.0f));
+        const int bw = px (52.0f);
+        for (int i = 3; i >= 0; --i)
+        {
+            viewButtons[(size_t) i].setBounds (strip.removeFromRight (bw));
+            strip.removeFromRight (px (2.0f));
+        }
+    }
 }
 
 } // namespace zygote

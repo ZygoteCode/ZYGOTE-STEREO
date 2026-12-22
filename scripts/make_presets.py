@@ -531,6 +531,45 @@ P(G, "Depth Field", "Strong depth pattern with a darker side: distance impressio
 
 
 # =================================================================================================
+# v0.1 additions: phase-aware bass fold, frequency placement, ASCE Auto, transient-safe widening
+# =================================================================================================
+P(E, "Out-of-Phase Bass Rescue", "Folds an out-of-phase or very wide bass into the centre and keeps its energy (Fold), "
+  "where a plain bass mono would delete it.", "Mixes or stems whose bass cancels in mono",
+  "A solid mono bass that survives mono playback", MODERATE, "Folding moves the bass to the centre: intended stereo bass is lost.",
+  {"monoBelow": 150, "monoAmount": 1.0, "monoMode": "Fold"}, wider=-1, mono_safe=False,
+  gain="The bass can come back up to +5 dB in mono; stereo level about the same.")
+P(E, "Auto Stereo Repair", "ASCE Auto: polarity, delay-free re-centring, bass mono (fold), side ceiling and the "
+  "integrity guard engage by themselves while a defect is measured, and release when it is gone.",
+  "Problem recordings, unknown material", "Defects corrected without settings", MODERATE,
+  "Waits for 1 s of confident detection before acting; a moving image is never corrected.",
+  {"asceMode": "Auto"}, mono_safe=False)
+P(F, "Vinyl Fold Master", "Vinyl pre-master with the bass folded (energy kept) below 150 Hz and a side ceiling.",
+  "Full mix for vinyl", "A cuttable low end without losing bass", MODERATE, "Follow the cutting engineer's own limits.",
+  merge({"monoBelow": 150, "monoMode": "Fold"}, repair(sideReduction=0.5, sideCeiling=-6)), wider=-1, mono_safe=False)
+P(G, "Frequency Placement", "Low band left of centre, highs to the right: a frequency-dependent placement for "
+  "sound design.", "Pads, textures, effects", "A spectrum spread across the image", STRONG,
+  "Moves parts of one sound to different places: not for lead elements.",
+  merge(bands(3, [400, 3000], [1.0, 1.0, 1.0]), {"bandPan1": -0.5, "bandPan3": 0.6}))
+P(D, "Keys Low Left High Right", "Piano-like placement: low register to the left, high register to the right.",
+  "Mono keys, mono piano", "A keyboard spread by register", MODERATE, "Works with sources that span many octaves.",
+  merge(bands(4, [250, 1000, 4000], [1.0, 1.0, 1.0, 1.0]), {"bandPan1": -0.45, "bandPan2": -0.15, "bandPan3": 0.15, "bandPan4": 0.45}), wider=1)
+P(D, "Transient-Safe Wide Pad", "Decorrelated width with the transient guard at 100 %: wide sustain, unsmeared attacks.",
+  "Plucked pads, keys, guitars", "Width without smeared attacks", STRONG, "",
+  merge(wide(1.8, "Decorrelate"), {"decorrelationGuard": 1.0}, guard(0.5, 0.0, 120)), wider=1)
+P(D, "Drum Bus Wide Safe", "Drum bus widened only between the hits: transient guard at 100 %, mono kick.",
+  "Drum bus", "Wide room, punchy centred hits", MODERATE, "",
+  merge(wide(1.5, "Spectral"), {"decorrelationGuard": 1.0, "transientCenter": 0.4}, guard(0.5, 0.0, 120)), wider=1)
+P(B, "Note-Level Double", "Natural doubles with a new pitch miss for every sung note (Notes 100 %).", "Lead vocal (mono)",
+  "Doubles that differ note by note like a real second take", MODERATE, "Simulated variation.",
+  merge(vocal("Natural Double", 2, 0.45, 0.85, seed=11), {"vocalNotes": 1.0}), mode="ZVPI", mono_safe=False, wider=1,
+  gain="Doubles add level: use AUTO GAIN.")
+P(B, "Locked Pitch Double", "Natural doubles with the note-level pitch variation off: one pitch offset per phrase.",
+  "Lead vocal (mono)", "A steadier double", SUBTLE, "Simulated variation.",
+  merge(vocal("Tight Double", 2, 0.4, 0.8, seed=12), {"vocalNotes": 0.0}), mode="ZVPI", mono_safe=False, wider=1,
+  gain="Doubles add level: use AUTO GAIN.")
+
+
+# =================================================================================================
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 

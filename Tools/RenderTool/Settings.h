@@ -33,6 +33,15 @@ inline bool applySetting (stereo::StereoParameters& p, const std::string& key, c
     else if (key == "routing") p.routing = (Routing) i;
     else if (key == "monitor") p.monitor = (Monitor) i;
     else if (key == "autoGain") p.autoGain = b;
+    else if (key == "inputMode") p.inputMode = (ChannelMode) i;
+    else if (key == "outputMode") p.outputMode = (ChannelMode) i;
+    else if (key == "swapChannels") p.swapChannels = b;
+    else if (key == "ceilingOn") p.ceilingOn = b;
+    else if (key == "ceiling") p.ceilingDb = v;
+    else if (key == "asceMode") p.asce = (AsceMode) i;
+    else if (key == "monoMode") p.monoMode = (BassMonoMode) i;
+    else if (key == "decorrelationGuard") p.decorrelationGuard = v;
+    else if (key == "vocalNotes") p.vocalNotes = v;
     else if (key == "integrity") p.integrity = v;
     else if (key == "correlationFloor") p.correlationFloor = v;
     else if (key == "monoBelow") p.monoBelowHz = v < 20.0 ? 0.0 : v;
@@ -100,6 +109,7 @@ inline bool applySetting (stereo::StereoParameters& p, const std::string& key, c
     else if (indexed ("bandWidth", k)) p.bandWidth[(std::size_t) k] = v;
     else if (indexed ("bandMid", k)) p.bandMidDb[(std::size_t) k] = v;
     else if (indexed ("bandSide", k)) p.bandSideDb[(std::size_t) k] = v;
+    else if (indexed ("bandPan", k)) p.bandPan[(std::size_t) k] = v;
     else if (indexed ("bandSolo", k)) p.bandSolo[(std::size_t) k] = b;
     else if (indexed ("bandMute", k)) p.bandMute[(std::size_t) k] = b;
     else if (indexed ("voiceLevel", k)) p.voiceLevelDb[(std::size_t) k] = v;

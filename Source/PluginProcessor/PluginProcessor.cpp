@@ -21,6 +21,8 @@ ZygoteStereoProcessor::ZygoteStereoProcessor()
     scopeR.assign ((std::size_t) kScopeCapacity, 0.0f);
     scopeInL.assign ((std::size_t) kScopeCapacity, 0.0f);
     scopeInR.assign ((std::size_t) kScopeCapacity, 0.0f);
+    for (auto* v : { &specL, &specR, &specInL, &specInR })
+        v->assign ((std::size_t) kSpectrumCapacity, 0.0f);
 }
 
 ZygoteStereoProcessor::~ZygoteStereoProcessor() = default;
@@ -44,6 +46,7 @@ void ZygoteStereoProcessor::prepareToPlay (double sampleRate, int maximumExpecte
     engine.prepare (sampleRate, block);
     scopeDecimation = juce::jmax (1, juce::roundToInt (sampleRate / 24000.0));
     scopeFifo.reset();
+    spectrumFifo.reset();
     setLatencySamples (0);
 }
 
@@ -96,6 +99,7 @@ void ZygoteStereoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             l[i] = 0.5f * (l[i] + r[i]);
 
     pushScope (l, r, inputCopy.getReadPointer (0), inputCopy.getReadPointer (1), n);
+    pushSpectrum (l, r, inputCopy.getReadPointer (0), inputCopy.getReadPointer (1), n);
     telemetry.back() = engine.telemetry();
     telemetry.publish();
 }
@@ -118,6 +122,45 @@ void ZygoteStereoProcessor::pushScope (const float* l, const float* r, const flo
         scopeInR[(std::size_t) at] = ir[i];
         scopeFifo.finishedWrite (1);
     }
+}
+
+void ZygoteStereoProcessor::pushSpectrum (const float* l, const float* r, const float* il, const float* ir, int n) noexcept
+{
+    int s1, n1, s2, n2;
+    spectrumFifo.prepareToWrite (n, s1, n1, s2, n2);
+    auto copy = [&] (int start, int count, int offset) {
+        for (int i = 0; i < count; ++i)
+        {
+            const auto k = (std::size_t) (start + i);
+            specL[k] = l[offset + i];
+            specR[k] = r[offset + i];
+            specInL[k] = il[offset + i];
+            specInR[k] = ir[offset + i];
+        }
+    };
+    copy (s1, n1, 0);
+    copy (s2, n2, n1);
+    spectrumFifo.finishedWrite (n1 + n2); // a full FIFO (editor closed) drops the rest of the block
+}
+
+int ZygoteStereoProcessor::readSpectrum (float* left, float* right, float* inLeft, float* inRight, int maxFrames) noexcept
+{
+    int s1, n1, s2, n2;
+    spectrumFifo.prepareToRead (maxFrames, s1, n1, s2, n2);
+    auto copy = [&] (int start, int count, int offset) {
+        for (int i = 0; i < count; ++i)
+        {
+            const auto k = (std::size_t) (start + i);
+            left[offset + i] = specL[k];
+            right[offset + i] = specR[k];
+            inLeft[offset + i] = specInL[k];
+            inRight[offset + i] = specInR[k];
+        }
+    };
+    copy (s1, n1, 0);
+    copy (s2, n2, n1);
+    spectrumFifo.finishedRead (n1 + n2);
+    return n1 + n2;
 }
 
 int ZygoteStereoProcessor::readScope (float* left, float* right, float* inLeft, float* inRight, int maxPoints) noexcept

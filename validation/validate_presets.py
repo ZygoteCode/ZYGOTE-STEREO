@@ -70,6 +70,12 @@ def to_render_settings(params: dict) -> list[str]:
             k, v = "motionBeats", DIVISIONS[v]
         elif k == "vocalStyle":
             v = STYLES.index(v)
+        elif k == "monoMode":
+            v = ["Cut", "Fold"].index(v)
+        elif k == "asceMode":
+            v = ["Assist", "Auto"].index(v)
+        elif k in ("inputMode", "outputMode"):
+            v = ["L/R", "M/S"].index(v)
         elif k == "bands":
             v = int(v)
         elif isinstance(v, bool):

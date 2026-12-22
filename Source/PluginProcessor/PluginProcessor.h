@@ -57,11 +57,21 @@ public:
     static constexpr int kScopeCapacity = 16384;
     int readScope (float* left, float* right, float* inLeft, float* inRight, int maxPoints) noexcept;
 
+    /** Full-rate output and input samples for the spectrum and pan-map views (same single-producer,
+        single-consumer scheme). Returns the number of frames read. */
+    static constexpr int kSpectrumCapacity = 32768;
+    int readSpectrum (float* left, float* right, float* inLeft, float* inRight, int maxFrames) noexcept;
+
+    /** Restarts the integrated loudness meters (any thread). */
+    void resetLoudness() noexcept { engine.requestLoudnessReset(); }
+    [[nodiscard]] double getEngineSampleRate() const noexcept { return engine.sampleRate(); }
+
 protected:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
 private:
     void pushScope (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
+    void pushSpectrum (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
 
     juce::AudioProcessorValueTreeState state;
     EditHistory history;
@@ -75,6 +85,8 @@ private:
     juce::AbstractFifo scopeFifo { kScopeCapacity };
     std::vector<float> scopeL, scopeR, scopeInL, scopeInR;
     int scopeDecimation = 1, scopePhase = 0;
+    juce::AbstractFifo spectrumFifo { kSpectrumCapacity };
+    std::vector<float> specL, specR, specInL, specInR;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZygoteStereoProcessor)
 };

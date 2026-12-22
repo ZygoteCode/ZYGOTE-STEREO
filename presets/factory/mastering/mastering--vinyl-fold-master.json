@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vinyl Fold Master",
+  "category": "Mastering",
+  "description": "Vinyl pre-master with the bass folded (energy kept) below 150 Hz and a side ceiling.",
+  "intendedSource": "Full mix for vinyl",
+  "expectedBehavior": "A cuttable low end without losing bass",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Follow the cutting engineer's own limits.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": -1
+  },
+  "parameters": {
+    "monoBelow": 150,
+    "monoMode": "Fold",
+    "repairOn": true,
+    "sideReduction": 0.5,
+    "sideCeiling": -6
+  }
+}

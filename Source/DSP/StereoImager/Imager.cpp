@@ -47,18 +47,22 @@ void Imager::prepare (double sampleRate, Quality quality)
     {
         bandMidGain[(std::size_t) b].prepare (fs, kRampS);
         bandSideGain[(std::size_t) b].prepare (fs, kRampS);
+        bandPan[(std::size_t) b].prepare (fs, kRampS);
         bandMidGain[(std::size_t) b].reset (1.0);
         bandSideGain[(std::size_t) b].reset (1.0);
+        bandPan[(std::size_t) b].reset (0.0);
     }
     haasDelay.prepare ((int) std::ceil (0.035 * fs) + 16);
     spectralLow.setFrequency (kSpectralLowHz, fs);
     spectralHigh.setFrequency (kSpectralHighHz, fs);
     decorrelationLowHz = -1.0;
-    aFastUp = onePoleCoefficient (0.0005, fs);
-    aFastDown = onePoleCoefficient (0.010, fs);
-    aSlowUp = onePoleCoefficient (0.030, fs);
+    aPower1ms = onePoleCoefficient (0.001, fs);
+    aFastUp = onePoleCoefficient (0.001, fs);
+    aFastDown = onePoleCoefficient (0.015, fs);
+    aSlowUp = onePoleCoefficient (0.040, fs);
     aSlowDown = onePoleCoefficient (0.150, fs);
     aDynRelease = onePoleCoefficient (0.080, fs);
+    aGuardRelease = onePoleCoefficient (0.060, fs);
     appliedQuality = quality;
     configureQuality (quality);
     width.reset (1.0);
@@ -91,7 +95,7 @@ void Imager::reset() noexcept
     decorrelatorA.reset();
     decorrelatorB.reset();
     haasDelay.reset();
-    envFast = envSlow = 0.0;
+    envFast = envSlow = power1ms = attackHold = 0.0;
     dynGain = lastDynGain = 1.0;
 }
 
@@ -111,6 +115,7 @@ void Imager::setParameters (const StereoParameters& p) noexcept
     rotation.setTarget (on ? std::clamp (p.rotationDeg, -45.0, 45.0) * kPi / 180.0 : 0.0);
     transientCenter = on ? clamp01 (p.transientCenter) : 0.0;
     tailWidth = on ? std::clamp (p.tailWidth, -1.0, 1.0) : 0.0;
+    decorrelationGuard = on ? clamp01 (p.decorrelationGuard) : 0.0;
     haasMaxMs = std::clamp (p.haasMaxMs, 1.0, 30.0);
 
     // Width strategy: the extra width of the old strategy fades out, then the new one fades in.
@@ -144,16 +149,18 @@ void Imager::setParameters (const StereoParameters& p) noexcept
     bool neutralBands = ! anySolo;
     for (int b = 0; b < kMaxBands; ++b)
     {
-        double gm = 1.0, gs = 1.0;
+        double gm = 1.0, gs = 1.0, pan = 0.0;
         if (b < bands)
         {
             const bool audible = ! p.bandMute[(std::size_t) b] && (! anySolo || p.bandSolo[(std::size_t) b]);
             gm = audible ? dbToGain (std::clamp (p.bandMidDb[(std::size_t) b], -24.0, 12.0)) : 0.0;
             gs = audible ? std::clamp (p.bandWidth[(std::size_t) b], 0.0, 2.0) * dbToGain (std::clamp (p.bandSideDb[(std::size_t) b], -60.0, 12.0)) : 0.0;
-            neutralBands = neutralBands && gm == 1.0 && gs == 1.0;
+            pan = std::clamp (p.bandPan[(std::size_t) b], -1.0, 1.0);
+            neutralBands = neutralBands && gm == 1.0 && gs == 1.0 && pan == 0.0;
         }
         bandMidGain[(std::size_t) b].setTarget (gm);
         bandSideGain[(std::size_t) b].setTarget (gs);
+        bandPan[(std::size_t) b].setTarget (pan);
     }
     multibandWanted = bands > 1 && ! neutralBands;
     if (multibandWanted)
@@ -187,11 +194,12 @@ void Imager::process (double& l, double& r) noexcept
 
     // Multiband mid/side gains, crossfaded against the broadband path when switched.
     const double mbFade = multibandFade.next();
-    std::array<double, kMaxBands> gm {}, gs {};
+    std::array<double, kMaxBands> gm {}, gs {}, gp {};
     for (int b = 0; b < kMaxBands; ++b)
     {
         gm[(std::size_t) b] = bandMidGain[(std::size_t) b].next();
         gs[(std::size_t) b] = bandSideGain[(std::size_t) b].next();
+        gp[(std::size_t) b] = bandPan[(std::size_t) b].next();
     }
     if (mbFade > 0.0)
     {
@@ -201,8 +209,21 @@ void Imager::process (double& l, double& r) noexcept
         double m2 = 0.0, s2 = 0.0;
         for (int b = 0; b < xM.bands(); ++b)
         {
-            m2 += gm[(std::size_t) b] * mb[(std::size_t) b];
-            s2 += gs[(std::size_t) b] * sb[(std::size_t) b];
+            double mbv = gm[(std::size_t) b] * mb[(std::size_t) b];
+            double sbv = gs[(std::size_t) b] * sb[(std::size_t) b];
+            if (const double pan = gp[(std::size_t) b]; pan != 0.0)
+            {
+                // The band's own balance on its left/right pair (linear, unity at centre).
+                double lb = (mbv + sbv) * kSqrtHalf, rb = (mbv - sbv) * kSqrtHalf;
+                if (pan > 0.0)
+                    lb *= 1.0 - pan;
+                else
+                    rb *= 1.0 + pan;
+                mbv = (lb + rb) * kSqrtHalf;
+                sbv = (lb - rb) * kSqrtHalf;
+            }
+            m2 += mbv;
+            s2 += sbv;
         }
         m += mbFade * (m2 - m);
         s += mbFade * (s2 - s);
@@ -220,6 +241,26 @@ void Imager::process (double& l, double& r) noexcept
     // and fades out and in when the strategy changes.
     const double extra = std::max (0.0, w - 1.0) * fade;
     const double hm = haasMs.next();
+
+    // Mid transient detector (shared by the dynamic width and the decorrelation guard): power
+    // smoothed over 1 ms, then a fast (1 / 15 ms) and a slow (40 / 150 ms) follower.
+    const bool decorrelating = mode == WidthMode::Decorrelate || mode == WidthMode::Spectral;
+    const bool guardOn = decorrelationGuard > 0.0 && extra > 0.0 && decorrelating;
+    const bool dynamicOn = transientCenter > 0.0 || tailWidth != 0.0 || dynGain != 1.0;
+    double attack = 0.0, decay = 0.0;
+    if (guardOn || dynamicOn)
+    {
+        const double p0 = m * m;
+        power1ms = flushTiny (p0 + aPower1ms * (power1ms - p0));
+        const double p = power1ms;
+        envFast = flushTiny (p + (p > envFast ? aFastUp : aFastDown) * (envFast - p));
+        envSlow = flushTiny (p + (p > envSlow ? aSlowUp : aSlowDown) * (envSlow - p));
+        const double diff = powerToDb (envFast) - powerToDb (envSlow);
+        attack = smoothstep (diff, 3.0, 10.0);
+        decay = smoothstep (-diff, 3.0, 9.0);
+    }
+    attackHold = attack > attackHold ? attack : flushTiny (attack + aGuardRelease * (attackHold - attack));
+    const double guardGain = guardOn ? 1.0 - decorrelationGuard * attackHold : 1.0;
     if (mode == WidthMode::Classic)
     {
         s *= std::min (w, 1.0) + extra;
@@ -230,7 +271,7 @@ void Imager::process (double& l, double& r) noexcept
         if (mode == WidthMode::Decorrelate)
         {
             const double d = decorrelatorA.process (decorrelationHp.process (m).hp);
-            s += extra * kDecorrelationGain * d;
+            s += extra * kDecorrelationGain * guardGain * d;
         }
         else if (mode == WidthMode::Spectral)
         {
@@ -238,18 +279,13 @@ void Imager::process (double& l, double& r) noexcept
             spectralLow.split (m, low, rest);
             spectralHigh.split (rest, mid, high);
             const double d = 0.5 * decorrelatorA.process (mid) + decorrelatorB.process (high);
-            s += extra * kDecorrelationGain * d;
+            s += extra * kDecorrelationGain * guardGain * d;
         }
     }
 
     // Attack-centred / tail-widened side.
-    if (transientCenter > 0.0 || tailWidth != 0.0 || dynGain != 1.0)
+    if (dynamicOn)
     {
-        const double p = m * m;
-        envFast = flushTiny (p + (p > envFast ? aFastUp : aFastDown) * (envFast - p));
-        envSlow = flushTiny (p + (p > envSlow ? aSlowUp : aSlowDown) * (envSlow - p));
-        const double diff = powerToDb (envFast) - powerToDb (envSlow);
-        const double attack = smoothstep (diff, 3.0, 10.0), decay = smoothstep (-diff, 3.0, 9.0);
         const double target = (1.0 - transientCenter * attack) * std::max (0.0, 1.0 + tailWidth * decay);
         dynGain = target < dynGain ? target : target + aDynRelease * (dynGain - target);
         if (std::abs (dynGain - 1.0) < 1.0e-9 && transientCenter == 0.0 && tailWidth == 0.0)

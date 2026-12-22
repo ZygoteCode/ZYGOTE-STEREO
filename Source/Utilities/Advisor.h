@@ -33,8 +33,14 @@ inline std::vector<Suggestion> advise (const stereo::EngineTelemetry& t, juce::A
         out.push_back ({ "Negative correlation (" + juce::String (t.input.slowCorrelation, 2) + "): align the channels and keep a correlation floor.",
                          { { params::id::repairOn, 1.0f }, { params::id::delayAlign, 1.0f }, { params::id::integrity, 0.5f }, { params::id::correlationFloor, 0.0f } } });
     if (active (DefectType::LowFrequencySide) && value (params::id::monoBelow) < 20.0f)
-        out.push_back ({ "Side energy in the bass (S/M " + juce::String (t.input.slowBands[0].widthDb, 1) + " dB below 150 Hz): mono below 120 Hz.",
-                         { { params::id::monoBelow, 120.0f }, { params::id::monoAmount, 1.0f } } });
+    {
+        // An out-of-phase bass (negative low-band correlation) would be deleted by a plain cut: fold it.
+        const bool outOfPhase = t.input.slowBands[0].correlation < -0.2f;
+        out.push_back ({ "Side energy in the bass (S/M " + juce::String (t.input.slowBands[0].widthDb, 1) + " dB below 150 Hz"
+                             + (outOfPhase ? juce::String (", correlation ") + juce::String (t.input.slowBands[0].correlation, 2) + "): bass mono 120 Hz, Fold (keeps the energy)."
+                                           : juce::String ("): mono below 120 Hz.")),
+                         { { params::id::monoBelow, 120.0f }, { params::id::monoAmount, 1.0f }, { params::id::monoMode, outOfPhase ? 1.0f : 0.0f } } });
+    }
     if (active (DefectType::Imbalance) && value (params::id::balanceFix) < 0.05f)
         out.push_back ({ "Coherent image off centre by " + juce::String (std::abs (t.input.slowBalanceDb), 1) + " dB: balance correction 60 %.",
                          { { params::id::repairOn, 1.0f }, { params::id::balanceFix, 0.6f } } });
@@ -51,6 +57,16 @@ inline std::vector<Suggestion> advise (const stereo::EngineTelemetry& t, juce::A
     if (t.input.slowWidthDb < -30.0f && t.input.slowLevelDb > -60.0f && value (params::id::width) > 1.05f
         && juce::roundToInt (value (params::id::widthMode)) == (int) stereo::WidthMode::Classic)
         out.push_back ({ "Mono source: Classic width has no side to widen. Use Decorrelate (keeps the mono fold-down).", { { params::id::widthMode, 1.0f } } });
+    // Mono loudness gap made by the processing (BS.1770 does not see it: stereo and mono fold-down compared).
+    {
+        const float gapIn = t.loudnessIn.monoShortTerm - t.loudnessIn.shortTerm, gapOut = t.loudnessOut.monoShortTerm - t.loudnessOut.shortTerm;
+        if (t.loudnessOut.shortTerm > -60.0f && gapOut < gapIn - 2.0f && value (params::id::integrity) < 0.05f && ! active (DefectType::MonoCancellation))
+            out.push_back ({ "The mono fold-down is " + juce::String (gapIn - gapOut, 1) + " dB quieter (vs stereo) than at the input: integrity guard 50 %, floor 0.1.",
+                             { { params::id::integrity, 0.5f }, { params::id::correlationFloor, 0.1f } } });
+    }
+    if (t.truePeakOutDb > 0.0f && value (params::id::ceilingOn) < 0.5f)
+        out.push_back ({ "True peak " + juce::String (t.truePeakOutDb, 1) + " dBTP at the output: safety clip at -1 dBFS.",
+                         { { params::id::ceilingOn, 1.0f }, { params::id::ceiling, -1.0f } } });
     if (active (DefectType::OverDecorrelated))
         out.push_back ({ "Output correlation near 0 with side ~ mid: the width may read artificial. Width -20 %.",
                          { { params::id::width, juce::jmax (1.0f, value (params::id::width) - 0.2f) } } });

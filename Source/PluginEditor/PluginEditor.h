@@ -30,15 +30,20 @@ public:
     {
         Imager = 0,
         Bands,
+        BandPan,
         Repair,
         Shaper,
         Doubler,
         Voices,
         VoiceDoubler,
         Motion,
+        Global,
         Count
     };
     void showPage (Page p);
+    /** Analysis view in the centre: 0 = width by frequency (bands), 1 = mid/side spectrum,
+        2 = left/right spectrum, 3 = pan map. */
+    void setAnalysisView (int view);
     /** Pulls the latest telemetry and scope points (the timer calls it; public for the snapshot tool). */
     void refreshFromProcessor();
 
@@ -67,7 +72,11 @@ private:
     ui::BandFieldView bandView;
     ui::HistoryView history;
     ui::IntegrityReport report;
+    ui::SpectrumView spectrum;
+    std::array<juce::TextButton, 4> viewButtons;
+    int analysisView = 0;
     std::vector<float> scopeL, scopeR, scopeInL, scopeInR;
+    std::vector<float> specL, specR, specInL, specInR;
     int historyTick = 0;
 
     // assisted suggestions
@@ -88,6 +97,8 @@ private:
     std::vector<std::unique_ptr<ui::Knob>> pageKnobs;
     std::vector<std::unique_ptr<ui::ChoiceBox>> pageChoices;
     std::vector<std::unique_ptr<ui::Toggle>> pageToggles;
+    std::vector<std::unique_ptr<ui::StackCell>> stackCells;
+    juce::TextButton resetLoudness { "RESET LUFS" };
     Page page = Page::Imager;
 
     stereo::EngineTelemetry tele {};

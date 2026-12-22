@@ -1,5 +1,7 @@
 #pragma once
 
+#include <juce_dsp/juce_dsp.h>
+
 #include "DSP/Engine/StereoEngine.h"
 #include "UI/Theme.h"
 
@@ -71,6 +73,48 @@ private:
     stereo::FieldStats input {}, output {};
 };
 
+/** Spectrum and spatial map of the output (input as a grey ghost), from full-rate samples, FFT 4096
+    with a Hann window, smoothed over frames (message thread, 30 Hz):
+      Mid/Side   power spectra of M and S (1/6-octave display smoothing);
+      Left/Right power spectra of L and R;
+      Pan map    for 64 log-spaced frequency rows: position = amplitude pan (sqrt E_R - sqrt E_L) /
+                 (sqrt E_R + sqrt E_L), blob width = 1 - interchannel coherence (a point is a coherent
+                 panned source, a wide blob decorrelated content), colour = mono risk: the mono ratio
+                 |L+R|^2 / (2 (|L|^2 + |R|^2)) from 1 (safe) to below 0.25 (-6 dB, red: the mono fold-down
+                 loses that frequency). Input positions as grey rings. */
+class SpectrumView final : public juce::Component
+{
+public:
+    enum class Mode
+    {
+        MidSide = 0,
+        LeftRight,
+        PanMap
+    };
+
+    SpectrumView();
+    void setMode (Mode m);
+    [[nodiscard]] Mode getMode() const noexcept { return mode; }
+    void setSampleRate (double sampleRate) noexcept { fs = sampleRate > 0.0 ? sampleRate : 48000.0; }
+    /** Full-rate output (l, r) and input (il, ir) frames. */
+    void push (const float* l, const float* r, const float* il, const float* ir, int n);
+    void paint (juce::Graphics&) override;
+
+private:
+    static constexpr int kOrder = 12, kSize = 1 << kOrder, kBins = kSize / 2 + 1, kRows = 64;
+    void analyse();
+
+    Mode mode = Mode::MidSide;
+    double fs = 48000.0;
+    juce::dsp::FFT fft { kOrder };
+    std::vector<float> window, work;
+    std::array<std::vector<float>, 4> ring; // out L, out R, in L, in R
+    int ringPos = 0, newSamples = 0;
+    // smoothed per-bin powers / cross-spectra
+    std::vector<float> pL, pR, pM, pS, cRe, cIm, qL, qR, qM, qS, qRe, qIm;
+    bool hasData = false;
+};
+
 /** Level meters: L, R, M, S (fast power, dB) with peak markers of the block peaks. */
 class FieldLevels final : public juce::Component
 {
@@ -93,6 +137,7 @@ public:
 
 private:
     stereo::EngineTelemetry tele {};
+    float truePeakHold = -120.0f;
 };
 
 /** Human-readable name of a detection. */

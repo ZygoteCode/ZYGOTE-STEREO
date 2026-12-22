@@ -1,0 +1,33 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Keys Low Left High Right",
+  "category": "Instrument Imaging",
+  "description": "Piano-like placement: low register to the left, high register to the right.",
+  "intendedSource": "Mono keys, mono piano",
+  "expectedBehavior": "A keyboard spread by register",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Works with sources that span many octaves.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "4",
+    "crossover1": 250,
+    "crossover2": 1000,
+    "crossover3": 4000,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.0,
+    "bandWidth3": 1.0,
+    "bandWidth4": 1.0,
+    "bandPan1": -0.45,
+    "bandPan2": -0.15,
+    "bandPan3": 0.15,
+    "bandPan4": 0.45
+  }
+}

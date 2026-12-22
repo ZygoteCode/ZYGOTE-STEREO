@@ -1,0 +1,36 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Locked Pitch Double",
+  "category": "Voice Doubling",
+  "description": "Natural doubles with the note-level pitch variation off: one pitch offset per phrase.",
+  "intendedSource": "Lead vocal (mono)",
+  "expectedBehavior": "A steadier double",
+  "intensity": "subtle",
+  "processingMode": "ZVPI",
+  "limitations": "Simulated variation.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Tight Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.4,
+    "vocalSpread": 0.8,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 12,
+    "vocalPhrase": true,
+    "vocalNotes": 0.0
+  }
+}

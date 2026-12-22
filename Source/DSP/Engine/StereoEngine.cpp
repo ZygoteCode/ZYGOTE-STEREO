@@ -1,7 +1,35 @@
 #include "DSP/Engine/StereoEngine.h"
 
+#include <algorithm>
+
 namespace zygote::stereo
 {
+namespace
+{
+    // ASCE Auto: per-defect engagement, rising over ~1 s, falling over ~3 s (per-block one-pole steps);
+    // corrections of detections measured on the output (the processing's own) are held 10 s, so that
+    // the correction does not switch itself off by removing what triggered it.
+    constexpr double kAutoRise = 1.0, kAutoFall = 3.0, kAutoHold = 10.0;
+    constexpr double kAutoBassMonoHz = 120.0;
+
+    bool measuredOnOutput (int defect) noexcept
+    {
+        return defect == (int) DefectType::MonoCancellation || defect == (int) DefectType::OverDecorrelated;
+    }
+
+    /** Soft clip: linear up to the knee (1.5 dB under the ceiling), then a tanh curve that reaches the
+        ceiling asymptotically. Continuous value and slope. */
+    double softClip (double x, double ceiling, double knee) noexcept
+    {
+        const double a = std::abs (x);
+        if (a <= knee)
+            return x;
+        const double room = ceiling - knee;
+        const double y = knee + room * std::tanh ((a - knee) / room);
+        return x < 0.0 ? -y : y;
+    }
+} // namespace
+
 void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
 {
     fs = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -15,12 +43,19 @@ void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
     motion.prepare (fs, 0x5a17);
     guard.prepare (fs);
     monitor.prepare (fs);
-    for (auto* s : { &inputGain, &outputGain, &mix, &bypassFade })
+    loudIn.prepare (fs);
+    loudOut.prepare (fs);
+    truePeak.prepare();
+    for (auto* s : { &inputGain, &outputGain, &mix, &bypassFade, &decodeInput, &swapInput, &encodeOutput, &ceilingMix })
         s->prepare (fs, 0.02);
     inputGain.reset (dbToGain (params.inputGainDb));
     outputGain.reset (dbToGain (params.outputGainDb));
     mix.reset (params.mix);
     bypassFade.reset (params.bypass ? 1.0 : 0.0);
+    decodeInput.reset (params.inputMode == ChannelMode::MidSide ? 1.0 : 0.0);
+    swapInput.reset (params.swapChannels ? 1.0 : 0.0);
+    encodeOutput.reset (params.outputMode == ChannelMode::MidSide ? 1.0 : 0.0);
+    ceilingMix.reset (params.ceilingOn ? 1.0 : 0.0);
     aAuto = onePoleCoefficient (3.0, fs);
     aAutoGain = onePoleCoefficient (0.5, fs);
     prepared = true;
@@ -40,8 +75,13 @@ void StereoEngine::reset() noexcept
     vocal.reset();
     motion.reset();
     guard.reset();
+    loudIn.reset();
+    loudOut.reset();
+    truePeak.reset();
     pDry = pWet = 0.0;
     autoGain = 1.0;
+    autoAmount = {};
+    autoHold = {};
     tele = {};
 }
 
@@ -54,15 +94,115 @@ void StereoEngine::setParameters (const StereoParameters& p) noexcept
     outputGain.setTarget (dbToGain (std::clamp (p.outputGainDb, -24.0, 24.0)));
     mix.setTarget (clamp01 (p.mix));
     bypassFade.setTarget (p.bypass ? 1.0 : 0.0);
+    decodeInput.setTarget (p.inputMode == ChannelMode::MidSide ? 1.0 : 0.0);
+    swapInput.setTarget (p.swapChannels ? 1.0 : 0.0);
+    encodeOutput.setTarget (p.outputMode == ChannelMode::MidSide ? 1.0 : 0.0);
+    ceilingMix.setTarget (p.ceilingOn ? 1.0 : 0.0);
+    ceilingGain = dbToGain (std::clamp (p.ceilingDb, -12.0, 0.0));
+    ceilingKnee = ceilingGain * dbToGain (-1.5);
+    applyModules (effectiveParameters());
+    monitor.setMode (p.monitor);
+}
+
+void StereoEngine::applyModules (const StereoParameters& p) noexcept
+{
     repair.setParameters (p);
     imager.setParameters (p);
     shaper.setParameters (p);
     doubler.setParameters (p);
     vocal.setParameters (p);
     motion.setParameters (p);
-    guard.setParameters (p.integrity, p.correlationFloor, p.monoBelowHz, p.monoBelowAmount);
+    guard.setParameters (p.integrity, p.correlationFloor, p.monoBelowHz, p.monoBelowAmount, p.monoMode == BassMonoMode::Fold);
     guardActive = p.integrity > 0.0 || p.monoBelowHz >= 20.0 || guard.sideGain() < 1.0;
-    monitor.setMode (p.monitor);
+}
+
+StereoParameters StereoEngine::effectiveParameters() const noexcept
+{
+    StereoParameters e = params;
+    auto amount = [this] (DefectType t) { return autoAmount[(std::size_t) t]; };
+    constexpr double on = 1.0e-3;
+
+    // Side energy in the bass: bass mono at 120 Hz, folded (energy kept), as far as the detection goes.
+    if (const double a = amount (DefectType::LowFrequencySide); a > on)
+    {
+        if (e.monoBelowHz < 20.0)
+        {
+            e.monoBelowHz = kAutoBassMonoHz;
+            e.monoBelowAmount = a;
+            e.monoMode = BassMonoMode::Fold;
+        }
+        else
+        {
+            e.monoBelowAmount = std::max (e.monoBelowAmount, a);
+        }
+    }
+
+    // Negative correlation at the input, or mono loss / artificial width made by the processing:
+    // the integrity guard, with a floor that suits the cause.
+    const double phase = amount (DefectType::PhaseProblem);
+    const double loss = amount (DefectType::MonoCancellation), artificial = amount (DefectType::OverDecorrelated);
+    if (const double a = std::max ({ phase, 0.9 * loss, 0.8 * artificial }); a > on)
+    {
+        e.integrity = std::max (e.integrity, a);
+        const double floor = loss > on ? 0.2 : (artificial > on ? 0.15 : 0.0);
+        e.correlationFloor = std::max (e.correlationFloor, floor);
+    }
+
+    // Repair: an inverted channel, an off-centre coherent image, a side louder than the mid.
+    const double polarity = amount (DefectType::PolarityInverted);
+    const double imbalance = amount (DefectType::Imbalance), side = amount (DefectType::ExcessiveSide);
+    if (polarity > on || imbalance > on || side > on)
+    {
+        if (! e.repairOn)
+        {
+            // The repair stage is switched on for the correction only: the user's stored repair
+            // settings stay out of it.
+            e.repairOn = true;
+            e.balanceCorrection = e.centerRecovery = e.sideReduction = 0.0;
+            e.delayAlign = false;
+            e.polarity = PolarityMode::Off;
+        }
+        e.balanceCorrection = std::max (e.balanceCorrection, 0.7 * imbalance);
+        if (side > on)
+        {
+            e.sideReduction = std::max (e.sideReduction, 0.6 * side);
+            e.sideCeilingDb = std::min (e.sideCeilingDb, -1.0);
+        }
+        if (polarity > 0.3 && e.polarity == PolarityMode::Off)
+            e.polarity = PolarityMode::Auto;
+    }
+    return e;
+}
+
+bool StereoEngine::updateAuto (double dt) noexcept
+{
+    const bool autoMode = params.asce == AsceMode::Auto;
+    const auto& d = defects.get();
+    const double up = 1.0 - std::exp (-dt / kAutoRise), down = 1.0 - std::exp (-dt / kAutoFall);
+    bool changed = false;
+    for (int i = 0; i < kNumDefects; ++i)
+    {
+        const auto k = (std::size_t) i;
+        if (i == (int) DefectType::UnstableImage)
+            continue; // a moving image is usually intended: never corrected automatically
+        double target = (autoMode && d[k].active) ? (double) d[k].confidence : 0.0;
+        if (autoMode && measuredOnOutput (i))
+        {
+            if (target > 0.0)
+                autoHold[k] = kAutoHold;
+            else if (autoHold[k] > 0.0)
+            {
+                autoHold[k] -= dt;
+                target = autoAmount[k];
+            }
+        }
+        const double before = autoAmount[k];
+        autoAmount[k] += (target > autoAmount[k] ? up : down) * (target - autoAmount[k]);
+        if (autoAmount[k] < 1.0e-3 && target == 0.0)
+            autoAmount[k] = 0.0;
+        changed = changed || std::abs (autoAmount[k] - before) > 1.0e-4 || (before != 0.0 && autoAmount[k] == 0.0);
+    }
+    return changed;
 }
 
 void StereoEngine::setTransport (double bpm, double ppqPosition, bool playing) noexcept
@@ -139,13 +279,34 @@ void StereoEngine::runChain (double& l, double& r, double dryL, double dryR) noe
 
 void StereoEngine::process (float* left, float* right, int numSamples) noexcept
 {
+    if (loudnessReset.exchange (false))
+    {
+        loudIn.resetIntegrated();
+        loudOut.resetIntegrated();
+    }
     float pkInL = 0.0f, pkInR = 0.0f, pkOutL = 0.0f, pkOutR = 0.0f;
+    double clipReduction = 1.0;
     for (int n = 0; n < numSamples; ++n)
     {
         const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
         const double gIn = inputGain.next();
-        const double inL = rawL * gIn, inR = rawR * gIn;
+        double inL = rawL * gIn, inR = rawR * gIn;
+
+        // Input format: M/S decoding and channel swap, crossfaded when switched.
+        if (const double dec = decodeInput.next(); dec > 0.0)
+        {
+            const double dl = (inL + inR) * kSqrtHalf, dr = (inL - inR) * kSqrtHalf;
+            inL += dec * (dl - inL);
+            inR += dec * (dr - inR);
+        }
+        if (const double sw = swapInput.next(); sw > 0.0)
+        {
+            const double a = inL, b = inR;
+            inL = a + sw * (b - a);
+            inR = b + sw * (a - b);
+        }
         analyzerIn.push (inL, inR);
+        loudIn.push (inL, inR);
         pkInL = std::max (pkInL, (float) std::abs (rawL));
         pkInR = std::max (pkInR, (float) std::abs (rawR));
 
@@ -189,10 +350,33 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         const double gOut = outputGain.next();
         l *= gOut;
         r *= gOut;
+
+        // Output safety: soft clip towards the ceiling (zero latency), crossfaded when switched.
+        if (const double cm = ceilingMix.next(); cm > 0.0)
+        {
+            const double cl = softClip (l, ceilingGain, ceilingKnee), cr = softClip (r, ceilingGain, ceilingKnee);
+            const double peakBefore = std::max (std::abs (l), std::abs (r));
+            l += cm * (cl - l);
+            r += cm * (cr - r);
+            const double peakAfter = std::max (std::abs (l), std::abs (r));
+            if (peakBefore > 1.0e-9 && peakAfter < peakBefore)
+                clipReduction = std::min (clipReduction, peakAfter / peakBefore);
+        }
+
         analyzerOut.push (l, r);
+        loudOut.push (l, r);
+        truePeak.push (l, r);
 
         if (monitor.isActive())
             monitor.process (l, r, inL * gOut, inR * gOut);
+
+        // Output format: M/S encoding.
+        if (const double enc = encodeOutput.next(); enc > 0.0)
+        {
+            const double el = (l + r) * kSqrtHalf, er = (l - r) * kSqrtHalf;
+            l += enc * (el - l);
+            r += enc * (er - r);
+        }
 
         const double b = bypassFade.next();
         if (b >= 1.0)
@@ -211,12 +395,19 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         pkOutR = std::max (pkOutR, (float) std::abs (r));
     }
 
-    defects.update (analyzerIn.stats(), analyzerOut.stats(), numSamples / fs);
+    const double dt = numSamples / fs;
+    defects.update (analyzerIn.stats(), analyzerOut.stats(), dt);
+    if (params.asce == AsceMode::Auto || std::any_of (autoAmount.begin(), autoAmount.end(), [] (double a) { return a > 0.0; }))
+        if (updateAuto (dt))
+            applyModules (effectiveParameters());
+
     tele.input = analyzerIn.stats();
     tele.output = analyzerOut.stats();
     tele.defects = defects.get();
     tele.guardSideGainDb = (float) gainToDb (guard.sideGain());
     tele.bassMonoActive = guard.bassMonoActive();
+    tele.bassFoldFromSide = guard.foldUsesSide();
+    tele.bassFoldMakeupDb = (float) gainToDb (guard.foldMakeup());
     tele.imagerDynamicGainDb = (float) gainToDb (imager.dynamicSideGain());
     tele.repairSideReductionDb = (float) repair.sideReductionDb();
     tele.repairAlignmentMs = (float) repair.alignmentMs();
@@ -234,6 +425,13 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
     tele.peakInR = pkInR;
     tele.peakOutL = pkOutL;
     tele.peakOutR = pkOutR;
+    tele.loudnessIn = loudIn.get();
+    tele.loudnessOut = loudOut.get();
+    tele.truePeakOutDb = (float) gainToDb (truePeak.takePeak());
+    tele.ceilingReductionDb = (float) -gainToDb (clipReduction);
+    tele.asceAuto = params.asce == AsceMode::Auto;
+    for (int i = 0; i < kNumDefects; ++i)
+        tele.autoAmount[(std::size_t) i] = (float) autoAmount[(std::size_t) i];
 }
 
 } // namespace zygote::stereo

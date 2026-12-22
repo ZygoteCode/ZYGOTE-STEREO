@@ -2,7 +2,8 @@
 // programme (a centred voice-like tone, a panned instrument, decorrelated ambience), so the interface
 // can be reviewed without a host.
 //
-//   zystereo_ui_snapshot <out.png> [width height [page]]     page: imager|bands|repair|shaper|doubler|voices|voice|motion
+//   zystereo_ui_snapshot <out.png> [width height [page [view]]]
+//     page: imager|bands|pan|repair|shaper|doubler|voices|voice|motion|global   view: bands|ms|lr|panmap
 
 #include "PluginEditor/PluginEditor.h"
 #include "PluginProcessor/PluginProcessor.h"
@@ -20,6 +21,7 @@ int main (int argc, char** argv)
     const int width = argc >= 4 ? std::atoi (argv[2]) : 1240;
     const int height = argc >= 4 ? std::atoi (argv[3]) : 800;
     const juce::String pageName = argc >= 5 ? juce::String (argv[4]) : juce::String ("imager");
+    const juce::String viewName = argc >= 6 ? juce::String (argv[5]) : juce::String ("bands");
 
     juce::ScopedJuceInitialiser_GUI juceInit;
     zygote::ZygoteStereoProcessor processor;
@@ -42,10 +44,14 @@ int main (int argc, char** argv)
     if (editor == nullptr)
         return 1;
     editor->setSize (width, height);
-    const char* names[] = { "imager", "bands", "repair", "shaper", "doubler", "voices", "voice", "motion" };
-    for (int i = 0; i < 8; ++i)
+    const char* names[] = { "imager", "bands", "pan", "repair", "shaper", "doubler", "voices", "voice", "motion", "global" };
+    for (int i = 0; i < (int) zygote::ZygoteStereoEditor::Page::Count; ++i)
         if (pageName == names[i])
             editor->showPage ((zygote::ZygoteStereoEditor::Page) i);
+    const char* views[] = { "bands", "ms", "lr", "panmap" };
+    for (int i = 0; i < 4; ++i)
+        if (viewName == views[i])
+            editor->setAnalysisView (i);
 
     juce::AudioBuffer<float> buffer (2, block);
     juce::MidiBuffer midi;
