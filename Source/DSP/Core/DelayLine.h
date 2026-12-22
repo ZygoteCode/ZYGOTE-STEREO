@@ -7,7 +7,7 @@
 
 namespace zygote::stereo
 {
-/** Interpolation used to read a delay line between samples (docs/dsp/FRACTIONAL_DELAY.md).
+/** Interpolation used to read a delay line between samples (docs/mathematics/CONVENTIONS.md).
     Linear: 2 taps, low-pass error that grows towards fs/2. Hermite: 4-point cubic, the usual
     compromise for modulated delays. Lagrange5 / Lagrange7: 6 and 8 taps, maximally flat at DC
     (Laakso et al. 1996), centred on the read position so the error is smallest mid-interval. */

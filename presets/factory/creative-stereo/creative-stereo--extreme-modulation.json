@@ -8,13 +8,14 @@
   "expectedBehavior": "Hard stereo chopping",
   "intensity": "extreme",
   "processingMode": "",
-  "limitations": "Rhythmic gating effect.",
+  "limitations": "Rhythmic gating effect: the average level drops, in stereo and in mono.",
   "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
   "author": "ZygoteCode",
   "version": "1.0.0",
   "validation": {
-    "monoSafe": true,
-    "wider": 0
+    "monoSafe": false,
+    "wider": 0,
+    "repairs": ""
   },
   "parameters": {
     "motionOn": true,

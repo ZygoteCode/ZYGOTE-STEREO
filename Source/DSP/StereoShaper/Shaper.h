@@ -9,7 +9,7 @@
 
 namespace zygote::stereo
 {
-/** ZYGOTE SPATIAL SHAPER (docs/dsp/SHAPER.md). Conventional stereo-field shaping, in M/S:
+/** ZYGOTE SPATIAL SHAPER (docs/dsp/shaper.md). Conventional stereo-field shaping, in M/S:
       centre focus  f > 0: mid +4.5 f dB and side -4.5 f dB in a broad bell at 2.5 kHz (Q 0.7), the
                     presence region where a lead sits; f < 0 the reverse (a softer, more open centre).
       side tilt     first-order-like tilt of the side around 1 kHz (low shelf -t/2, high shelf +t/2):

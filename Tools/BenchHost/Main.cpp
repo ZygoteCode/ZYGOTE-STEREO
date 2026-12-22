@@ -23,6 +23,10 @@
 #include <memory>
 #include <string>
 
+#if defined(_WIN32)
+ #include <windows.h>
+#endif
+
 using zygote::tools::AudioData;
 
 namespace
@@ -45,6 +49,19 @@ struct BenchPlayHead final : juce::AudioPlayHead
         return info;
     }
 };
+
+/** CPU time of the calling thread (s): does not grow when other processes take the cores. */
+double threadCpuSeconds()
+{
+#if defined(_WIN32)
+    FILETIME created, exited, kernel, user;
+    GetThreadTimes (GetCurrentThread(), &created, &exited, &kernel, &user);
+    auto seconds = [] (const FILETIME& t) { return (double) (((unsigned long long) t.dwHighDateTime << 32) | t.dwLowDateTime) * 1.0e-7; };
+    return seconds (kernel) + seconds (user);
+#else
+    return 0.0;
+#endif
+}
 
 juce::String jsonEscape (const juce::String& s)
 {
@@ -181,7 +198,7 @@ struct JobResult
     bool ok = false;
     juce::String error, parameters;
     int latency = 0;
-    double seconds = 0.0, audioSeconds = 0.0;
+    double seconds = 0.0, audioSeconds = 0.0, cpuSeconds = 0.0;
 };
 
 /** Plays `in` through the plug-in (passes - 1 unrecorded passes first) and returns the recorded output, already
@@ -240,6 +257,7 @@ JobResult runJob (juce::AudioPluginInstance& p, const AudioData& in, const Audio
     out.sampleRate = fs;
     out.channels.assign (2, std::vector<float> ((size_t) n, 0.0f));
     const auto t0 = juce::Time::getHighResolutionTicks();
+    const double c0 = threadCpuSeconds();
     for (int pass = 0; pass < passes; ++pass)
     {
         const bool record = pass == passes - 1;
@@ -282,6 +300,7 @@ JobResult runJob (juce::AudioPluginInstance& p, const AudioData& in, const Audio
         }
     }
     r.seconds = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+    r.cpuSeconds = threadCpuSeconds() - c0;
     r.audioSeconds = (double) n * passes / fs;
     p.releaseResources();
     p.setPlayHead (nullptr);
@@ -428,7 +447,8 @@ int main (int argc, char** argv)
             ++failures;
         report << (j ? ",\n" : "\n") << "{\"in\":" << jsonEscape (inPath) << ",\"out\":" << jsonEscape (outPath)
                << ",\"ok\":" << (r.ok ? "true" : "false") << ",\"error\":" << jsonEscape (r.error)
-               << ",\"latency\":" << r.latency << ",\"seconds\":" << r.seconds << ",\"audioSeconds\":" << r.audioSeconds
+               << ",\"latency\":" << r.latency << ",\"seconds\":" << r.seconds << ",\"cpuSeconds\":" << r.cpuSeconds
+               << ",\"audioSeconds\":" << r.audioSeconds
                << ",\"parameters\":" << (r.parameters.isEmpty() ? juce::String ("[]") : r.parameters) << "}";
         std::fprintf (stderr, "[%d/%d] %s %s\n", j + 1, jobs->size(), r.ok ? "ok" : "FAILED", r.error.toRawUTF8());
     }

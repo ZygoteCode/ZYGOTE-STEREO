@@ -64,6 +64,8 @@ public:
 
     /** Restarts the integrated loudness meters (any thread). */
     void resetLoudness() noexcept { engine.requestLoudnessReset(); }
+    /** The editor calls this when it opens and closes: without a reader the field analysis is idle. */
+    void setAnalysisWanted (bool wanted) noexcept { engine.setAnalysisWanted (wanted); }
     [[nodiscard]] double getEngineSampleRate() const noexcept { return engine.sampleRate(); }
 
 protected:

@@ -61,6 +61,11 @@ public:
     void setTransport (double bpm, double ppqPosition, bool playing) noexcept;
     /** Any thread: restarts the integrated loudness (input and output) at the next block. */
     void requestLoudnessReset() noexcept { loudnessReset.store (true); }
+    /** Any thread: whether anybody reads the analysis (an open editor). Without a reader, and with ASCE in
+        Assist, SPAE, the detections, loudness and true peak are skipped (they only feed the display and the
+        suggestions): the meters measure while the editor is open. When analysis resumes the field
+        statistics start afresh; the integrated loudness continues from where it stopped. */
+    void setAnalysisWanted (bool wanted) noexcept { analysisWanted.store (wanted); }
 
     /** In place, stereo. */
     void process (float* left, float* right, int numSamples) noexcept;
@@ -96,6 +101,9 @@ private:
     LoudnessMeter loudIn, loudOut;
     TruePeakMeter truePeak;
     std::atomic<bool> loudnessReset { false };
+    bool outputMirrorsInput = false; // the output analysers are idle while the chain is an identity
+    std::atomic<bool> analysisWanted { true };
+    bool analysisRunning = true;
     std::array<double, kNumDefects> autoAmount {}, autoHold {};
     bool guardActive = false;
     // auto gain: fold-down power of the dry and of the processed signal over 3 s

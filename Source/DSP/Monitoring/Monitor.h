@@ -5,7 +5,7 @@
 
 namespace zygote::stereo
 {
-/** Monitoring outputs (docs/dsp/MONITORING.md), switched with a 20 ms crossfade:
+/** Monitoring outputs (docs/dsp/monitoring.md), switched with a 20 ms crossfade:
       Stereo; Mono = Mid = (L+R)/2 on both channels (the fold-down a mono speaker plays; the mid of the
       orthonormal M/S scaled by 1/sqrt2); Side = (L-R)/2 on both; Left / Right on both;
       Delta = output - input (what the plug-in adds or removes, at the same gain staging);

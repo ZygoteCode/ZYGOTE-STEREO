@@ -14,7 +14,8 @@
   "version": "1.0.0",
   "validation": {
     "monoSafe": true,
-    "wider": 0
+    "wider": 0,
+    "repairs": ""
   },
   "parameters": {
     "shaperOn": true,

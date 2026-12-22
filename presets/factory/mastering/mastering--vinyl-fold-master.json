@@ -14,7 +14,8 @@
   "version": "1.0.0",
   "validation": {
     "monoSafe": false,
-    "wider": -1
+    "wider": -1,
+    "repairs": "fold"
   },
   "parameters": {
     "monoBelow": 150,

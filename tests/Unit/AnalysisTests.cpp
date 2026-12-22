@@ -221,7 +221,7 @@ TEST_CASE ("Per-band pan moves only its band", "[imager][bandpan]")
     };
     REQUIRE (toneDb (l, 6000.0) < -40.0);
     REQUIRE_THAT (toneDb (l, 200.0), WithinAbs (20.0 * std::log10 (0.3), 0.3));
-    REQUIRE_THAT (toneDb (r, 6000.0), WithinAbs (20.0 * std::log10 (0.3), 0.3));
+    REQUIRE_THAT (toneDb (r, 6000.0), WithinAbs (20.0 * std::log10 (0.3) + 3.01, 0.3)); // constant power: +3 dB on one side
 }
 
 TEST_CASE ("Transient guard: less decorrelated side on attacks, the same on sustained sound", "[imager][guard]")
@@ -280,4 +280,74 @@ TEST_CASE ("ASCE Auto engages bass mono on side energy in the bass; Assist leave
     const double assist = sideBass (AsceMode::Assist), automatic = sideBass (AsceMode::Auto);
     INFO ("side power assist " << assist << " dB, auto " << automatic << " dB");
     REQUIRE (automatic < assist - 10.0);
+}
+
+TEST_CASE ("An out-of-phase bass alone: Polarity Auto does not flip the channel, Rebalance leaves the bass alone", "[repair][robust]")
+{
+    const int n = (int) (6 * kFs);
+    auto voice = noise (n, 31, 0.2f);
+    {
+        // a band-limited "voice" (one-pole high-pass then low-pass), centred
+        double h = 0.0, lp = 0.0, prev = 0.0;
+        for (auto& v : voice)
+        {
+            h = 0.95 * (h + v - prev);
+            prev = v;
+            lp += 0.3 * (h - lp);
+            v = (float) lp;
+        }
+    }
+    const auto bass = sine (n, 60.0, kFs, 0.4f);
+    std::vector<float> l0 (n), r0 (n);
+    for (int i = 0; i < n; ++i)
+    {
+        l0[(size_t) i] = voice[(size_t) i] + bass[(size_t) i];
+        r0[(size_t) i] = voice[(size_t) i] - bass[(size_t) i];
+    }
+    StereoParameters p;
+    p.repairOn = true;
+    p.polarity = PolarityMode::Auto;
+    p.balanceCorrection = 1.0;
+    auto l = l0, r = r0;
+    render (p, l, r);
+    // No channel flip: above the bass the correlation is what it was at the input (a flip would make it
+    // negative). Second-order high-pass at 1 kHz on both, so the out-of-phase bass barely leaks in.
+    auto upperCorrelation = [n] (const std::vector<float>& a, const std::vector<float>& b) {
+        const double c = std::exp (-2.0 * kPi * 1000.0 / kFs);
+        double a1 = 0, a2 = 0, b1 = 0, b2 = 0, pa = 0, pb = 0, qa = 0, qb = 0, xy = 0, xx = 0, yy = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            a1 = c * (a1 + a[(size_t) i] - pa);
+            pa = a[(size_t) i];
+            a2 = c * (a2 + a1 - qa);
+            qa = a1;
+            b1 = c * (b1 + b[(size_t) i] - pb);
+            pb = b[(size_t) i];
+            b2 = c * (b2 + b1 - qb);
+            qb = b1;
+            if (i >= n / 2)
+            {
+                xy += a2 * b2;
+                xx += a2 * a2;
+                yy += b2 * b2;
+            }
+        }
+        return xy / std::sqrt (xx * yy + 1e-30);
+    };
+    const double before = upperCorrelation (l0, r0), after = upperCorrelation (l, r);
+    INFO ("upper-band correlation " << before << " > " << after);
+    REQUIRE (before > 0.5);
+    REQUIRE (after > before - 0.05);
+    // No rebalance of the incoherent (out-of-phase) bass: its level in each channel is unchanged.
+    auto toneDb = [&] (const std::vector<float>& x, double hz) {
+        double re = 0.0, im = 0.0;
+        for (int i = n / 2; i < n; ++i)
+        {
+            re += x[(size_t) i] * std::cos (2.0 * kPi * hz * i / kFs);
+            im += x[(size_t) i] * std::sin (2.0 * kPi * hz * i / kFs);
+        }
+        return 20.0 * std::log10 (2.0 * std::sqrt (re * re + im * im) / (n / 2) + 1e-12);
+    };
+    REQUIRE_THAT (toneDb (l, 60.0), WithinAbs (20.0 * std::log10 (0.4), 0.5));
+    REQUIRE_THAT (toneDb (r, 60.0), WithinAbs (20.0 * std::log10 (0.4), 0.5));
 }

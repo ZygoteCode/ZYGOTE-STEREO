@@ -14,7 +14,8 @@
   "version": "1.0.0",
   "validation": {
     "monoSafe": false,
-    "wider": 1
+    "wider": 1,
+    "repairs": ""
   },
   "parameters": {
     "vocalOn": true,
@@ -30,6 +31,7 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 1,
-    "vocalPhrase": true
+    "vocalPhrase": true,
+    "outputGain": -2.0
   }
 }

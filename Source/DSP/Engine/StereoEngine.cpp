@@ -67,6 +67,7 @@ void StereoEngine::reset() noexcept
 {
     analyzerIn.reset();
     analyzerOut.reset();
+    outputMirrorsInput = false;
     defects.reset();
     repair.reset();
     imager.reset();
@@ -113,7 +114,7 @@ void StereoEngine::applyModules (const StereoParameters& p) noexcept
     vocal.setParameters (p);
     motion.setParameters (p);
     guard.setParameters (p.integrity, p.correlationFloor, p.monoBelowHz, p.monoBelowAmount, p.monoMode == BassMonoMode::Fold);
-    guardActive = p.integrity > 0.0 || p.monoBelowHz >= 20.0 || guard.sideGain() < 1.0;
+    guardActive = guard.needsProcessing();
 }
 
 StereoParameters StereoEngine::effectiveParameters() const noexcept
@@ -286,6 +287,29 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
     }
     float pkInL = 0.0f, pkInR = 0.0f, pkOutL = 0.0f, pkOutR = 0.0f;
     double clipReduction = 1.0;
+
+    // While the whole chain is an exact identity, the output analysis would see the input sample for
+    // sample: it is skipped and mirrors the input's (half the analysis cost at rest). When processing
+    // starts, the output analysers take the input analysers' state, which is the output's history.
+    const bool analyse = analysisWanted.load (std::memory_order_relaxed) || params.asce == AsceMode::Auto;
+    if (analyse && ! analysisRunning)
+    {
+        analyzerIn.reset(); // resuming: start afresh rather than from minutes-old statistics
+        analyzerOut.reset();
+        defects.reset();
+        outputMirrorsInput = false;
+    }
+    analysisRunning = analyse;
+    const bool identity = ! repair.isActive() && ! imager.isActive() && ! shaper.isActive() && ! doubler.isActive()
+                          && ! vocal.isActive() && ! motion.isActive() && ! guardActive && ! params.autoGain && autoGain == 1.0
+                          && outputGain.value() == 1.0 && ! outputGain.isSmoothing() && ceilingMix.value() == 0.0
+                          && ! ceilingMix.isSmoothing();
+    if (! identity && outputMirrorsInput)
+    {
+        analyzerOut = analyzerIn;
+        loudOut = loudIn;
+    }
+    outputMirrorsInput = identity;
     for (int n = 0; n < numSamples; ++n)
     {
         const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
@@ -305,8 +329,11 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
             inL = a + sw * (b - a);
             inR = b + sw * (a - b);
         }
-        analyzerIn.push (inL, inR);
-        loudIn.push (inL, inR);
+        if (analyse)
+        {
+            analyzerIn.push (inL, inR);
+            loudIn.push (inL, inR);
+        }
         pkInL = std::max (pkInL, (float) std::abs (rawL));
         pkInR = std::max (pkInR, (float) std::abs (rawR));
 
@@ -319,6 +346,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
             guard.process (m, s);
             l = (m + s) * kSqrtHalf;
             r = (m - s) * kSqrtHalf;
+            guardActive = guard.needsProcessing(); // a finished fade-out returns to the exact identity
         }
 
         const double wet = mix.next();
@@ -363,9 +391,15 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
                 clipReduction = std::min (clipReduction, peakAfter / peakBefore);
         }
 
-        analyzerOut.push (l, r);
-        loudOut.push (l, r);
-        truePeak.push (l, r);
+        if (analyse)
+        {
+            if (! identity)
+            {
+                analyzerOut.push (l, r);
+                loudOut.push (l, r);
+            }
+            truePeak.push (l, r);
+        }
 
         if (monitor.isActive())
             monitor.process (l, r, inL * gOut, inR * gOut);
@@ -396,13 +430,21 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
     }
 
     const double dt = numSamples / fs;
-    defects.update (analyzerIn.stats(), analyzerOut.stats(), dt);
+    if (analyse)
+    {
+        analyzerIn.refreshField();
+        if (! identity)
+            analyzerOut.refreshField();
+    }
+    const auto& outStats = identity ? analyzerIn.stats() : analyzerOut.stats();
+    if (analyse)
+        defects.update (analyzerIn.stats(), outStats, dt);
     if (params.asce == AsceMode::Auto || std::any_of (autoAmount.begin(), autoAmount.end(), [] (double a) { return a > 0.0; }))
         if (updateAuto (dt))
             applyModules (effectiveParameters());
 
     tele.input = analyzerIn.stats();
-    tele.output = analyzerOut.stats();
+    tele.output = outStats;
     tele.defects = defects.get();
     tele.guardSideGainDb = (float) gainToDb (guard.sideGain());
     tele.bassMonoActive = guard.bassMonoActive();
@@ -426,7 +468,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
     tele.peakOutL = pkOutL;
     tele.peakOutR = pkOutR;
     tele.loudnessIn = loudIn.get();
-    tele.loudnessOut = loudOut.get();
+    tele.loudnessOut = identity ? loudIn.get() : loudOut.get();
     tele.truePeakOutDb = (float) gainToDb (truePeak.takePeak());
     tele.ceilingReductionDb = (float) -gainToDb (clipReduction);
     tele.asceAuto = params.asce == AsceMode::Auto;

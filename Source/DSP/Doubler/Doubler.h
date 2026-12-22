@@ -10,7 +10,7 @@
 
 namespace zygote::stereo
 {
-/** ZYGOTE DOUBLER, ZVDA - Variable-Difference Doubling Architecture (docs/dsp/DOUBLER.md).
+/** ZYGOTE DOUBLER, ZVDA - Variable-Difference Doubling Architecture (docs/dsp/doubler.md).
 
     Source: the mid of the incoming signal, high-passed (the doubles leave the bass to the original)
     and tilted (tone), written once into a shared delay line. Each of the 1-8 voices reads it with
@@ -60,7 +60,10 @@ private:
 
     // transient preservation and splice points
     double envFast = 0.0, envSlow = 0.0, envPeak = 0.0, aFastUp = 0.0, aFastDown = 0.0, aSlow = 0.0, aPeak = 0.0;
-    double duck = 1.0, aDuckRelease = 0.0;
+    double duck = 1.0, aDuckRelease = 0.0, attack = 0.0;
+    static constexpr int kControl = 16;
+    int controlCount = 0;
+    std::array<double, kMaxVoices> panL {}, panR {};
 };
 
 } // namespace zygote::stereo

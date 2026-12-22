@@ -26,10 +26,12 @@ namespace
 void StereoAnalyzer::prepare (double sampleRate) noexcept
 {
     fs = sampleRate;
-    for (int j = 0; j < kAnalysisBands - 1; ++j)
+    bassL.setFrequency (kAnalysisEdgesHz[0], fs);
+    bassR.setFrequency (kAnalysisEdgesHz[0], fs);
+    for (int j = 0; j < kAnalysisBands - 2; ++j)
     {
-        splitL[(std::size_t) j].setFrequency (kAnalysisEdgesHz[(std::size_t) j], fs);
-        splitR[(std::size_t) j].setFrequency (kAnalysisEdgesHz[(std::size_t) j], fs);
+        upperL[(std::size_t) j].setParameters (kAnalysisEdgesHz[(std::size_t) (j + 1)], kButterworthQ, fs);
+        upperR[(std::size_t) j].setParameters (kAnalysisEdgesHz[(std::size_t) (j + 1)], kButterworthQ, fs);
     }
     const double tickRate = fs / kControlInterval;
     aFast = onePoleCoefficient (0.3, tickRate);
@@ -41,9 +43,11 @@ void StereoAnalyzer::prepare (double sampleRate) noexcept
 
 void StereoAnalyzer::reset() noexcept
 {
-    for (auto& s : splitL)
+    bassL.reset();
+    bassR.reset();
+    for (auto& s : upperL)
         s.reset();
-    for (auto& s : splitR)
+    for (auto& s : upperR)
         s.reset();
     acc = {};
     fast = {};
@@ -57,18 +61,26 @@ void StereoAnalyzer::reset() noexcept
 void StereoAnalyzer::push (double l, double r) noexcept
 {
     // Bands: band j is the low output of split j applied to what the previous splits left.
-    double restL = l, restR = r;
-    for (int j = 0; j < kAnalysisBands - 1; ++j)
+    double restL, restR;
     {
-        double lowL, highL, lowR, highR;
-        splitL[(std::size_t) j].split (restL, lowL, highL);
-        splitR[(std::size_t) j].split (restR, lowR, highR);
-        auto& a = acc[(std::size_t) j];
+        double lowL, lowR;
+        bassL.split (l, lowL, restL);
+        bassR.split (r, lowR, restR);
+        auto& a = acc[0];
         a.ll += lowL * lowL;
         a.rr += lowR * lowR;
         a.lr += lowL * lowR;
-        restL = highL;
-        restR = highR;
+    }
+    for (int j = 0; j < kAnalysisBands - 2; ++j)
+    {
+        const auto ol = upperL[(std::size_t) j].process (restL);
+        const auto orr = upperR[(std::size_t) j].process (restR);
+        auto& a = acc[(std::size_t) (j + 1)];
+        a.ll += ol.lp * ol.lp;
+        a.rr += orr.lp * orr.lp;
+        a.lr += ol.lp * orr.lp;
+        restL = ol.hp;
+        restR = orr.hp;
     }
     auto& top = acc[(std::size_t) (kAnalysisBands - 1)];
     top.ll += restL * restL;
@@ -103,14 +115,21 @@ void StereoAnalyzer::tick() noexcept
         smooth (fast[(std::size_t) b], block, aFast);
         smooth (slow[(std::size_t) b], block, aSlow);
         acc[(std::size_t) b] = {};
-        field.bands[(std::size_t) b] = statsOf (fast[(std::size_t) b]);
-        field.slowBands[(std::size_t) b] = statsOf (slow[(std::size_t) b]);
     }
     const Moments all = scale (accAll);
     smooth (fastAll, all, aFast);
     smooth (slowAll, all, aSlow);
     accAll = {};
     count = 0;
+}
+
+void StereoAnalyzer::refreshField() noexcept
+{
+    for (int b = 0; b < kAnalysisBands; ++b)
+    {
+        field.bands[(std::size_t) b] = statsOf (fast[(std::size_t) b]);
+        field.slowBands[(std::size_t) b] = statsOf (slow[(std::size_t) b]);
+    }
 
     field.levelL = (float) powerToDb (fastAll.ll);
     field.levelR = (float) powerToDb (fastAll.rr);

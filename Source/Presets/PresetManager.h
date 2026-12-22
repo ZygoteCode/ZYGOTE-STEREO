@@ -6,7 +6,7 @@
 
 namespace zygote::presets
 {
-/** Versioned, human-readable preset files (docs/ARCHITECTURE.md section 7).
+/** Versioned, human-readable preset files (docs/user_manual/README.md, "Presets").
 
     {
       "schema": "zygote-stereo-preset", "schemaVersion": 1,

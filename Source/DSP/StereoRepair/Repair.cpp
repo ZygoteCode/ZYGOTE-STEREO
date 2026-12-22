@@ -123,6 +123,8 @@ void Repair::prepare (double sampleRate)
         beta[(std::size_t) b].reset (0.0);
     }
     aCorr = onePoleCoefficient (1.5, fs);
+    polarityHpL.setParameters (250.0, kButterworthQ, fs);
+    polarityHpR.setParameters (250.0, kButterworthQ, fs);
     aSlow = onePoleCoefficient (3.0, fs);
     aBeta = onePoleCoefficient (0.5, fs);
     aAtk = onePoleCoefficient (0.030, fs);
@@ -138,6 +140,13 @@ void Repair::reset() noexcept
     for (auto* s : { &splitLowL, &splitLowR, &splitHighL, &splitHighR, &compLowL, &compLowR })
         s->reset();
     cLL = cRR = cLR = 0.0;
+    hLL = hRR = hLR = 0.0;
+    balanceCount = kBalanceInterval - 1;
+    ceilingCount = kCeilingInterval - 1;
+    ceilingGain = ceilingTarget = 1.0;
+    ceilingStep = 0.0;
+    polarityHpL.reset();
+    polarityHpR.reset();
     belowTime = aboveTime = 0.0;
     bLL = bRR = bLR = bMM = bMS = {};
     theta.fill (0.25 * kPi);
@@ -167,7 +176,7 @@ void Repair::setParameters (const StereoParameters& p) noexcept
     active = balanceAmount > 0.0 || centerAmount > 0.0 || sideAmount > 0.0 || polarity != PolarityMode::Off || alignOn
              || flipFadeL.value() != 0.0 || flipFadeR.value() != 0.0 || flipFadeL.isSmoothing() || flipFadeR.isSmoothing()
              || lagRamp.value() != 0.0 || lagRamp.isSmoothing() || bandFade.value() != 0.0 || bandFade.isSmoothing()
-             || sideGrDb > 0.0;
+             || sideGrDb > 0.0 || ceilingGain != 1.0;
     if (! active)
         flipped = false;
 }
@@ -182,8 +191,18 @@ void Repair::process (double& l, double& r) noexcept
         cLR = flushTiny (l * r + aCorr * (cLR - l * r));
         const double d = std::sqrt (cLL * cRR);
         const double rho = d > 1.0e-14 ? cLR / d : 0.0;
+        // A channel wired in reverse is negative at every frequency; an out-of-phase bass alone makes the
+        // broadband correlation negative too, but the band above 250 Hz stays positive: no flip then
+        // (the bass is a job for Fold). The upper band decides only while it carries real energy.
+        const double hl = polarityHpL.process (l).hp, hr = polarityHpR.process (r).hp;
+        hLL = flushTiny (hl * hl + aCorr * (hLL - hl * hl));
+        hRR = flushTiny (hr * hr + aCorr * (hRR - hr * hr));
+        hLR = flushTiny (hl * hr + aCorr * (hLR - hl * hr));
+        const double dh = std::sqrt (hLL * hRR);
+        const bool upperCounts = (hLL + hRR) > 1.0e-3 * (cLL + cRR);
+        const bool upperAgrees = ! upperCounts || (dh > 1.0e-14 && hLR / dh < -0.3);
         const double dt = 1.0 / fs;
-        belowTime = rho < -0.5 ? belowTime + dt : 0.0;
+        belowTime = (rho < -0.5 && upperAgrees) ? belowTime + dt : 0.0;
         aboveTime = rho > -0.2 ? aboveTime + dt : 0.0;
         if (! flipped && belowTime > 1.0)
         {
@@ -237,6 +256,11 @@ void Repair::process (double& l, double& r) noexcept
         br[0] = compLowR.allPass (br[0]);
 
         double sumL = 0.0, sumR = 0.0;
+        // The re-centring targets follow 3 s statistics and are ramped over 300 ms: they are recomputed at
+        // control rate (every 32 samples), not per sample (atan2, tan and pow).
+        const bool retarget = ++balanceCount >= kBalanceInterval;
+        if (retarget)
+            balanceCount = 0;
         for (int b = 0; b < kBands; ++b)
         {
             const auto i = (std::size_t) b;
@@ -244,17 +268,34 @@ void Repair::process (double& l, double& r) noexcept
             bLL[i] = flushTiny (x * x + aSlow * (bLL[i] - x * x));
             bRR[i] = flushTiny (y * y + aSlow * (bRR[i] - y * y));
             bLR[i] = flushTiny (x * y + aSlow * (bLR[i] - x * y));
+            if (! retarget)
+            {
+                x *= gainL[i].next();
+                y *= gainR[i].next();
+                double m = (x + y) * kSqrtHalf, s = (x - y) * kSqrtHalf;
+                bMM[i] = flushTiny (m * m + aBeta * (bMM[i] - m * m));
+                bMS[i] = flushTiny (m * s + aBeta * (bMS[i] - m * s));
+                beta[i].setTarget (bMM[i] > 1.0e-14 ? std::clamp (bMS[i] / bMM[i], -1.0, 1.0) : 0.0);
+                s -= centerAmount * beta[i].next() * m;
+                sumL += (m + s) * kSqrtHalf;
+                sumR += (m - s) * kSqrtHalf;
+                continue;
+            }
             const double d = std::sqrt (bLL[i] * bRR[i]);
-            if (balanceAmount > 0.0 && d > 1.0e-12 && bLR[i] / d > 0.3)
+            // The correction follows the coherent image only: it fades in with the band's correlation
+            // (0.3 .. 0.6) and returns to unity when the band is not coherent (an out-of-phase bass, a
+            // decorrelated pad): a stale correction is never held.
+            const double coherence = d > 1.0e-12 ? smoothstep (bLR[i] / d, 0.3, 0.6) : 0.0;
+            if (balanceAmount > 0.0 && coherence > 0.0)
             {
                 theta[i] = 0.5 * std::atan2 (2.0 * bLR[i], bLL[i] - bRR[i]);
                 const double t = std::clamp (std::tan (std::clamp (theta[i], 0.05, 0.5 * kPi - 0.05)), 0.25, 4.0);
-                const double gl = std::clamp (std::pow (t, 0.5 * balanceAmount), 0.5, 2.0);
+                const double gl = std::clamp (std::pow (t, 0.5 * balanceAmount * coherence), 0.5, 2.0);
                 gainL[i].setTarget (gl);
                 gainR[i].setTarget (1.0 / gl);
                 correctionDb[i] = gainToDb (gl);
             }
-            else if (balanceAmount <= 0.0)
+            else
             {
                 gainL[i].setTarget (1.0);
                 gainR[i].setTarget (1.0);
@@ -276,22 +317,36 @@ void Repair::process (double& l, double& r) noexcept
     }
 
     // Side ceiling.
-    if (sideAmount > 0.0 || sideGrDb > 0.0)
+    if (sideAmount > 0.0 || sideGrDb > 0.0 || ceilingGain != 1.0)
     {
         const double m = (l + r) * kSqrtHalf;
         double s = (l - r) * kSqrtHalf;
         eM = flushTiny (m * m + (m * m > eM ? aAtk : aRel) * (eM - m * m));
         eS = flushTiny (s * s + (s * s > eS ? aAtk : aRel) * (eS - s * s));
-        const double over = powerToDb (eS) - powerToDb (eM) - sideCeilingDb;
-        constexpr double knee = 3.0;
-        double excess = 0.0;
-        if (over > knee * 0.5)
-            excess = over;
-        else if (over > -knee * 0.5)
-            excess = (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
-        const double ratio = 1.0 + 3.0 * sideAmount;
-        sideGrDb = sideAmount > 0.0 ? excess * (1.0 - 1.0 / ratio) : 0.0;
-        s *= dbToGain (-sideGrDb);
+        if (++ceilingCount >= kCeilingInterval)
+        {
+            // Gain computer at control rate (every 8 samples; the envelopes have 30 ms attack), the gain
+            // itself interpolated per sample towards the new value.
+            ceilingCount = 0;
+            const double over = powerToDb (eS) - powerToDb (eM) - sideCeilingDb;
+            constexpr double knee = 3.0;
+            double excess = 0.0;
+            if (over > knee * 0.5)
+                excess = over;
+            else if (over > -knee * 0.5)
+                excess = (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
+            const double ratio = 1.0 + 3.0 * sideAmount;
+            sideGrDb = sideAmount > 0.0 ? excess * (1.0 - 1.0 / ratio) : 0.0;
+            ceilingTarget = dbToGain (-sideGrDb);
+            ceilingStep = (ceilingTarget - ceilingGain) / kCeilingInterval;
+        }
+        ceilingGain += ceilingStep;
+        if (ceilingTarget == 1.0 && std::abs (ceilingGain - 1.0) < 1.0e-9)
+        {
+            ceilingGain = 1.0; // back to unity: the stage stops here
+            ceilingStep = 0.0;
+        }
+        s *= ceilingGain;
         l = (m + s) * kSqrtHalf;
         r = (m - s) * kSqrtHalf;
     }

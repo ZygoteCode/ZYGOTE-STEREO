@@ -4,29 +4,30 @@ namespace zygote::stereo
 {
 namespace
 {
-    // name, base, spread, timing var, pitch var, drift, detune, pan spread, level, level var, hpf, tone, timbre
+    // name, base, spread, timing var, pitch var, drift, detune, pan spread, level, level var, tone, timbre
     constexpr VoiceStyleProfile kStyles[] = {
-        { "Tight Double",              12.0,  4.0,  6.0,  6.0, 3.0,  0.0, 0.70, -2.0, 0.5, 150.0,  0.0, 1.0 },
-        { "Natural Double",            22.0,  8.0, 15.0,  9.0, 4.0,  0.0, 0.85, -1.0, 1.0, 140.0,  0.0, 1.5 },
-        { "Wide Double",               25.0, 10.0, 15.0, 10.0, 5.0,  0.0, 1.00, -1.0, 1.0, 160.0,  0.1, 1.5 },
-        { "Intimate Double",           15.0,  5.0,  8.0,  5.0, 3.0,  0.0, 0.50, -6.0, 0.5, 180.0, -0.3, 1.0 },
-        { "Soft Backing Vocal",        30.0, 12.0, 20.0,  8.0, 5.0,  0.0, 0.90, -8.0, 1.0, 200.0, -0.4, 2.0 },
-        { "Pop Double",                18.0,  6.0, 10.0,  7.0, 3.0,  6.0, 0.90, -2.0, 0.5, 150.0,  0.1, 1.0 },
-        { "Rock Double",               28.0, 10.0, 18.0, 12.0, 6.0,  0.0, 1.00,  0.0, 1.5, 130.0,  0.0, 2.0 },
-        { "Thick Vocal",               16.0,  6.0,  8.0,  6.0, 4.0,  9.0, 0.60, -3.0, 0.5, 140.0,  0.0, 1.0 },
-        { "Choir-Like",                30.0, 20.0, 25.0, 15.0, 8.0,  0.0, 1.00, -6.0, 2.0, 180.0, -0.1, 2.5 },
-        { "Subtle Ensemble",           20.0,  8.0, 10.0,  6.0, 3.0,  5.0, 0.60, -8.0, 0.5, 160.0,  0.0, 1.0 },
-        { "Aggressive Ensemble",       15.0, 10.0, 12.0, 12.0, 6.0, 15.0, 1.00, -3.0, 1.5, 140.0,  0.2, 2.0 },
-        { "Cinematic Vocal",           40.0, 20.0, 30.0, 10.0, 6.0,  8.0, 1.00, -6.0, 1.5, 250.0,  0.2, 2.0 },
-        { "Stereo Vocal Layer",        10.0,  3.0,  4.0,  4.0, 2.0,  4.0, 1.00, -3.0, 0.5, 150.0,  0.0, 0.5 },
-        { "Artificial Double Tracking", 25.0, 5.0,  6.0,  3.0, 8.0,  0.0, 0.50, -2.0, 0.5, 120.0,  0.0, 0.5 },
-        { "Creative Pitch Double",     18.0,  6.0,  8.0,  0.0, 2.0, 25.0, 1.00, -4.0, 0.5, 150.0,  0.0, 1.0 },
+        { "Tight Double",              12.0, 4.0, 6.0, 6.0, 3.0, 0.0, 0.70, -2.0, 0.5, 0.0, 1.0 },
+        { "Natural Double",            22.0, 8.0, 15.0, 9.0, 4.0, 0.0, 0.85, -1.0, 1.0, 0.0, 1.5 },
+        { "Wide Double",               25.0, 10.0, 15.0, 10.0, 5.0, 0.0, 1.00, -1.0, 1.0, 0.1, 1.5 },
+        { "Intimate Double",           15.0, 5.0, 8.0, 5.0, 3.0, 0.0, 0.50, -6.0, 0.5, -0.3, 1.0 },
+        { "Soft Backing Vocal",        30.0, 12.0, 20.0, 8.0, 5.0, 0.0, 0.90, -8.0, 1.0, -0.4, 2.0 },
+        { "Pop Double",                18.0, 6.0, 10.0, 7.0, 3.0, 6.0, 0.90, -2.0, 0.5, 0.1, 1.0 },
+        { "Rock Double",               28.0, 10.0, 18.0, 12.0, 6.0, 0.0, 1.00, 0.0, 1.5, 0.0, 2.0 },
+        { "Thick Vocal",               16.0, 6.0, 8.0, 6.0, 4.0, 9.0, 0.60, -3.0, 0.5, 0.0, 1.0 },
+        { "Choir-Like",                30.0, 20.0, 25.0, 15.0, 8.0, 0.0, 1.00, -6.0, 2.0, -0.1, 2.5 },
+        { "Subtle Ensemble",           20.0, 8.0, 10.0, 6.0, 3.0, 5.0, 0.60, -8.0, 0.5, 0.0, 1.0 },
+        { "Aggressive Ensemble",       15.0, 10.0, 12.0, 12.0, 6.0, 15.0, 1.00, -3.0, 1.5, 0.2, 2.0 },
+        { "Cinematic Vocal",           40.0, 20.0, 30.0, 10.0, 6.0, 8.0, 1.00, -6.0, 1.5, 0.2, 2.0 },
+        { "Stereo Vocal Layer",        13.0, 3.0, 4.0, 4.0, 2.0, 4.0, 1.00, -3.0, 0.5, 0.0, 0.5 },
+        { "Artificial Double Tracking",25.0, 5.0, 6.0, 3.0, 8.0, 0.0, 0.50, -2.0, 0.5, 0.0, 0.5 },
+        { "Creative Pitch Double",     18.0, 6.0, 8.0, 0.0, 2.0, 25.0, 1.00, -4.0, 0.5, 0.0, 1.0 },
     };
     static_assert (std::size (kStyles) == (std::size_t) VoiceStyle::Count);
 
     constexpr double kOffsets[kMaxVoices] = { -0.5, 0.5, -1.0, 1.0, -0.25, 0.75, -0.75, 0.25 };
     constexpr double kPans[kMaxVoices] = { -1.0, 1.0, -0.6, 0.6, -0.85, 0.85, -0.3, 0.3 };
     constexpr int kTick = 32;
+    constexpr double kMinDoubleMs = 10.0, kMaxCents = 50.0;
 
     Interpolation interpolationFor (Quality q) noexcept
     {
@@ -119,11 +120,11 @@ void VocalAnalyzer::push (double x) noexcept
         }
     }
 
-    pause = above < 6.0;
+    pause = above < 12.0; // within 12 dB of the floor (research/vocal_doubling 4.4)
     if (pause)
     {
         pauseTime += kTick / fs;
-        if (phraseOpen && pauseTime >= 0.15)
+        if (phraseOpen && pauseTime >= 0.12)
         {
             phraseOpen = false;
             ++phrase; // the phrase ended: the next one gets new variation, drawn now, in the pause
@@ -178,7 +179,9 @@ void VoiceDoubler::reset() noexcept
         drift[(std::size_t) v].setRate (0.4);
     }
     consonantDb = 0.0;
-    sourceGain = 1.0;
+    sourceGain = sourceTarget = 1.0;
+    controlCount = 0;
+    levelGain.fill (-1.0);
     drawnPhrase = -1;
     drawPhrase (0, true);
     drawnSyllable = -1;
@@ -217,7 +220,11 @@ void VoiceDoubler::drawPhrase (int phraseIndex, bool immediate) noexcept
         const double u1 = rng.bipolar(), u2 = rng.bipolar(), u3 = rng.bipolar(), u4 = rng.bipolar();
         const double baseMs = st.baseDelayMs + st.delaySpreadMs * kOffsets[i];
         const double sign = (v % 2 == 0) ? -1.0 : 1.0;
-        const double t = std::max (2.0, baseMs + st.timingVarMs * timingScale * u1);
+        // Doubles stay at 10 ms or more (shorter reads as comb filtering): values under 10 ms are
+        // reflected above it, so voices do not pile up on the limit.
+        double t = baseMs + st.timingVarMs * timingScale * u1;
+        if (t < kMinDoubleMs)
+            t = kMinDoubleMs + (kMinDoubleMs - t);
         const double c = sign * st.detuneCents + st.pitchVarCents * pitchScale * u2;
         const double g = st.levelDb - 1.0 * (v / 2) + st.levelVarDb * u3;
         if (immediate)
@@ -275,6 +282,9 @@ void VoiceDoubler::setParameters (const StereoParameters& p) noexcept
         toneHigh.setHighShelf (2500.0, 6.0 * tone, fs, 0.6);
     }
     mixGain.setTarget (p.vocalOn ? clamp01 (p.vocalMix) : 0.0);
+    const double spread = clamp01 (p.vocalSpread) * st.spread; // the style's own pan width, scaled
+    for (int v = 0; v < kMaxVoices; ++v)
+        equalPowerPan (kPans[v] * spread, panL[(std::size_t) v], panR[(std::size_t) v]); // once per block
     active = p.vocalOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
 }
 
@@ -302,14 +312,19 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
     }
     if (appliedConsonantDb != 0.0)
         src = consonantShelf.process (src);
-    const double gainTarget = dbToGain (-6.0 * consAmount * cons - 20.0 * breathAmount * breath);
-    sourceGain = gainTarget + aSourceGain * (sourceGain - gainTarget);
+    const bool controlTick = ++controlCount >= kControl;
+    if (controlTick)
+    {
+        // Control rate (every 16 samples): the analysis itself changes every 32.
+        controlCount = 0;
+        sourceTarget = dbToGain (-6.0 * consAmount * cons - 20.0 * breathAmount * breath);
+    }
+    sourceGain = sourceTarget + aSourceGain * (sourceGain - sourceTarget);
     line.push (src * sourceGain);
 
     const double mix = mixGain.next();
     const auto& st = voiceStyleProfile (params.vocalStyle);
     const double pitchScale = 2.0 * clamp01 (params.vocalPitch);
-    const double spread = clamp01 (params.vocalSpread);
     const bool pause = analyzer.inPause();
     const double voiced = analyzer.voiced();
     double sumL = 0.0, sumR = 0.0;
@@ -318,8 +333,13 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
         const auto i = (std::size_t) v;
         // Timing moves only in pauses; pitch and level glide everywhere (slowly).
         const double tMs = pause ? timing[i].next() : timing[i].value();
-        const double cents = pitch[i].next() + notePitch[i].next() + st.driftCents * pitchScale * voiced * drift[i].next();
+        // Static detune + phrase and note offsets + voiced drift, kept within +-50 cents (the delay-line
+        // shifter moves formants by the same ratio: 50 cents = 2.9 %).
+        const double cents = std::clamp (pitch[i].next() + notePitch[i].next() + st.driftCents * pitchScale * voiced * drift[i].next(),
+                                         -kMaxCents, kMaxCents);
         const double lvl = level[i].next();
+        if (controlTick || levelGain[i] < 0.0)
+            levelGain[i] = dbToGain (lvl); // level glides over 200 ms: control rate is inaudible
         if (v >= numVoices || mix <= 0.0)
             continue;
         if (timbreDb[i] != appliedTimbre[i])
@@ -329,15 +349,12 @@ void VoiceDoubler::process (double l, double r, double& outL, double& outR) noex
         }
         const double base = tMs * 1.0e-3 * fs;
         const double windowSamples = std::clamp (2.0 * (base - 0.001 * fs), 0.004 * fs, 0.040 * fs);
-        double y = voice[i].process (line, std::max (base, 0.5 * windowSamples + 0.001 * fs), 0.0, centsToRatio (cents), windowSamples,
+        double y = voice[i].process (line, std::max (base, 0.5 * windowSamples + 0.001 * fs), 0.0, centsToRatioFast (cents), windowSamples,
                                      pause, interp);
         if (timbreDb[i] != 0.0)
             y = timbre[i].process (y);
-        double gl, gr;
-        equalPowerPan (kPans[i] * spread, gl, gr);
-        const double g = dbToGain (lvl);
-        sumL += y * g * gl;
-        sumR += y * g * gr;
+        sumL += y * levelGain[i] * panL[i];
+        sumR += y * levelGain[i] * panR[i];
     }
     const double k = mix * kSqrt2;
     outL += k * sumL;

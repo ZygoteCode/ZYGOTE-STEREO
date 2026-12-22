@@ -127,6 +127,12 @@ public:
     /** Present side gain of the correlation floor (1 = no reduction). */
     [[nodiscard]] double sideGain() const noexcept { return gain; }
     [[nodiscard]] bool bassMonoActive() const noexcept { return bassMonoOn; }
+    /** True while the stage changes the signal or is still fading out (bass mono switched off, side gain
+        returning to unity): the engine keeps calling process() until it is a true identity. */
+    [[nodiscard]] bool needsProcessing() const noexcept
+    {
+        return amount > 0.0 || bassMonoOn || fade.isSmoothing() || fade.value() > 0.0 || gain < 1.0;
+    }
     /** Fold mode: true while the folded bass is taken from the side (out-of-phase bass). */
     [[nodiscard]] bool foldUsesSide() const noexcept { return fold && useSide; }
     /** Fold mode: present energy make-up of the folded bass (1 = none). */

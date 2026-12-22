@@ -10,11 +10,12 @@
 
 namespace zygote::stereo
 {
-/** ZYGOTE STEREO IMAGER (docs/dsp/IMAGER.md). Orthonormal M/S (M = (L+R)/sqrt2, S = (L-R)/sqrt2).
+/** ZYGOTE STEREO IMAGER (docs/dsp/imager.md). Orthonormal M/S (M = (L+R)/sqrt2, S = (L-R)/sqrt2).
 
       multiband   M and S split by the same N-band Linkwitz-Riley tree (phase-compensated); per band
-                  M_b *= g_mid,b, S_b *= w_b g_side,b; then the band's own balance (pan, linear, unity at
-                  centre) on its left/right pair: frequency-dependent placement; solo / mute per band.
+                  M_b *= g_mid,b, S_b *= w_b g_side,b; then the band's own constant-power pan on its
+                  left/right pair (sqrt2 cos / sqrt2 sin of (p + 1) pi/4: unity at centre, the band keeps
+                  its stereo power): frequency-dependent placement; solo / mute per band.
       width       Classic      S' = w S
                   Decorrelate  w <= 1: S' = w S;  w > 1: S' = S + (w - 1) c D(HP(M)), c = 0.7
                   Spectral     as Decorrelate, D applied to M above 2.5 kHz in full and to 300-2500 Hz
@@ -79,6 +80,15 @@ private:
     double transientCenter = 0.0, tailWidth = 0.0, dynGain = 1.0, aDynRelease = 0.0, lastDynGain = 1.0;
     double power1ms = 0.0, aPower1ms = 0.0;
     double decorrelationGuard = 0.0, attackHold = 0.0, aGuardRelease = 0.0;
+    static constexpr int kDetectorInterval = 8;
+    int detectorCount = 0;
+    double detectedAttack = 0.0, detectedDecay = 0.0;
+    struct TrigCache
+    {
+        double pan = 0.0, gl = 1.0, gr = 1.0; // input value, then its cos / sin based gains
+    };
+    std::array<TrigCache, kMaxBands> panCache {};
+    TrigCache rotationCache {};
     double haasMaxMs = 12.0;
 };
 

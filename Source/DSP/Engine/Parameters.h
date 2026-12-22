@@ -5,7 +5,7 @@
 
 namespace zygote::stereo
 {
-/** Quality modes (docs/dsp/QUALITY_MODES.md): interpolation of the modulated delays and the number
+/** Quality modes (docs/dsp/engine.md): interpolation of the modulated delays and the number
     of all-pass stages of the decorrelators. All modes are zero-latency in v0.1. */
 enum class Quality
 {
@@ -16,7 +16,7 @@ enum class Quality
     Ultra
 };
 
-/** Width strategies of the imager (docs/dsp/IMAGER.md). */
+/** Width strategies of the imager (docs/dsp/imager.md). */
 enum class WidthMode
 {
     Classic = 0,     // S' = w S
@@ -25,7 +25,7 @@ enum class WidthMode
     Haas             // interchannel delay (widest, not mono-safe: comb filter in mono)
 };
 
-/** Processing topologies (docs/architecture/ROUTING.md). */
+/** Processing topologies (docs/dsp/engine.md). */
 enum class Routing
 {
     Standard = 0,    // Repair > Imager > Shaper > Doublers > Motion
@@ -34,7 +34,7 @@ enum class Routing
     ParallelDoubles  // Doublers fed from the dry input, mixed after the imaging chain
 };
 
-/** Monitoring outputs (docs/dsp/MONITORING.md). */
+/** Monitoring outputs (docs/dsp/monitoring.md). */
 enum class Monitor
 {
     Stereo = 0,
@@ -88,7 +88,7 @@ enum class AsceMode
     Auto
 };
 
-/** Voice Doubler styles (docs/dsp/VOICE_DOUBLER.md, table of style profiles). */
+/** Voice Doubler styles (docs/dsp/voice_doubler.md, table of style profiles). */
 enum class VoiceStyle
 {
     TightDouble = 0,
@@ -133,7 +133,7 @@ struct StereoParameters
     // Spatial Integrity (MIG)
     double integrity = 0.0;                 // 0..1, side limiting towards the correlation floor
     double correlationFloor = -0.1;         // -1..0.6
-    double monoBelowHz = 0.0;               // 0 = off, else 40..500 Hz: side removed below
+    double monoBelowHz = 0.0;               // 0 = off, else 20..500 Hz: side removed below
     double monoBelowAmount = 1.0;           // 0..1
     BassMonoMode monoMode = BassMonoMode::Cut;
 
@@ -188,7 +188,7 @@ struct StereoParameters
     std::uint32_t doublerSeed = 1;
     std::array<double, kMaxVoices> voiceLevelDb { 0, 0, -1, -1, -2, -2, -3, -3 };
     std::array<double, kMaxVoices> voicePan { -0.8, 0.8, -0.45, 0.45, -1.0, 1.0, -0.2, 0.2 };
-    std::array<double, kMaxVoices> voiceDelayMs { 14, 21, 9, 27, 18, 33, 24, 12 };
+    std::array<double, kMaxVoices> voiceDelayMs { 14, 21, 11, 27, 18, 33, 24, 12 }; // >= 10 ms: shorter reads as comb / flanging (research/vocal_doubling)
     std::array<double, kMaxVoices> voiceDetuneCents { -7, 6, -11, 10, -4, 4, -14, 13 };
 
     // Voice Doubler (ZVPI)

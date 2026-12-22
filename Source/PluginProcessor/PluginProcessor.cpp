@@ -14,6 +14,7 @@ ZygoteStereoProcessor::ZygoteStereoProcessor()
       reader (state)
 {
     bypassParameter = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (params::id::bypass));
+    engine.setAnalysisWanted (false); // until an editor opens
     jassert (bypassParameter != nullptr);
     history.getContext = [this] { return getPresetManager().getCurrentName(); };
     history.setContext = [this] (const juce::String& name) { getPresetManager().setCurrentName (name); };

@@ -32,9 +32,10 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
                                  r->setValueNotifyingHost (r->getDefaultValue());
                  }),
       quality (p.getValueTreeState(), id::quality, "Quality",
-               "Interpolation of the modulated delays and decorrelator sections. Eco: Hermite, 4. Low Latency and "
-               "Balanced: Hermite, 8. High: Lagrange 6-point, 12. Ultra: Lagrange 8-point, 16. Every mode is "
-               "zero-latency; the CPU cost of each is in the manual."),
+               "Interpolation of the modulated delays and decorrelator sections (more sections: less colouration "
+               "of each channel when widening). Eco: Hermite, 12. Low Latency and Balanced: Hermite, 20. High: "
+               "Lagrange 6-point, 28. Ultra: Lagrange 8-point, 32. Every mode is zero-latency; the CPU cost of each "
+               "is in the manual."),
       monitor (p.getValueTreeState(), id::monitor, "Monitor",
                "Listen to the stereo output, its mono fold-down, the side only, one channel, or the delta (what the "
                "plug-in adds or removes). Not saved in presets."),
@@ -198,7 +199,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     }
 
     makePage (Page::Repair, id::repairOn, "REPAIR", Role::Repair, "Stereo repair and rebalance.", 6);
-    addKnob (Page::Repair, id::balanceFix, "Rebalance", Role::Repair, "Brings the coherent image back to the centre, per band (hard-panned uncorrelated parts do not move it).");
+    addKnob (Page::Repair, id::balanceFix, "Rebalance", Role::Repair, "Brings the coherent image back to the centre, per band (evenly spread ambience does not move it).");
     addKnob (Page::Repair, id::centerRecovery, "Center Rec", Role::Repair, "Moves the side content that is coherent with the mid back to the centre; ambience is kept.");
     addKnob (Page::Repair, id::sideReduction, "Side Reduce", Role::Repair, "Side compression above the ceiling (ratio up to 4:1).");
     addKnob (Page::Repair, id::sideCeiling, "Side Ceiling", Role::Repair, "Side-to-mid ratio above which the side is reduced.");
@@ -242,7 +243,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addChoice (Page::VoiceDoubler, id::vocalStyle, "Style", "Profile of timing, pitch, level and timbre variation (see the manual).");
     addKnob (Page::VoiceDoubler, id::vocalVoices, "Voices", Role::Voice, "Number of secondary performances.");
     addKnob (Page::VoiceDoubler, id::vocalMix, "Mix", Role::Voice, "Level of the doubles.");
-    addKnob (Page::VoiceDoubler, id::vocalSpread, "Spread", Role::Voice, "Stereo spread of the doubles.");
+    addKnob (Page::VoiceDoubler, id::vocalSpread, "Spread", Role::Voice, "Stereo spread of the doubles (100 % = the style's own width).");
     addKnob (Page::VoiceDoubler, id::vocalTiming, "Timing", Role::Voice, "Timing variation (50 % = the style's amount).");
     addKnob (Page::VoiceDoubler, id::vocalPitch, "Pitch", Role::Voice, "Pitch variation per phrase and drift on sustained vowels (50 % = the style).");
     addKnob (Page::VoiceDoubler, id::vocalTimbre, "Timbre", Role::Voice, "Per-voice spectral tilt variation.");
@@ -300,12 +301,14 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     setResizable (true, true);
     setResizeLimits (1000, 680, 2000, 1360);
     setSize (1240, 800);
+    processor.setAnalysisWanted (true);
     startTimerHz (30);
 }
 
 ZygoteStereoEditor::~ZygoteStereoEditor()
 {
     stopTimer();
+    processor.setAnalysisWanted (false);
     processor.getEditHistory().commitOpenActions();
     setLookAndFeel (nullptr);
 }

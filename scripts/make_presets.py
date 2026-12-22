@@ -25,12 +25,14 @@ SUBTLE, MODERATE, STRONG, EXTREME = "subtle", "moderate", "strong", "extreme"
 
 def P(category: str, name: str, desc: str, source: str, goal: str, intensity: str, limits: str, params: dict,
       mode: str = "", gain: str = "Gain-matched within 0.5 dB: compare with BYPASS directly.", mono_safe: bool = True,
-      wider: int = 0) -> None:
+      wider: int = 0, repairs: str = "") -> None:
     """wider: +1 the preset should widen (output S/M above input), -1 narrow, 0 no requirement.
-    mono_safe: the mono fold-down must stay within 1 dB of the input's (per band)."""
+    mono_safe: no band of the mono fold-down may lose more than 1.5 dB (level change within 1 dB).
+    repairs: the defect the preset corrects (polarity, delay, balance, side, bass, fold); the validation
+    renders it on material with that defect and checks the correction (validation/validate_presets.py)."""
     PRESETS.append(dict(category=category, name=name, description=desc, intendedSource=source, expectedBehavior=goal,
                         intensity=intensity, limitations=limits, processingMode=mode, gainMatching=gain,
-                        parameters=params, monoSafe=mono_safe, wider=wider))
+                        parameters=params, monoSafe=mono_safe, wider=wider, repairs=repairs))
 
 
 # Shorthands -------------------------------------------------------------------------------------
@@ -263,7 +265,7 @@ EXTRA_D = [
     ("Acoustic Duo", "Two mics on one acoustic instrument: aligned and rebalanced.", "Spaced-pair recording of one instrument",
      repair(delayAlign=True, balanceFix=0.4), {}, 0),
     ("Bass Guitar Mono", "Bass DI or amp kept mono below 200 Hz, a little width above.", "Bass guitar", bands(2, [200], [0.0, 1.1]), {}, -1),
-    ("808 Mono", "Sub bass made fully mono.", "808, sub bass", {"monoBelow": 250, "monoAmount": 1.0}, {}, -1),
+    ("808 Mono", "Sub bass made fully mono.", "808, sub bass", {"monoBelow": 250, "monoAmount": 1.0}, {}, -1),  # repairs: bass (below)
     ("Strummed Guitar Double", "A strummed acoustic doubled into a wide pair.", "Mono strummed guitar",
      doubler(2, 0.55, 1.0, detune=0.8, drift=0.5, attack=0.7), guard(0.4, 0.0, 120), 1),
     ("Synth Bass Width", "Synth bass with mono low end and wide harmonics.", "Synth bass", bands(2, [150], [0.0, 1.6]), {}, 1),
@@ -274,29 +276,30 @@ for name, desc, src, a, b, w in EXTRA_D:
     dbl = "doublerOn" in a
     P(D, name, desc, src, desc.split(":")[0], MODERATE, "Effect depends on the source's own width.", merge(a, b),
       mode="ZVDA" if dbl else "", mono_safe=not dbl, wider=w, gain="Doubles add level: use AUTO GAIN." if dbl else
-      "Gain-matched within 0.5 dB: compare with BYPASS directly.")
+      "Gain-matched within 0.5 dB: compare with BYPASS directly.", repairs="bass" if name in ("808 Mono", "Bass Guitar Mono") else "")
 
 # =================================================================================================
 # E. Stereo Repair
 # =================================================================================================
 E = "Stereo Repair"
 P(E, "Center Recovery", "Recovers a smeared or lopsided centre: rebalance plus centre recovery.", "Mixes with a weak centre",
-  "A firmer centre", MODERATE, "Also narrows panned elements slightly.", repair(balanceFix=0.6, centerRecovery=0.7), wider=-1)
+  "A firmer centre", MODERATE, "Also narrows panned elements slightly.", repair(balanceFix=0.6, centerRecovery=0.7), wider=-1,
+  repairs="balance")
 P(E, "Bass Center", "Everything below 120 Hz to mono, phase-coherent.", "Mixes or stems with wide bass", "Mono bass", MODERATE,
-  "Removes intentional bass width.", {"monoBelow": 120, "monoAmount": 1.0}, wider=-1)
+  "Removes intentional bass width.", {"monoBelow": 120, "monoAmount": 1.0}, wider=-1, repairs="bass")
 P(E, "Low-End Stabilizer", "Bass mono below 150 Hz and the low mids narrowed.", "Unstable low end", "A stable low end", MODERATE,
   "", merge({"monoBelow": 150}, bands(2, [400], [0.75, 1.0])), wider=-1)
 P(E, "Side Reduction", "Side compressed above -6 dB S/M.", "Over-widened mixes", "A controlled side", MODERATE, "",
-  repair(sideReduction=0.7, sideCeiling=-6.0), wider=-1)
+  repair(sideReduction=0.7, sideCeiling=-6.0), wider=-1, repairs="side")
 P(E, "Stereo Rebalance", "Per-band rebalance of a lopsided coherent image.", "Mixes leaning to one side", "A centred image", MODERATE,
-  "Hard-panned, uncorrelated parts do not move.", repair(balanceFix=0.8))
+  "Evenly spread ambience does not move it; a loud one-sided uncorrelated part does.", repair(balanceFix=0.8), repairs="balance")
 P(E, "Asymmetry Correction", "Rebalance with stronger centre recovery, per band.", "Asymmetric stereo recordings", "A symmetric image",
-  STRONG, "", repair(balanceFix=0.9, centerRecovery=0.4), wider=-1)
+  STRONG, "", repair(balanceFix=0.9, centerRecovery=0.4), wider=-1, repairs="balance")
 P(E, "Mono Compatibility", "Guard at a positive correlation floor with mono bass.", "Mixes for mono playback (phones, clubs)",
-  "Safe mono fold-down", MODERATE, "Narrows very wide material.", guard(0.9, 0.3, 120), wider=-1)
+  "Safe mono fold-down", MODERATE, "Narrows very wide material.", guard(0.9, 0.3, 120), wider=-1, repairs="side")
 P(E, "Phase Recovery", "Automatic polarity and delay alignment.", "Recordings with an inverted or delayed channel",
   "A coherent, centred image", MODERATE, "Only fixes a single inverted channel or a constant delay up to 5 ms.",
-  repair(polarity="Auto", delayAlign=True))
+  repair(polarity="Auto", delayAlign=True), repairs="polarity")
 P(E, "Stereo Focus", "Narrows the low mids and focuses the presence band.", "Diffuse mixes", "A more focused image", MODERATE, "",
   merge(bands(3, [250, 2500], [0.7, 0.85, 1.0]), shaper(centerFocus=0.3)), wider=-1)
 P(E, "Narrow Mix Repair", "Opens a narrow mix with mono-safe spectral decorrelation.", "Narrow or near-mono mixes", "A wider mix",
@@ -313,9 +316,15 @@ EXTRA_E = [
     ("Interview Two Mics", "Two mics on one table: delay aligned, centre recovered.", repair(delayAlign=True, centerRecovery=0.3), 0, True),
     ("Wide Reverb Tamer", "Over-wide reverb returns brought under a side ceiling.", repair(sideReduction=0.6, sideCeiling=-3), -1, True),
 ]
+EXTRA_E_REPAIRS = {"Inverted Channel Fix": "polarity", "Delayed Mic Fix": "delay", "Vinyl Rip Cleanup": "bass", "Cassette Azimuth": "delay",
+                   "One Channel Low": "balance", "Live Board Mix": "bass", "Fake Stereo Tamer": "side", "Phone Video Audio": "balance",
+                   "Interview Two Mics": "delay", "Wide Reverb Tamer": "side"}
 for name, desc, params, w, safe in EXTRA_E:
-    P(E, name, desc, desc.split(":")[0], "A corrected stereo image", MODERATE, "Measures first, corrects only what it measures.",
-      params, wider=w, mono_safe=safe)
+    fixes = EXTRA_E_REPAIRS.get(name, "")
+    # A fixed polarity inversion breaks a healthy recording: it is checked on the defect only.
+    P(E, name, desc, desc.split(":")[0], "A corrected stereo image", MODERATE, "Measures first, corrects only what it measures."
+      if name != "Inverted Channel Fix" else "Use only on a recording with one channel inverted: on a healthy one it creates the defect.",
+      params, wider=w if name != "Inverted Channel Fix" else 0, mono_safe=safe and name != "Inverted Channel Fix", repairs=fixes)
 
 # =================================================================================================
 # F. Mastering (conservative: small amounts, guard on, bass mono)
@@ -325,9 +334,10 @@ P(F, "Transparent Width", "Spectral width +10 % with the integrity guard: barely
   "", merge(wide(1.1, "Spectral"), guard(0.5, 0.2)), wider=1)
 P(F, "Subtle Master Width", "Classic side +1.5 dB above 2 kHz only.", "Full mix", "Subtle top width", SUBTLE, "",
   bands(2, [2000], [1.0, 1.19]), wider=1)
-P(F, "Low-End Anchor", "Mono below 100 Hz, nothing else.", "Full mix", "A mono, anchored low end", SUBTLE, "", {"monoBelow": 100}, wider=-1)
+P(F, "Low-End Anchor", "Mono below 100 Hz, nothing else.", "Full mix", "A mono, anchored low end", SUBTLE, "", {"monoBelow": 100}, wider=-1,
+  repairs="bass")
 P(F, "Controlled Side", "Side ceiling at -4 dB S/M with a gentle ratio.", "Wide full mixes", "A controlled side", SUBTLE, "",
-  repair(sideReduction=0.4, sideCeiling=-4), wider=-1)
+  repair(sideReduction=0.4, sideCeiling=-4), wider=-1, repairs="side")
 P(F, "Gentle Stereo Expansion", "Three bands, wider mids and top, mono low end.", "Full mix", "A gently wider master", MODERATE, "",
   merge(bands(3, [150, 3000], [0.9, 1.12, 1.18]), {"monoBelow": 80}), wider=1)
 P(F, "Mid Focus", "Centre focus in the presence band.", "Full mix with a weak centre", "A more present centre", SUBTLE, "",
@@ -371,15 +381,17 @@ P(G, "Cinematic Spread", "Large spread with depth and slow drift doubles.", "Cin
 P(G, "Experimental Field", "Smooth-random rotation and a Haas spread.", "Effects", "An unstable, experimental image", EXTREME, HAAS_LIMIT,
   merge(wide(1.5, "Haas"), motion("Rotation", 0.4, 0.8, "Smooth Random")), mono_safe=False, wider=1)
 P(G, "Extreme Modulation", "Fast square tremolo between the channels.", "Synths, rhythmic parts", "Hard stereo chopping", EXTREME,
-  "Rhythmic gating effect.", motion("Tremolo", 4.0, 0.9, "Square", phase=180.0))
+  "Rhythmic gating effect: the average level drops, in stereo and in mono.", motion("Tremolo", 4.0, 0.9, "Square", phase=180.0),
+  mono_safe=False)
 for name, mode, div, shape, depth in [("Pan Eighths", "Auto-Pan", "1/8", "Triangle", 0.7), ("Pan Sixteenths S&H", "Auto-Pan", "1/16", "Sample & Hold", 0.6),
                                       ("Tremolo Quarter Triplets", "Tremolo", "1/4 T", "Sine", 0.6), ("Width Pulse Bar", "Width LFO", "1 bar", "Saw", 0.8),
                                       ("Slow Rotation 2 Bars", "Rotation", "2 bars", "Sine", 0.5), ("Random Pan Drift", "Auto-Pan", "4 bars", "Smooth Random", 0.5),
                                       ("Dotted Eighth Pan", "Auto-Pan", "1/8 D", "Sine", 0.6), ("Ping-Pong Tremolo", "Tremolo", "1/8", "Square", 0.8),
                                       ("Breathing Width", "Width LFO", "1/2", "Sine", 0.5), ("Rotating Pad", "Rotation", "1 bar", "Triangle", 0.4)]:
     P(G, name, f"{mode}, synced to {div}, {shape.lower()} LFO.", "Synths, pads, loops", "Tempo-synced movement", MODERATE,
-      "Needs the host tempo (free-running at the Rate otherwise).", motion(mode, depth=depth, shape=shape, sync=True, division=div,
-                                                                          phase=180.0 if mode == "Tremolo" else 0.0))
+      "Needs the host tempo (free-running at the Rate otherwise)." + (" Level modulation: the average level drops." if mode == "Tremolo" else ""),
+      motion(mode, depth=depth, shape=shape, sync=True, division=div, phase=180.0 if mode == "Tremolo" else 0.0),
+      mono_safe=mode != "Tremolo")
 
 # =================================================================================================
 # H. Doubling & Ensemble (ZVDA)
@@ -431,7 +443,7 @@ P(I, "Phase Inspection", "Neutral settings: watch the vectorscope and correlatio
   SUBTLE, "", {})
 for name, params, desc, w in [("Mono Below 80 Hz", {"monoBelow": 80}, "Bass mono at 80 Hz.", -1), ("Mono Below 150 Hz", {"monoBelow": 150}, "Bass mono at 150 Hz.", -1),
                               ("Full Mono", {"width": 0.0}, "Folds the signal to mono.", -1), ("Swap-Free Narrow 50", {"width": 0.5}, "Half the side.", -1)]:
-    P(I, name, desc, "Anything", desc.rstrip("."), MODERATE, "", params, wider=w)
+    P(I, name, desc, "Anything", desc.rstrip("."), MODERATE, "", params, wider=w, repairs="bass" if "Below" in name else "")
 
 # =================================================================================================
 # J. Genre (one bus starting point and one vocal starting point per genre)
@@ -502,7 +514,7 @@ P(B, "High Voice Double", "Doubles for high voices: higher high-pass, brighter."
   MODERATE, "", vocal("Pop Double", 2, 0.4, 0.9, hpf=250, tone=0.3, seed=6), mode="ZVPI", mono_safe=False, wider=1,
   gain="Doubles add level: use AUTO GAIN.")
 P(C, "Gang Vocals", "Eight loose rock voices: a shouted crowd from one take.", "Shouted backing vocals", "A gang-vocal stack", EXTREME,
-  "Simulated crowd; very loose timing.", vocal("Rock Double", 8, 0.6, 1.0, 0.8, 0.7), mode="ZVPI", mono_safe=False, wider=1,
+  "Simulated crowd; very loose timing.", merge(vocal("Rock Double", 8, 0.6, 1.0, 0.8, 0.7), {"outputGain": -2.0}), mode="ZVPI", mono_safe=False, wider=1,
   gain="Doubles add level (+4 dB or more): use AUTO GAIN.")
 P(C, "Whisper Backings", "Whispered backings: soft, dark, consonants anchored.", "Whispered vocals", "Soft whisper layers", SUBTLE, "",
   vocal("Soft Backing Vocal", 4, 0.4, 0.9, cons=0.9, tone=-0.4, seed=7), mode="ZVPI", mono_safe=False, wider=1,
@@ -520,9 +532,10 @@ P(D, "Mandolin & Banjo Spread", "Bright plucked strings widened above 1 kHz, att
 P(D, "Haas Guitar Spread", "A mono guitar spread with a short Haas delay.", "Mono rhythm guitar", "Wide guitar", STRONG, HAAS_LIMIT,
   merge(wide(1.8, "Haas", haasMax=14), {"monoBelow": 150}), mono_safe=False, wider=1)
 P(F, "Vinyl Master Safe", "Vinyl pre-master: mono below 150 Hz and a side ceiling.", "Full mix for vinyl", "A cuttable stereo image",
-  MODERATE, "Follow the cutting engineer's own limits.", merge({"monoBelow": 150}, repair(sideReduction=0.5, sideCeiling=-6)), wider=-1)
+  MODERATE, "Follow the cutting engineer's own limits.", merge({"monoBelow": 150}, repair(sideReduction=0.5, sideCeiling=-6)), wider=-1,
+  repairs="bass")
 P(F, "Streaming Mono-Safe", "Guard at a 0.3 correlation floor and mono bass: safe on phones and smart speakers.", "Full mix",
-  "A master that survives mono playback", SUBTLE, "", guard(0.8, 0.3, 110), wider=-1)
+  "A master that survives mono playback", SUBTLE, "", guard(0.8, 0.3, 110), wider=-1, repairs="side")
 P(G, "Rotating Doubles", "Doubles plus a slow rotation of the whole image.", "Pads, synths", "Moving doubled layer", STRONG,
   "Audible movement by design.", merge(doubler(3, 0.45, 1.0, drift=0.5), motion("Rotation", 0.15, 0.4, "Smooth Random")), mode="ZVDA",
   mono_safe=False, wider=1, gain="Doubles add level: use AUTO GAIN.")
@@ -536,23 +549,25 @@ P(G, "Depth Field", "Strong depth pattern with a darker side: distance impressio
 P(E, "Out-of-Phase Bass Rescue", "Folds an out-of-phase or very wide bass into the centre and keeps its energy (Fold), "
   "where a plain bass mono would delete it.", "Mixes or stems whose bass cancels in mono",
   "A solid mono bass that survives mono playback", MODERATE, "Folding moves the bass to the centre: intended stereo bass is lost.",
-  {"monoBelow": 150, "monoAmount": 1.0, "monoMode": "Fold"}, wider=-1, mono_safe=False,
+  {"monoBelow": 150, "monoAmount": 1.0, "monoMode": "Fold"}, wider=-1, mono_safe=False, repairs="fold",
   gain="The bass can come back up to +5 dB in mono; stereo level about the same.")
 P(E, "Auto Stereo Repair", "ASCE Auto: polarity, delay-free re-centring, bass mono (fold), side ceiling and the "
   "integrity guard engage by themselves while a defect is measured, and release when it is gone.",
   "Problem recordings, unknown material", "Defects corrected without settings", MODERATE,
   "Waits for 1 s of confident detection before acting; a moving image is never corrected.",
-  {"asceMode": "Auto"}, mono_safe=False)
+  {"asceMode": "Auto"}, mono_safe=False, repairs="polarity")
 P(F, "Vinyl Fold Master", "Vinyl pre-master with the bass folded (energy kept) below 150 Hz and a side ceiling.",
   "Full mix for vinyl", "A cuttable low end without losing bass", MODERATE, "Follow the cutting engineer's own limits.",
-  merge({"monoBelow": 150, "monoMode": "Fold"}, repair(sideReduction=0.5, sideCeiling=-6)), wider=-1, mono_safe=False)
+  merge({"monoBelow": 150, "monoMode": "Fold"}, repair(sideReduction=0.5, sideCeiling=-6)), wider=-1, mono_safe=False, repairs="fold")
 P(G, "Frequency Placement", "Low band left of centre, highs to the right: a frequency-dependent placement for "
   "sound design.", "Pads, textures, effects", "A spectrum spread across the image", STRONG,
-  "Moves parts of one sound to different places: not for lead elements.",
-  merge(bands(3, [400, 3000], [1.0, 1.0, 1.0]), {"bandPan1": -0.5, "bandPan3": 0.6}))
+  "Moves parts of one sound to different places: not for lead elements. A moved band is up to 3 dB lower in mono.",
+  merge(bands(3, [400, 3000], [1.0, 1.0, 1.0]), {"bandPan1": -0.5, "bandPan3": 0.6}), mono_safe=False)
 P(D, "Keys Low Left High Right", "Piano-like placement: low register to the left, high register to the right.",
-  "Mono keys, mono piano", "A keyboard spread by register", MODERATE, "Works with sources that span many octaves.",
-  merge(bands(4, [250, 1000, 4000], [1.0, 1.0, 1.0, 1.0]), {"bandPan1": -0.45, "bandPan2": -0.15, "bandPan3": 0.15, "bandPan4": 0.45}), wider=1)
+  "Mono keys, mono piano", "A keyboard spread by register", MODERATE,
+  "Works with sources that span many octaves. Moved bands are up to 1 dB lower in mono.",
+  merge(bands(4, [250, 1000, 4000], [1.0, 1.0, 1.0, 1.0]), {"bandPan1": -0.45, "bandPan2": -0.15, "bandPan3": 0.15, "bandPan4": 0.45}), wider=1,
+  mono_safe=False)
 P(D, "Transient-Safe Wide Pad", "Decorrelated width with the transient guard at 100 %: wide sustain, unsmeared attacks.",
   "Plucked pads, keys, guitars", "Width without smeared attacks", STRONG, "",
   merge(wide(1.8, "Decorrelate"), {"decorrelationGuard": 1.0}, guard(0.5, 0.0, 120)), wider=1)
@@ -594,7 +609,7 @@ def main():
                "description": p["description"], "intendedSource": p["intendedSource"], "expectedBehavior": p["expectedBehavior"],
                "intensity": p["intensity"], "processingMode": p["processingMode"], "limitations": p["limitations"],
                "gainMatching": p["gainMatching"], "author": "ZygoteCode", "version": "1.0.0",
-               "validation": {"monoSafe": p["monoSafe"], "wider": p["wider"]}, "parameters": p["parameters"]}
+               "validation": {"monoSafe": p["monoSafe"], "wider": p["wider"], "repairs": p["repairs"]}, "parameters": p["parameters"]}
         (folder / f"{slug(p['category'])}--{slug(p['name'])}.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     cats = {}
     for p in PRESETS:

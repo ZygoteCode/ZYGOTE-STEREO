@@ -37,6 +37,19 @@ inline constexpr double kButterworthQ = 0.70710678118654752440;
 /** Cents to frequency ratio. */
 [[nodiscard]] inline double centsToRatio (double cents) noexcept { return std::pow (2.0, cents / 1200.0); }
 
+/** e^x for |x| <= 0.25 by its Taylor polynomial to x^5 (relative error < 4e-7 at 0.25, < 1e-10 under 0.06):
+    for per-sample conversions of small cents and dB values without std::pow. */
+[[nodiscard]] inline double expSmall (double x) noexcept
+{
+    return 1.0 + x * (1.0 + x * (0.5 + x * (1.0 / 6.0 + x * (1.0 / 24.0 + x * (1.0 / 120.0)))));
+}
+
+/** centsToRatio for |cents| <= 400 (expSmall of cents ln2 / 1200). */
+[[nodiscard]] inline double centsToRatioFast (double cents) noexcept { return expSmall (cents * 5.776226504666211e-4); }
+
+/** dbToGain for |db| <= 2 (expSmall of db ln10 / 20). */
+[[nodiscard]] inline double smallDbToGain (double db) noexcept { return expSmall (db * 0.11512925464970229); }
+
 /** Equal-power pan gains for p in [-1, 1] (-1 = left, 0 = centre with -3 dB, +1 = right). */
 inline void equalPowerPan (double p, double& gl, double& gr) noexcept
 {

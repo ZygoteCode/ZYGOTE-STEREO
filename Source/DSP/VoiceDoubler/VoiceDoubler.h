@@ -10,13 +10,14 @@
 
 namespace zygote::stereo
 {
-/** Causal, low-cost vocal analysis for ZVPI (docs/dsp/VOICE_DOUBLER.md, "Vocal analysis").
+/** Causal, low-cost vocal analysis for ZVPI (docs/dsp/voice_doubler.md, "Vocal analysis").
     Bands: body (band-pass 700 Hz, Q 0.6: first formants and voicing), high (high-pass 4 kHz:
     fricatives, sibilants, bursts); envelopes 5 ms; level floor by a slow minimum follower.
       voiced    = S(body - high; 0, 10) S(level - floor; 12, 20)
       consonant = S(high - body; -6, 4) S(level - floor; 8, 16)   (unvoiced, high-frequency)
       breath    = (1 - voiced)(1 - consonant) S(level - floor; 4, 10) (level 15 dB under the phrase)
-      pause     = level within 6 dB of the floor; a pause of 150 ms or more ends a phrase.
+      pause     = level within 12 dB of the floor; a pause of 120 ms or more ends a phrase
+                  (research/vocal_doubling, 4.4).
       syllable  = a voiced onset (voiced > 0.6) after at least 30 ms without voicing (voiced < 0.3):
                   in singing a new syllable is, most of the time, a new note.
     Probabilities in [0, 1], not a phonetic transcription: the engine only needs to know where
@@ -50,7 +51,7 @@ private:
 };
 
 /** Style profile of the Voice Doubler (one row per VoiceStyle; values and reasons in
-    docs/dsp/VOICE_DOUBLER.md). Times in ms, pitch in cents, levels in dB. */
+    docs/dsp/voice_doubler.md). Times in ms, pitch in cents, levels in dB. */
 struct VoiceStyleProfile
 {
     const char* name;
@@ -59,19 +60,19 @@ struct VoiceStyleProfile
     double pitchVarCents;                // new random pitch offset per phrase, +- this
     double driftCents;                   // slow micro-pitch drift inside the phrase (voiced only)
     double detuneCents;                  // static detune, alternating sign
-    double spread;                       // pan spread
+    double spread;                       // pan spread of the style (x the Spread control)
     double levelDb, levelVarDb;
-    double hpfHz, tone, timbreDb;
+    double tone, timbreDb;               // tone: added to the Tone control; timbre: per-voice tilt range
 };
 
 const VoiceStyleProfile& voiceStyleProfile (VoiceStyle style) noexcept;
 
-/** ZYGOTE VOICE DOUBLER, ZVPI - Vocal Performance Independence (docs/dsp/VOICE_DOUBLER.md).
+/** ZYGOTE VOICE DOUBLER, ZVPI - Vocal Performance Independence (docs/dsp/voice_doubler.md).
     Secondary performances from one take, deterministic per seed:
       per phrase   every voice draws a new timing offset, pitch offset, level and timbre at each new
                    phrase (seed, voice, phrase index); the change is made during the pause, where it
                    cannot be heard (phrase-aware), or once (fixed) when phrase awareness is off;
-      in a phrase  slow micro-pitch drift and vibrato decorrelation only on voiced sound (scaled by
+      in a phrase  slow micro-pitch drift only on voiced sound (scaled by
                    the voiced probability): consonants and breaths get no pitch movement;
       consonants   the doubles' source loses up to 18 dB above 3 kHz and up to 6 dB broadband while a
                    consonant is detected (x the Consonants control): doubled "s" and "t" do not flam,
@@ -117,7 +118,10 @@ private:
     Biquad toneLow, toneHigh, consonantShelf;
     double appliedHpf = -1.0, appliedTone = 1.0e9;
     double consonantDb = 0.0, appliedConsonantDb = 1.0e9, aConsAttack = 0.0, aConsRelease = 0.0;
-    double sourceGain = 1.0, aSourceGain = 0.0;
+    double sourceGain = 1.0, sourceTarget = 1.0, aSourceGain = 0.0;
+    static constexpr int kControl = 16;
+    int controlCount = 0;
+    std::array<double, kMaxVoices> panL {}, panR {}, levelGain {};
     LinearSmoother mixGain;
 
     std::array<DoubleVoice, kMaxVoices> voice {};

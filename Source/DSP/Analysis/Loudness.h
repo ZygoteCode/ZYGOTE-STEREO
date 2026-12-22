@@ -256,20 +256,23 @@ public:
         const double x[2] = { l, r };
         for (int c = 0; c < 2; ++c)
         {
+            // Each sample is written twice, at write and write + 12, so the last 12 samples are always the
+            // contiguous run h[write + 1 .. write + 12] (oldest first): no modulo in the inner loop.
             auto& h = history[(std::size_t) c];
-            h[(std::size_t) write] = x[c];
-            // h holds the last 12 samples, the oldest at write + 1: the points lie between x[n-6] and x[n-5].
+            h[(std::size_t) write] = h[(std::size_t) (write + kTaps)] = x[c];
+            const double* w = h.data() + write + 1;
             double best = std::abs (x[c]);
             for (int k = 0; k < 3; ++k)
             {
+                const auto& t = taps[(std::size_t) k];
                 double y = 0.0;
                 for (int i = 0; i < kTaps; ++i)
-                    y += taps[(std::size_t) k][(std::size_t) i] * h[(std::size_t) ((write + 1 + i) % kTaps)];
+                    y += t[(std::size_t) i] * w[i];
                 best = std::max (best, std::abs (y));
             }
             peak = std::max (peak, best);
         }
-        write = (write + 1) % kTaps;
+        write = write + 1 < kTaps ? write + 1 : 0;
     }
 
     /** Largest true peak since the last call (linear), then restarts. */
@@ -283,7 +286,7 @@ public:
 private:
     static constexpr int kTaps = 12;
     std::array<std::array<double, kTaps>, 3> taps {};
-    std::array<std::array<double, kTaps>, 2> history {};
+    std::array<std::array<double, 2 * kTaps + 1>, 2> history {};
     int write = 0;
     double peak = 0.0;
 };

@@ -1,23 +1,36 @@
-"""Renders every factory preset on three test programmes and checks it against its stated intent.
+"""Renders every factory preset and checks it against its stated intent.
 
-Materials (synthetic, deterministic, 48 kHz, 6 s):
-  voice  mono vocal-like line: harmonic tone with vibrato and a syllabic envelope, noise consonants, pauses
-  mix    stereo mix-like programme: centred voice-like tone, instruments panned left and right,
-         decorrelated ambience, centred bass
-  drums  stereo transients: centred kick, panned hats, decorrelated room
+Materials (synthetic, deterministic, 48 kHz, 10 s; inputs peak at -6 dBFS):
+  voice     mono vocal-like line: harmonic tone with vibrato and a syllabic envelope, noise consonants, pauses
+  mix       stereo mix-like programme: centred voice-like tone, instruments panned left and right,
+            decorrelated ambience, centred bass
+  drums     stereo transients: centred kick, panned hats, decorrelated room
+  air       bright stereo programme: partially correlated noise above 4 kHz, a vocal-like tone
+  wide      over-wide stereo: uncorrelated ambience (S/M about +1 dB) and an out-of-phase bass at 70 Hz
+  defect materials, used only by the repair checks: the mix with its right channel inverted ("inverted"),
+  delayed by 1 ms ("delayed"), or 6 dB lower ("lopsided")
 
-Measured per preset and material (seconds 2-6, after the adaptive stages settle):
-  width change      S/M (dB) out - in
-  correlation       output broadband correlation
-  mono deviation    largest |difference| of the mono fold-down between output and input over 1/3-octave
-                    bands from 50 Hz to 16 kHz (dB), and the fold-down level change
-  level change      stereo power out - in (dB); peak; finite samples
+Measured on seconds 3-10 (5-10 for the repair checks, where the adaptive stages need to settle):
+  width change      S/M (dB) out - in;  correlation;  balance (dB)
+  mono fold-down    level change (dB) and, per 1/3 octave from 50 Hz to 16 kHz, the deviation of the mono
+                    fold-down from the input's after removing the level change
+  level             stereo power out - in (dB); peak; finite samples
+  low band          side and mono fold-down power below 150 Hz
 
-Checks (from the preset file's "validation" block):
-  wider = +1   width grows by >= 0.5 dB on the voice or the mix
-  wider = -1   width shrinks by >= 0.5 dB on the mix or the drums
-  monoSafe     fold-down level change within 1 dB and band deviation within 1.5 dB on every material
-  always       finite output, peak <= 0 dBFS (inputs peak near -6 dBFS)
+Checks (the preset file's "validation" block):
+  wider = +1    width grows by >= 0.5 dB on voice, mix or air
+  wider = -1    width shrinks by >= 0.5 dB on mix, drums or wide
+  monoSafe      on every material: the mono fold-down neither loses more than 1 dB overall (nor rises more
+                than 3 dB) and no 1/3-octave band of it ends up more than 1.5 dB lower than the input's
+                (bands may rise: a centre focus raises the centre, a rotation brings an out-of-phase bass back)
+  repairs       polarity: on "inverted", output correlation > 0.5 and mono fold-down >= 6 dB louder
+                delay:    on "delayed", correlation up by >= 0.1
+                balance:  on "lopsided", |balance| lower by >= 2 dB
+                side:     on "wide", S/M lower by >= 1 dB
+                bass:     on "wide", side below 150 Hz lower by >= 6 dB
+                fold:     on "wide", side below 150 Hz lower by >= 6 dB and the mono fold-down below 150 Hz
+                          louder by >= 6 dB (the out-of-phase bass comes back in mono)
+  always        finite output, peak <= 0 dBFS
 
 Usage:  python validation/validate_presets.py [--render path/to/zystereo_render.exe]
 Writes docs/validation/PRESETS.md and validation/generated/presets.json.
@@ -33,13 +46,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy.io import wavfile
 from scipy import signal
+from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDER = Path(sys.argv[sys.argv.index("--render") + 1]) if "--render" in sys.argv else ROOT / "build" / "release" / "Tools" / "zystereo_render.exe"
 FS = 48000
-N = 6 * FS
+N = 10 * FS
+GENERAL = ["voice", "mix", "drums", "air", "wide"]
 
 WIDTH_MODES = ["Classic", "Decorrelate", "Spectral", "Haas"]
 ROUTINGS = ["Repair > Image > Shape > Double", "Repair > Double > Image > Shape", "Double > Repair > Image > Shape", "Parallel Doubles"]
@@ -85,9 +99,12 @@ def to_render_settings(params: dict) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ materials
-def env_syllables(n, rate, seed, duty=0.75):
+def band(lo, hi, x, order=2):
+    return signal.lfilter(*signal.butter(order, [lo, hi], "band", fs=FS), x)
+
+
+def env_syllables(n, seed, duty=0.75):
     rng = np.random.default_rng(seed)
-    t = np.arange(n) / FS
     e = np.zeros(n)
     pos = 0.2
     while pos < n / FS - 0.3:
@@ -100,18 +117,21 @@ def env_syllables(n, rate, seed, duty=0.75):
     return e
 
 
+def normalise(x):
+    return x / np.max(np.abs(x)) * 0.5
+
+
 def material_voice():
     t = np.arange(N) / FS
     f0 = 180.0 * (1.0 + 0.008 * np.sin(2 * np.pi * 5.5 * t))
     ph = 2 * np.pi * np.cumsum(f0) / FS
     v = sum(np.sin(k * ph) / k ** 1.2 for k in range(1, 15))
-    v = signal.lfilter(*signal.butter(2, [300, 3500], "band", fs=FS), v) + 0.3 * v
-    e = env_syllables(N, 5.0, 1)
+    v = band(300, 3500, v) + 0.3 * v
+    e = env_syllables(N, 1)
     rng = np.random.default_rng(2)
-    cons = signal.lfilter(*signal.butter(2, 4000, "high", fs=FS), rng.normal(size=N)) * (np.roll(e, 1200) > 0.5) * (rng.uniform(size=N) < 1.0)
-    cons *= np.convolve((np.diff(np.r_[0, (e > 0.3).astype(float)]) > 0).astype(float), np.ones(2400), "same") > 0
-    x = v * e + 0.15 * cons
-    x = x / np.max(np.abs(x)) * 0.5
+    onsets = np.convolve((np.diff(np.r_[0, (e > 0.3).astype(float)]) > 0).astype(float), np.ones(2400), "same") > 0
+    cons = signal.lfilter(*signal.butter(2, 4000, "high", fs=FS), rng.normal(size=N)) * onsets
+    x = normalise(v * e + 0.15 * cons)
     return np.vstack([x, x])
 
 
@@ -121,8 +141,7 @@ def material_mix():
     voice = material_voice()[0] * 0.7
     chord = sum(np.sin(2 * np.pi * f * t) for f in (220.0, 277.2, 329.6)) * 0.08
     lead = np.sin(2 * np.pi * 523.3 * t + 2 * np.sin(2 * np.pi * 3 * t)) * 0.08
-    amb_l = signal.lfilter(*signal.butter(2, [200, 8000], "band", fs=FS), rng.normal(size=N)) * 0.03
-    amb_r = signal.lfilter(*signal.butter(2, [200, 8000], "band", fs=FS), rng.normal(size=N)) * 0.03
+    amb_l, amb_r = (band(200, 8000, rng.normal(size=N)) * 0.03 for _ in range(2))
     bass = np.sin(2 * np.pi * 55.0 * t) * 0.18 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.5 * t))
     l = voice + bass + 0.85 * chord + 0.35 * lead + amb_l
     r = voice + bass + 0.35 * chord + 0.85 * lead + amb_r
@@ -145,15 +164,50 @@ def material_drums():
             a = i + h
             l[a:a + 2400] += 0.25 * hat
             r[a:a + 2400] += 0.08 * hat
-    room_l = signal.lfilter([1], [1, -0.9995], rng.normal(size=N)) * 0.0004
-    room_r = signal.lfilter([1], [1, -0.9995], rng.normal(size=N)) * 0.0004
-    l += signal.lfilter(*signal.butter(2, [150, 6000], "band", fs=FS), room_l)
-    r += signal.lfilter(*signal.butter(2, [150, 6000], "band", fs=FS), room_r)
+    room_l, room_r = (signal.lfilter([1], [1, -0.9995], rng.normal(size=N)) * 0.0004 for _ in range(2))
+    l += band(150, 6000, room_l)
+    r += band(150, 6000, room_r)
     k = 0.5 / max(np.max(np.abs(l)), np.max(np.abs(r)))
     return np.vstack([l, r]) * k
 
 
-MATERIALS = {"voice": material_voice(), "mix": material_mix(), "drums": material_drums()}
+def material_air():
+    rng = np.random.default_rng(5)
+    common = rng.normal(size=N)
+    hl = signal.lfilter(*signal.butter(2, 4000, "high", fs=FS), 0.7 * common + 0.3 * rng.normal(size=N))
+    hr = signal.lfilter(*signal.butter(2, 4000, "high", fs=FS), 0.7 * common + 0.3 * rng.normal(size=N))
+    v = material_voice()[0]
+    l, r = 0.6 * v + 0.12 * hl, 0.6 * v + 0.12 * hr
+    k = 0.5 / max(np.max(np.abs(l)), np.max(np.abs(r)))
+    return np.vstack([l, r]) * k
+
+
+def material_wide():
+    t = np.arange(N) / FS
+    rng = np.random.default_rng(6)
+    amb_l, amb_r = (band(150, 9000, rng.normal(size=N)) for _ in range(2))
+    centre = material_voice()[0] * 0.5
+    bass = np.sin(2 * np.pi * 70.0 * t) * 0.35
+    l = centre + 0.25 * amb_l + bass
+    r = centre + 0.25 * amb_r - bass     # out-of-phase bass
+    k = 0.5 / max(np.max(np.abs(l)), np.max(np.abs(r)))
+    return np.vstack([l, r]) * k
+
+
+def defect(kind):
+    x = material_mix().copy()
+    if kind == "inverted":
+        x[1] = -x[1]
+    elif kind == "delayed":
+        x[1] = np.r_[np.zeros(48), x[1][:-48]]
+    elif kind == "lopsided":
+        x[1] = x[1] * 10 ** (-6 / 20)
+    return x
+
+
+MATERIALS = {"voice": material_voice(), "mix": material_mix(), "drums": material_drums(), "air": material_air(),
+             "wide": material_wide(), "inverted": defect("inverted"), "delayed": defect("delayed"), "lopsided": defect("lopsided")}
+REPAIR_MATERIAL = {"polarity": "inverted", "delay": "delayed", "balance": "lopsided", "side": "wide", "bass": "wide", "fold": "wide"}
 
 
 # ------------------------------------------------------------------------------------------------ measures
@@ -166,33 +220,42 @@ def corr(x):
     return float(np.sum(x[0] * x[1]) / np.sqrt(np.sum(x[0] ** 2) * np.sum(x[1] ** 2) + 1e-30))
 
 
+def balance_db(x):
+    return float(10 * np.log10((np.mean(x[0] ** 2) + 1e-20) / (np.mean(x[1] ** 2) + 1e-20)))
+
+
 def third_octave_levels(m):
     f, p = signal.welch(m, FS, nperseg=8192)
-    centres = 1000.0 * 2.0 ** (np.arange(-14, 13) / 3.0)
     out = []
-    for c in centres:
-        if c < 50 or c > 16000:
-            continue
-        sel = (f >= c / 2 ** (1 / 6)) & (f < c * 2 ** (1 / 6))
-        out.append(10 * np.log10(np.sum(p[sel]) + 1e-30))
+    for c in 1000.0 * 2.0 ** (np.arange(-14, 13) / 3.0):
+        if 50 <= c <= 16000:
+            sel = (f >= c / 2 ** (1 / 6)) & (f < c * 2 ** (1 / 6))
+            out.append(10 * np.log10(np.sum(p[sel]) + 1e-30))
     return np.array(out)
 
 
-def measure(x, y):
-    a, b = slice(2 * FS, N), slice(2 * FS, N)
-    xi, yo = x[:, a], y[:, b]
+LOW = signal.butter(4, 150, "low", fs=FS, output="sos")
+
+
+def measure(x, y, start):
+    sl = slice(int(start * FS), N)
+    xi, yo = x[:, sl], y[:, sl]
     mi, mo = 0.5 * (xi[0] + xi[1]), 0.5 * (yo[0] + yo[1])
     li, lo = third_octave_levels(mi), third_octave_levels(mo)
     active = li > li.max() - 50
     mono_change = 10 * np.log10(np.mean(mo ** 2) + 1e-20) - 10 * np.log10(np.mean(mi ** 2) + 1e-20)
-    dev = (lo - li)[active] - mono_change
-    return {"width_in": width_db(xi), "width_out": width_db(yo), "corr_out": corr(yo),
-            "mono_change": float(mono_change), "mono_dev": float(np.max(np.abs(dev))) if dev.size else 0.0,
+    loss = (li - lo)[active]   # positive where the output's mono fold-down is lower than the input's
+    low = lambda v: 10 * np.log10(np.mean(signal.sosfilt(LOW, v) ** 2) + 1e-20)
+    return {"width_in": width_db(xi), "width_out": width_db(yo), "corr_in": corr(xi), "corr_out": corr(yo),
+            "bal_in": balance_db(xi), "bal_out": balance_db(yo),
+            "mono_change": float(mono_change), "mono_loss": float(max(0.0, loss.max())) if loss.size else 0.0,
             "level_change": float(10 * np.log10(np.mean(yo ** 2) + 1e-20) - 10 * np.log10(np.mean(xi ** 2) + 1e-20)),
+            "low_side_change": low((yo[0] - yo[1]) / np.sqrt(2)) - low((xi[0] - xi[1]) / np.sqrt(2)),
+            "low_mono_change": low(mo) - low(mi),
             "peak_db": float(20 * np.log10(np.max(np.abs(y)) + 1e-12)), "finite": bool(np.all(np.isfinite(y)))}
 
 
-def render(material: str, settings: list[str]):
+def render(material: str, settings: list[str], start: float):
     x = MATERIALS[material]
     with tempfile.TemporaryDirectory(prefix="zst_") as tmp:
         src, dst = Path(tmp) / "in.wav", Path(tmp) / "out.wav"
@@ -201,26 +264,40 @@ def render(material: str, settings: list[str]):
         if done.returncode != 0:
             raise RuntimeError(done.stderr)
         _, y = wavfile.read(dst)
-    return measure(x, y.T.astype(np.float64))
+    return measure(x, y.T.astype(np.float64), start)
 
 
-def check(preset: dict, res: dict) -> list[str]:
+def check(preset: dict, res: dict, rep: dict | None) -> list[str]:
     v = preset.get("validation", {})
     fails = []
-    for mat, r in res.items():
+    for mat, r in list(res.items()) + ([("repair", rep)] if rep else []):
         if not r["finite"]:
             fails.append(f"{mat}: non-finite output")
         if r["peak_db"] > 0.0:
             fails.append(f"{mat}: peak {r['peak_db']:+.1f} dBFS")
     dw = {m: res[m]["width_out"] - res[m]["width_in"] for m in res}
-    if v.get("wider", 0) > 0 and max(dw["voice"], dw["mix"]) < 0.5:
-        fails.append(f"not wider (voice {dw['voice']:+.1f}, mix {dw['mix']:+.1f} dB)")
-    if v.get("wider", 0) < 0 and min(dw["mix"], dw["drums"]) > -0.5:
-        fails.append(f"not narrower (mix {dw['mix']:+.1f}, drums {dw['drums']:+.1f} dB)")
+    if v.get("wider", 0) > 0 and max(dw["voice"], dw["mix"], dw["air"]) < 0.5:
+        fails.append(f"not wider (voice {dw['voice']:+.1f}, mix {dw['mix']:+.1f}, air {dw['air']:+.1f} dB)")
+    if v.get("wider", 0) < 0 and min(dw["mix"], dw["drums"], dw["wide"]) > -0.5:
+        fails.append(f"not narrower (mix {dw['mix']:+.1f}, drums {dw['drums']:+.1f}, wide {dw['wide']:+.1f} dB)")
     if v.get("monoSafe", True):
         for mat, r in res.items():
-            if abs(r["mono_change"]) > 1.0 or r["mono_dev"] > 1.5:
-                fails.append(f"{mat}: mono fold-down {r['mono_change']:+.2f} dB, band deviation {r['mono_dev']:.2f} dB")
+            if r["mono_change"] < -1.0 or r["mono_change"] > 3.0 or r["mono_loss"] > 1.5:
+                fails.append(f"{mat}: mono fold-down {r['mono_change']:+.2f} dB, worst band {-r['mono_loss']:.2f} dB")
+    kind = v.get("repairs", "")
+    if kind and rep:
+        if kind == "polarity" and not (rep["corr_out"] > 0.5 and rep["mono_change"] >= 6.0):
+            fails.append(f"polarity not repaired (corr {rep['corr_in']:+.2f} > {rep['corr_out']:+.2f}, mono {rep['mono_change']:+.1f} dB)")
+        if kind == "delay" and not rep["corr_out"] >= rep["corr_in"] + 0.1:
+            fails.append(f"delay not repaired (corr {rep['corr_in']:+.2f} > {rep['corr_out']:+.2f})")
+        if kind == "balance" and not abs(rep["bal_out"]) <= abs(rep["bal_in"]) - 2.0:
+            fails.append(f"balance not repaired ({rep['bal_in']:+.1f} > {rep['bal_out']:+.1f} dB)")
+        if kind == "side" and not rep["width_out"] <= rep["width_in"] - 1.0:
+            fails.append(f"side not reduced ({rep['width_in']:+.1f} > {rep['width_out']:+.1f} dB)")
+        if kind in ("bass", "fold") and not rep["low_side_change"] <= -6.0:
+            fails.append(f"bass side not reduced ({rep['low_side_change']:+.1f} dB)")
+        if kind == "fold" and not rep["low_mono_change"] >= 6.0:
+            fails.append(f"bass not folded into mono ({rep['low_mono_change']:+.1f} dB)")
     return fails
 
 
@@ -230,32 +307,45 @@ def main():
 
     def job(p):
         settings = to_render_settings(p["parameters"])
-        res = {m: render(m, settings) for m in MATERIALS}
-        return p, res, check(p, res)
+        res = {m: render(m, settings, 3.0) for m in GENERAL}
+        kind = p.get("validation", {}).get("repairs", "")
+        rep = render(REPAIR_MATERIAL[kind], settings, 5.0) if kind else None
+        return p, res, rep, check(p, res, rep)
 
     with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as ex:
         results = list(ex.map(job, presets))
     out_dir = ROOT / "validation" / "generated"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "presets.json").write_text(json.dumps([{"name": p["name"], "category": p["category"], "results": r, "fails": f}
-                                                      for p, r, f in results], indent=1), encoding="utf-8")
-    passed = sum(1 for _, _, f in results if not f)
+    (out_dir / "presets.json").write_text(json.dumps([{"name": p["name"], "category": p["category"], "results": r, "repair": rp, "fails": f}
+                                                      for p, r, rp, f in results], indent=1), encoding="utf-8")
+    passed = sum(1 for *_, f in results if not f)
+    repairs = sum(1 for _, _, rp, _ in results if rp)
     lines = ["# Validazione dei preset di fabbrica", "",
              f"Generato da `validation/validate_presets.py`: {len(results)} preset, **{passed} conformi** all'intento dichiarato, "
-             f"{len(results) - passed} da rivedere. Materiale sintetico deterministico (voce mono, mix stereo, batteria stereo), "
-             "48 kHz, misure sui secondi 2-6. Le soglie sono nel docstring dello script. Questa è una verifica oggettiva "
-             "dell'intento (più largo, più stretto, fold-down mono intatto, nessun clip): **non sostituisce l'ascolto**.", "",
-             "| Preset | Categoria | Intensità | ΔS/M voce | ΔS/M mix | ΔS/M batteria | corr. mix | fold-down mono mix (livello / dev. bande) | Δlivello mix | Esito |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
-    for p, r, f in results:
-        dv, dm, dd = (r[k]["width_out"] - r[k]["width_in"] for k in ("voice", "mix", "drums"))
-        lines.append(f"| {p['name']} | {p['category']} | {p.get('intensity', '')} | {dv:+.1f} | {dm:+.1f} | {dd:+.1f} | {r['mix']['corr_out']:+.2f} | "
-                     f"{r['mix']['mono_change']:+.2f} / {r['mix']['mono_dev']:.2f} | {r['mix']['level_change']:+.1f} | "
-                     + ("ok" if not f else "**" + "; ".join(f) + "**") + " |")
+             f"{len(results) - passed} da rivedere. {repairs} preset di riparazione sono verificati anche sul difetto che "
+             "correggono (canale invertito, ritardo di 1 ms, canale 6 dB più basso, lati troppo larghi, basso in antifase). "
+             "Materiale sintetico deterministico a 48 kHz, 10 s (voce mono, mix stereo, batteria, materiale brillante, "
+             "materiale troppo largo); misure dai 3 s (dai 5 s per le riparazioni). Le soglie sono nel docstring dello "
+             "script. È una verifica oggettiva dell'intento (più largo o più stretto, nessuna banda persa nel fold-down mono, "
+             "difetto corretto, nessun clip): **non sostituisce l'ascolto**.", "",
+             "| Preset | Categoria | Intensità | ΔS/M voce | ΔS/M mix | ΔS/M air | ΔS/M wide | corr. mix | mono mix (livello / banda peggiore) | Δlivello mix | Riparazione | Esito |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for p, r, rp, f in results:
+        dv, dm, da, dwd = (r[k]["width_out"] - r[k]["width_in"] for k in ("voice", "mix", "air", "wide"))
+        kind = p.get("validation", {}).get("repairs", "")
+        rep_txt = "-"
+        if rp:
+            rep_txt = {"polarity": f"corr {rp['corr_in']:+.2f} > {rp['corr_out']:+.2f}", "delay": f"corr {rp['corr_in']:+.2f} > {rp['corr_out']:+.2f}",
+                       "balance": f"bal {rp['bal_in']:+.1f} > {rp['bal_out']:+.1f} dB", "side": f"S/M {rp['width_in']:+.1f} > {rp['width_out']:+.1f} dB",
+                       "bass": f"side <150 Hz {rp['low_side_change']:+.1f} dB",
+                       "fold": f"side <150 Hz {rp['low_side_change']:+.1f}, mono <150 Hz {rp['low_mono_change']:+.1f} dB"}[kind]
+        lines.append(f"| {p['name']} | {p['category']} | {p.get('intensity', '')} | {dv:+.1f} | {dm:+.1f} | {da:+.1f} | {dwd:+.1f} | "
+                     f"{r['mix']['corr_out']:+.2f} | {r['mix']['mono_change']:+.2f} / {-r['mix']['mono_loss']:.2f} | {r['mix']['level_change']:+.1f} | "
+                     f"{rep_txt} | " + ("ok" if not f else "**" + "; ".join(f) + "**") + " |")
     (ROOT / "docs" / "validation").mkdir(parents=True, exist_ok=True)
     (ROOT / "docs" / "validation" / "PRESETS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"{passed}/{len(results)} presets conform")
-    for p, _, f in results:
+    print(f"{passed}/{len(results)} presets conform ({repairs} also checked on their defect)")
+    for p, *_, f in results:
         if f:
             print(f"  {p['name']}: {'; '.join(f)}")
 

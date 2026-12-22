@@ -15,8 +15,8 @@ enum class DefectType
 {
     Imbalance = 0,       // coherent image shifted off centre (level difference with correlated channels)
     LowFrequencySide,    // side energy in the bass band
-    PhaseProblem,        // negative broadband correlation
-    PolarityInverted,    // strongly negative correlation: one channel probably inverted
+    PhaseProblem,        // negative correlation, also above the bass band (not only an out-of-phase bass)
+    PolarityInverted,    // strongly negative correlation at every frequency: one channel probably inverted
     ExcessiveSide,       // side louder than mid
     MonoCancellation,    // the processing lowered the mono fold-down of a band (output vs input)
     UnstableImage,       // the principal axis moves quickly against its slow average
@@ -65,9 +65,23 @@ public:
             intensity[1] = b0.widthDb;
             band[1] = 0;
 
-            c[2] = smoothstep (-corr, 0.1, 0.4);
+            // Correlation above the bass band, weighted by band power: an out-of-phase bass makes the
+            // broadband value negative while everything above it is fine; that is "side energy in the
+            // bass" (detected above), not a phase or polarity problem of the whole image.
+            double wSum = 0.0, cSum = 0.0;
+            for (int b = 1; b < kAnalysisBands; ++b)
+            {
+                const auto& bs = in.slowBands[(std::size_t) b];
+                if (bs.levelDb < in.slowLevelDb - 40.0f)
+                    continue;
+                const double w = std::pow (10.0, 0.1 * (double) bs.levelDb);
+                wSum += w;
+                cSum += w * (double) bs.correlation;
+            }
+            const double upper = wSum > 0.0 ? cSum / wSum : corr;
+            c[2] = smoothstep (-corr, 0.1, 0.4) * smoothstep (-upper, 0.05, 0.3);
             intensity[2] = (float) corr;
-            c[3] = smoothstep (-corr, 0.6, 0.85);
+            c[3] = smoothstep (-corr, 0.6, 0.85) * smoothstep (-upper, 0.3, 0.6);
             intensity[3] = (float) corr;
             c[4] = smoothstep (in.slowWidthDb, -1.0, 2.0);
             intensity[4] = in.slowWidthDb;

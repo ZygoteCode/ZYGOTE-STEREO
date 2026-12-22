@@ -70,9 +70,12 @@ struct FieldStats
 };
 
 /** Spatial Perception Analysis Engine (SPAE), docs/architecture/ZSIA.md section 1.
-    Multi-resolution: a 6-band Linkwitz-Riley filterbank (time domain, no block latency), per-band
-    second-order moments on two time scales, the broadband covariance eigen-structure and a mid
-    transient detector. Cost: 10 LR4 splits per channel and a few accumulations per sample. */
+    Multi-resolution: a 6-band filterbank (time domain, no block latency): the bass band is split at
+    150 Hz by a Linkwitz-Riley 4 (24 dB/octave: it decides bass mono and its detection), the upper
+    splits are 2nd-order Butterworth (12 dB/octave, enough for statistics); per-band second-order moments
+    on two time scales, the broadband covariance eigen-structure and a mid transient detector.
+    Cost per sample and channel: 8 state-variable filter updates and a few accumulations; the derived
+    measures (dB, angles) are computed once per audio block (refreshField), not per sample. */
 class StereoAnalyzer
 {
 public:
@@ -84,6 +87,9 @@ public:
     /** One stereo sample frame. */
     void push (double l, double r) noexcept;
 
+    /** Computes the derived measures of stats() from the smoothed moments (once per audio block). */
+    void refreshField() noexcept;
+
     [[nodiscard]] const FieldStats& stats() const noexcept { return field; }
     [[nodiscard]] const Moments& slowBroadband() const noexcept { return slowAll; }
     [[nodiscard]] const Moments& slowBand (int b) const noexcept { return slow[(std::size_t) b]; }
@@ -92,7 +98,8 @@ private:
     void tick() noexcept;
 
     double fs = 48000.0;
-    std::array<LinkwitzRiley4, kAnalysisBands - 1> splitL {}, splitR {};
+    LinkwitzRiley4 bassL, bassR;
+    std::array<Svf, kAnalysisBands - 2> upperL {}, upperR {};
     std::array<Moments, kAnalysisBands> acc {}, fast {}, slow {};
     Moments accAll {}, fastAll {}, slowAll {};
     double aFast = 0.0, aSlow = 0.0;

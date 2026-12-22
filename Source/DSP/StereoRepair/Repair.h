@@ -38,18 +38,23 @@ private:
     double lag = 0.0, peak = 0.0;
 };
 
-/** ZYGOTE STEREO REPAIR (docs/dsp/REPAIR.md). In order:
+/** ZYGOTE STEREO REPAIR (docs/dsp/repair.md). In order:
       polarity     manual inversion of one channel, or Auto: the right channel is inverted while the
                    input correlation (1.5 s) stays below -0.5 for 1 s, and restored above -0.2 for 1 s;
+                   the correlation above 250 Hz must agree (below -0.3) whenever that band carries more
+                   than 0.1 % of the power: an out-of-phase bass alone never flips the whole channel;
                    every change is a 30 ms crossfade.
       delay align  GCC-PHAT estimate (above), applied to the leading channel with a 200 ms ramp.
       bands        3 bands (Linkwitz-Riley at 250 Hz and 4 kHz), so every correction can differ with
                    frequency (an image can lean left in the bass and right in the treble).
-      re-centring  per band, the principal axis theta of the coherent component (slow covariance, only
-                   while the band's correlation exceeds 0.3) is brought towards 45 degrees: gains
-                   L x tan(theta)^(a/2), R x tan(theta)^(-a/2) (geometric mean 1), at most +-6 dB.
-                   A hard-panned element that is not correlated with the rest does not move the axis:
-                   only a lopsided coherent image is corrected.
+      re-centring  per band, the principal axis theta of the coherent component (slow covariance) is
+                   brought towards 45 degrees: gains L x tan(theta)^(a w/2), R x tan(theta)^(-a w/2)
+                   (geometric mean 1, at most +-6 dB), w = smoothstep(correlation; 0.3, 0.6): no
+                   correction, back to unity, when the band is not coherent.
+                   Uncorrelated content spread evenly over both channels (ambience, stereo reverb)
+                   adds the same to LL and RR and leaves the axis where the coherent image puts it; an
+                   uncorrelated element on one side does move it (one as loud as a centred source tilts
+                   the correction by 2.1 dB per channel): second-order statistics cannot tell it apart.
       centre       per band, the part of the side that is coherent with the mid (a source panned off
                    centre) is moved back: S' = S - c beta M, beta = E[MS] / E[M^2] (0.5 s); the
                    uncorrelated side (ambience, stereo reverb) is untouched.
@@ -82,6 +87,11 @@ private:
 
     // polarity
     double cLL = 0.0, cRR = 0.0, cLR = 0.0, aCorr = 0.0;
+    double hLL = 0.0, hRR = 0.0, hLR = 0.0; // the same above 250 Hz (polarity decision)
+    static constexpr int kBalanceInterval = 32, kCeilingInterval = 8;
+    int balanceCount = kBalanceInterval - 1, ceilingCount = kCeilingInterval - 1;
+    double ceilingGain = 1.0, ceilingTarget = 1.0, ceilingStep = 0.0;
+    Svf polarityHpL, polarityHpR;
     double belowTime = 0.0, aboveTime = 0.0;
     bool flipped = false;
     LinearSmoother flipFadeL, flipFadeR;

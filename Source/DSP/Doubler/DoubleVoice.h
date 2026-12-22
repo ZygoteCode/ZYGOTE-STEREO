@@ -5,7 +5,7 @@
 
 namespace zygote::stereo
 {
-/** One secondary voice read from a shared delay line (docs/dsp/DOUBLER.md, "Voice tap").
+/** One secondary voice read from a shared delay line (docs/dsp/doubler.md, "Voice tap").
 
     Delay d(n) = base + mod(n) + ramp(n). A static detune of ratio rho is a delay that changes by
     (1 - rho) per sample (Doppler); the ramp is kept inside +-W/2 by splices: when it must leave the

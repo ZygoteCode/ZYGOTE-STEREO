@@ -61,7 +61,8 @@ public:
             from = to;
             to = rng.bipolar();
         }
-        const double w = 0.5 - 0.5 * std::cos (kPi * phase);
+        // Smoothstep easing (C1 like the cosine easing it replaces, within 0.02 of it, no cos per sample).
+        const double w = phase * phase * (3.0 - 2.0 * phase);
         return from + w * (to - from);
     }
     /** Advances n samples at once (control-rate use): same sequence as n calls of next(). */
@@ -212,6 +213,7 @@ public:
     }
     [[nodiscard]] bool isSmoothing() const noexcept { return remaining > 0; }
     [[nodiscard]] double value() const noexcept { return current; }
+    [[nodiscard]] double targetValue() const noexcept { return target; }
 
 private:
     double current = 0.0, target = 0.0, delta = 0.0;

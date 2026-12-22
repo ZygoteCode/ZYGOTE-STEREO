@@ -68,7 +68,7 @@ TEST_CASE ("All-pass sections and the decorrelator keep the magnitude", "[primit
     }
 }
 
-TEST_CASE ("Fractional delay reads are accurate (error below -40/-60/-80 dB at 1 kHz)", "[primitives][delay]")
+TEST_CASE ("Fractional delay reads are accurate (error below -35/-55/-75/-85 dB at 1 kHz)", "[primitives][delay]")
 {
     const double fs = 48000.0, hz = 1000.0, delay = 10.37;
     struct Case

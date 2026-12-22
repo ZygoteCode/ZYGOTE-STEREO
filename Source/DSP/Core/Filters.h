@@ -134,7 +134,7 @@ private:
     double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0, z1 = 0.0, z2 = 0.0;
 };
 
-/** First-order all-pass section y = -c x + x[n-1] + c y[n-1] (|H| = 1, coefficient c in (-1, 1)). */
+/** First-order all-pass section y = c x + x[n-1] - c y[n-1] (|H| = 1, coefficient c in (-1, 1)). */
 class AllPass1
 {
 public:
@@ -156,6 +156,40 @@ public:
 
 private:
     double coef = 0.0, xz = 0.0, yz = 0.0;
+};
+
+/** Second-order all-pass section in transposed direct form II, for static all-pass chains (the
+    decorrelators): H(z) = (a2 + a1 z^-1 + z^-2) / (1 + a1 z^-1 + a2 z^-2), from the analog prototype
+    (s^2 - s w/Q + w^2) / (s^2 + s w/Q + w^2) with the frequency prewarped (the same transfer function as
+    Svf::allPass with the same f and Q). Three multiplications per sample:
+      y = a2 x + s1,  s1 = a1 (x - y) + s2,  s2 = x - a2 y. */
+class AllPass2
+{
+public:
+    void setParameters (double hz, double q, double fs) noexcept
+    {
+        const double k = std::tan (kPi * std::clamp (hz, 1.0, 0.49 * fs) / fs);
+        const double norm = 1.0 / (1.0 + k / q + k * k);
+        a1 = 2.0 * (k * k - 1.0) * norm;
+        a2 = (1.0 - k / q + k * k) * norm;
+    }
+    double process (double x) noexcept
+    {
+        const double y = a2 * x + s1;
+        s1 = a1 * (x - y) + s2;
+        s2 = x - a2 * y;
+        return y;
+    }
+    /** Zeroes states that decayed towards the denormal range (call every few dozen samples). */
+    void flushStates() noexcept
+    {
+        s1 = flushTiny (s1);
+        s2 = flushTiny (s2);
+    }
+    void reset() noexcept { s1 = s2 = 0.0; }
+
+private:
+    double a1 = 0.0, a2 = 0.0, s1 = 0.0, s2 = 0.0;
 };
 
 /** Linkwitz-Riley 4th-order split (two cascaded Butterworth sections per output). low + high is a

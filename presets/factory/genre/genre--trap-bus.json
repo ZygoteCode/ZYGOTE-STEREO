@@ -14,7 +14,8 @@
   "version": "1.0.0",
   "validation": {
     "monoSafe": true,
-    "wider": 1
+    "wider": 1,
+    "repairs": ""
   },
   "parameters": {
     "width": 1.15,

@@ -12,13 +12,13 @@ namespace
     {
         switch (q)
         {
-            case Quality::Eco: return 4;
-            case Quality::LowLatency: return 8;
-            case Quality::Balanced: return 8;
-            case Quality::High: return 12;
-            case Quality::Ultra: return 16;
+            case Quality::Eco: return 12;
+            case Quality::LowLatency: return 20;
+            case Quality::Balanced: return 20;
+            case Quality::High: return 28;
+            case Quality::Ultra: return 32;
         }
-        return 8;
+        return 20;
     }
 
     Interpolation interpolationFor (Quality q) noexcept
@@ -95,7 +95,8 @@ void Imager::reset() noexcept
     decorrelatorA.reset();
     decorrelatorB.reset();
     haasDelay.reset();
-    envFast = envSlow = power1ms = attackHold = 0.0;
+    envFast = envSlow = power1ms = attackHold = detectedAttack = detectedDecay = 0.0;
+    detectorCount = 0;
     dynGain = lastDynGain = 1.0;
 }
 
@@ -176,6 +177,16 @@ void Imager::setParameters (const StereoParameters& p) noexcept
         xS.setBands (bands, f.data());
     }
     multibandFade.setTarget (multibandWanted ? 1.0 : 0.0);
+    if (! multibandWanted && multibandFade.value() == 0.0 && ! multibandFade.isSmoothing())
+    {
+        // The multiband path is silent: its gains snap to their targets and are not advanced per sample.
+        for (int b = 0; b < kMaxBands; ++b)
+        {
+            bandMidGain[(std::size_t) b].reset (bandMidGain[(std::size_t) b].targetValue());
+            bandSideGain[(std::size_t) b].reset (bandSideGain[(std::size_t) b].targetValue());
+            bandPan[(std::size_t) b].reset (bandPan[(std::size_t) b].targetValue());
+        }
+    }
 
     const bool neutral = w == 1.0 && midGain.value() == 1.0 && sideGain.value() == 1.0 && balance.value() == 0.0
                          && rotation.value() == 0.0 && ! multibandWanted && transientCenter == 0.0 && tailWidth == 0.0
@@ -194,15 +205,15 @@ void Imager::process (double& l, double& r) noexcept
 
     // Multiband mid/side gains, crossfaded against the broadband path when switched.
     const double mbFade = multibandFade.next();
-    std::array<double, kMaxBands> gm {}, gs {}, gp {};
-    for (int b = 0; b < kMaxBands; ++b)
-    {
-        gm[(std::size_t) b] = bandMidGain[(std::size_t) b].next();
-        gs[(std::size_t) b] = bandSideGain[(std::size_t) b].next();
-        gp[(std::size_t) b] = bandPan[(std::size_t) b].next();
-    }
     if (mbFade > 0.0)
     {
+        std::array<double, kMaxBands> gm {}, gs {}, gp {};
+        for (int b = 0; b < kMaxBands; ++b)
+        {
+            gm[(std::size_t) b] = bandMidGain[(std::size_t) b].next();
+            gs[(std::size_t) b] = bandSideGain[(std::size_t) b].next();
+            gp[(std::size_t) b] = bandPan[(std::size_t) b].next();
+        }
         std::array<double, kMaxBands> mb {}, sb {};
         xM.process (m, mb.data());
         xS.process (s, sb.data());
@@ -213,12 +224,17 @@ void Imager::process (double& l, double& r) noexcept
             double sbv = gs[(std::size_t) b] * sb[(std::size_t) b];
             if (const double pan = gp[(std::size_t) b]; pan != 0.0)
             {
-                // The band's own balance on its left/right pair (linear, unity at centre).
-                double lb = (mbv + sbv) * kSqrtHalf, rb = (mbv - sbv) * kSqrtHalf;
-                if (pan > 0.0)
-                    lb *= 1.0 - pan;
-                else
-                    rb *= 1.0 + pan;
+                // The band's own constant-power pan on its left/right pair: gains sqrt2 cos and
+                // sqrt2 sin of (pan + 1) pi / 4, unity at centre, so a moved band keeps its stereo power.
+                // The gains are recomputed only while the pan moves.
+                auto& cache = panCache[(std::size_t) b];
+                if (pan != cache.pan)
+                {
+                    const double theta = (pan + 1.0) * 0.25 * kPi;
+                    cache = { pan, kSqrt2 * std::cos (theta), kSqrt2 * std::sin (theta) };
+                }
+                const double lb = (mbv + sbv) * kSqrtHalf * cache.gl;
+                const double rb = (mbv - sbv) * kSqrtHalf * cache.gr;
                 mbv = (lb + rb) * kSqrtHalf;
                 sbv = (lb - rb) * kSqrtHalf;
             }
@@ -255,9 +271,16 @@ void Imager::process (double& l, double& r) noexcept
         const double p = power1ms;
         envFast = flushTiny (p + (p > envFast ? aFastUp : aFastDown) * (envFast - p));
         envSlow = flushTiny (p + (p > envSlow ? aSlowUp : aSlowDown) * (envSlow - p));
-        const double diff = powerToDb (envFast) - powerToDb (envSlow);
-        attack = smoothstep (diff, 3.0, 10.0);
-        decay = smoothstep (-diff, 3.0, 9.0);
+        if (++detectorCount >= kDetectorInterval)
+        {
+            // The dB comparison at control rate (every 8 samples): no log10 per sample.
+            detectorCount = 0;
+            const double diff = powerToDb (envFast) - powerToDb (envSlow);
+            detectedAttack = smoothstep (diff, 3.0, 10.0);
+            detectedDecay = smoothstep (-diff, 3.0, 9.0);
+        }
+        attack = detectedAttack;
+        decay = detectedDecay;
     }
     attackHold = attack > attackHold ? attack : flushTiny (attack + aGuardRelease * (attackHold - attack));
     const double guardGain = guardOn ? 1.0 - decorrelationGuard * attackHold : 1.0;
@@ -300,8 +323,11 @@ void Imager::process (double& l, double& r) noexcept
     l = (m + s) * kSqrtHalf;
     r = (m - s) * kSqrtHalf;
 
-    // Haas: the right channel late by up to t_max.
-    haasDelay.push (r);
+    // Haas: the right channel late by up to t_max. The line is written only while Haas is (becoming)
+    // active: the delay ramps up from 0 over 50 ms, so it never reads further back than was written.
+    const bool haasLive = mode == WidthMode::Haas || pendingMode == WidthMode::Haas || hm > 0.0;
+    if (haasLive)
+        haasDelay.push (r);
     if (mode == WidthMode::Haas || hm > 0.0)
     {
         const double delayed = haasDelay.read (hm * 1.0e-3 * fs, interp);
@@ -311,7 +337,9 @@ void Imager::process (double& l, double& r) noexcept
     const double phi = rotation.next();
     if (phi != 0.0)
     {
-        const double c = std::cos (phi), sn = std::sin (phi);
+        if (phi != rotationCache.pan)
+            rotationCache = { phi, std::cos (phi), std::sin (phi) };
+        const double c = rotationCache.gl, sn = rotationCache.gr;
         const double l2 = l * c - r * sn, r2 = l * sn + r * c;
         l = l2;
         r = r2;

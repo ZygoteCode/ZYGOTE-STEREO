@@ -5,7 +5,7 @@
 
 namespace zygote::stereo
 {
-/** ZYGOTE MOTION (docs/dsp/MOTION.md): one LFO (sine, triangle, saw, square, smooth random,
+/** ZYGOTE MOTION (docs/dsp/motion.md): one LFO (sine, triangle, saw, square, smooth random,
     sample & hold; corners softened over 2 % of the cycle) free-running or locked to the host tempo
     (cycle = beats x quarter notes, phase from the song position while playing). Modes:
       Auto-Pan   L x sqrt2 cos((1 + d u) pi/4), R x sqrt2 sin(...): equal power, unity at rest

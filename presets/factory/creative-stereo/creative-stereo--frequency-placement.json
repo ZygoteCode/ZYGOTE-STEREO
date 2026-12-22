@@ -8,13 +8,14 @@
   "expectedBehavior": "A spectrum spread across the image",
   "intensity": "strong",
   "processingMode": "",
-  "limitations": "Moves parts of one sound to different places: not for lead elements.",
+  "limitations": "Moves parts of one sound to different places: not for lead elements. A moved band is up to 3 dB lower in mono.",
   "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
   "author": "ZygoteCode",
   "version": "1.0.0",
   "validation": {
-    "monoSafe": true,
-    "wider": 0
+    "monoSafe": false,
+    "wider": 0,
+    "repairs": ""
   },
   "parameters": {
     "bands": "3",
