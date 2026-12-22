@@ -1,0 +1,20 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Delta Monitor",
+  "category": "Utility",
+  "description": "Neutral settings for delta listening of the processing you add.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Delta inspection",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {}
+}

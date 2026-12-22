@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Synth Bass Width",
+  "category": "Instrument Imaging",
+  "description": "Synth bass with mono low end and wide harmonics.",
+  "intendedSource": "Synth bass",
+  "expectedBehavior": "Synth bass with mono low end and wide harmonics.",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 150,
+    "bandWidth1": 0.0,
+    "bandWidth2": 1.6
+  }
+}

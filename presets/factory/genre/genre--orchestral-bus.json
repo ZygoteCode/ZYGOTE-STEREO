@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Orchestral Bus",
+  "category": "Genre",
+  "description": "Orchestral bus starting point: width 110 % (Classic), mono below 70 Hz.",
+  "intendedSource": "Instrument or mix bus",
+  "expectedBehavior": "A orchestral stereo bus",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Starting point: adjust to the material.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.1,
+    "widthMode": "Classic",
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 70
+  }
+}

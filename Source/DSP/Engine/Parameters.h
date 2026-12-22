@@ -1,0 +1,188 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace zygote::stereo
+{
+/** Quality modes (docs/dsp/QUALITY_MODES.md): interpolation of the modulated delays and the number
+    of all-pass stages of the decorrelators. All modes are zero-latency in v0.1. */
+enum class Quality
+{
+    Eco = 0,
+    LowLatency,
+    Balanced,
+    High,
+    Ultra
+};
+
+/** Width strategies of the imager (docs/dsp/IMAGER.md). */
+enum class WidthMode
+{
+    Classic = 0,     // S' = w S
+    Decorrelate,     // S' = S + (w - 1) c AP(M_hp): widens mono sources, mono fold-down unchanged
+    Spectral,        // as Decorrelate, amount rising with frequency (none in the bass)
+    Haas             // interchannel delay (widest, not mono-safe: comb filter in mono)
+};
+
+/** Processing topologies (docs/architecture/ROUTING.md). */
+enum class Routing
+{
+    Standard = 0,    // Repair > Imager > Shaper > Doublers > Motion
+    DoubleThenImage, // Repair > Doublers > Imager > Shaper > Motion (the doubles are imaged too)
+    DoubleFirst,     // Doublers > Repair > Imager > Shaper > Motion
+    ParallelDoubles  // Doublers fed from the dry input, mixed after the imaging chain
+};
+
+/** Monitoring outputs (docs/dsp/MONITORING.md). */
+enum class Monitor
+{
+    Stereo = 0,
+    Mono,
+    Mid,
+    Side,
+    Left,
+    Right,
+    Delta,
+    MonoDelta
+};
+
+enum class PolarityMode
+{
+    Off = 0,
+    Auto,
+    InvertLeft,
+    InvertRight
+};
+
+enum class MotionMode
+{
+    AutoPan = 0,
+    WidthLfo,
+    Rotation,
+    Tremolo
+};
+
+/** Voice Doubler styles (docs/dsp/VOICE_DOUBLER.md, table of style profiles). */
+enum class VoiceStyle
+{
+    TightDouble = 0,
+    NaturalDouble,
+    WideDouble,
+    IntimateDouble,
+    SoftBacking,
+    PopDouble,
+    RockDouble,
+    ThickVocal,
+    ChoirLike,
+    SubtleEnsemble,
+    AggressiveEnsemble,
+    CinematicVocal,
+    StereoLayer,
+    ArtificialDoubleTracking,
+    CreativePitchDouble,
+    Count
+};
+
+inline constexpr int kMaxBands = 8;
+inline constexpr int kMaxVoices = 8;
+
+/** Every user parameter of the engine, in engineering units. Defaults are an exact identity:
+    with them the engine outputs its input unchanged (bit for bit). */
+struct StereoParameters
+{
+    // Global
+    bool bypass = false;
+    double inputGainDb = 0.0, outputGainDb = 0.0;
+    double mix = 1.0;                       // 0..1, dry/wet of the whole chain
+    Quality quality = Quality::Balanced;
+    Routing routing = Routing::Standard;
+    Monitor monitor = Monitor::Stereo;
+    bool autoGain = false;                  // slow loudness match of the output to the input
+
+    // Spatial Integrity (MIG)
+    double integrity = 0.0;                 // 0..1, side limiting towards the correlation floor
+    double correlationFloor = -0.1;         // -1..0.6
+    double monoBelowHz = 0.0;               // 0 = off, else 40..500 Hz: side removed below
+    double monoBelowAmount = 1.0;           // 0..1
+
+    // Imager
+    bool imagerOn = true;
+    double width = 1.0;                     // 0..2
+    WidthMode widthMode = WidthMode::Classic;
+    double midGainDb = 0.0, sideGainDb = 0.0;
+    double balance = 0.0;                   // -1..1
+    double rotationDeg = 0.0;               // -45..45
+    double decorrelationLowHz = 250.0;      // decorrelated widening starts above this
+    double haasMaxMs = 12.0;                // Haas width at w = 2
+    int bands = 1;                          // 1..8 (1 = broadband only)
+    std::array<double, kMaxBands - 1> crossoverHz { 120.0, 400.0, 1200.0, 3000.0, 6000.0, 10000.0, 14000.0 };
+    std::array<double, kMaxBands> bandWidth { 1, 1, 1, 1, 1, 1, 1, 1 };       // 0..2
+    std::array<double, kMaxBands> bandMidDb {};                               // -12..12
+    std::array<double, kMaxBands> bandSideDb {};                              // -24..12
+    std::array<bool, kMaxBands> bandSolo {}, bandMute {};
+    double transientCenter = 0.0;           // 0..1: side lowered during attacks
+    double tailWidth = 0.0;                 // -1..1: side raised (+) or lowered (-) while the sound decays
+
+    // Repair
+    bool repairOn = false;
+    double balanceCorrection = 0.0;         // 0..1, re-centres the coherent image (per band)
+    double centerRecovery = 0.0;            // 0..1, removes the mid-coherent part of the side
+    double sideReduction = 0.0;             // 0..1, side compression above the ceiling
+    double sideCeilingDb = -6.0;            // side-to-mid ratio where the reduction starts
+    PolarityMode polarity = PolarityMode::Off;
+    bool delayAlign = false;                // estimates and removes an interchannel delay (<= 5 ms)
+
+    // Shaper
+    bool shaperOn = false;
+    double centerFocus = 0.0;               // -1..1
+    double sideTiltDb = 0.0;                // -12..12, side tilt around 1 kHz
+    double depth = 0.0;                     // 0..1, decorrelated early pattern in the side
+    double position = 0.0;                  // -1..1, moves the centre (mid pan)
+
+    // Doubler (ZVDA)
+    bool doublerOn = false;
+    int doublerVoices = 2;                  // 1..8
+    double doublerMix = 0.5;                // 0..1, level of the doubles
+    double doublerSpread = 0.8;             // 0..1
+    double doublerDetuneScale = 1.0;        // 0..2, scales the voices' static detune
+    double doublerDelayScale = 1.0;         // 0..2, scales the voices' delays
+    double doublerModRateHz = 0.4, doublerModCents = 0.0;   // periodic vibrato off: a periodic LFO reads as chorus (research/vocal_doubling)
+    double doublerDrift = 0.3;              // 0..1, natural variation
+    double doublerTone = 0.0;               // -1..1 darker / brighter doubles
+    double doublerHpfHz = 120.0;
+    double doublerAttack = 0.5;             // 0..1, transient preservation (doubles ducked on attacks)
+    std::uint32_t doublerSeed = 1;
+    std::array<double, kMaxVoices> voiceLevelDb { 0, 0, -1, -1, -2, -2, -3, -3 };
+    std::array<double, kMaxVoices> voicePan { -0.8, 0.8, -0.45, 0.45, -1.0, 1.0, -0.2, 0.2 };
+    std::array<double, kMaxVoices> voiceDelayMs { 14, 21, 9, 27, 18, 33, 24, 12 };
+    std::array<double, kMaxVoices> voiceDetuneCents { -7, 6, -11, 10, -4, 4, -14, 13 };
+
+    // Voice Doubler (ZVPI)
+    bool vocalOn = false;
+    VoiceStyle vocalStyle = VoiceStyle::NaturalDouble;
+    int vocalVoices = 2;                    // 1..8
+    double vocalMix = 0.5;
+    double vocalSpread = 0.8;
+    double vocalTiming = 0.5;               // 0..1 scales the style's timing variation
+    double vocalPitch = 0.5;                // 0..1 scales the style's pitch variation
+    double vocalTimbre = 0.3;               // 0..1 per-voice spectral variation
+    double vocalConsonants = 0.6;           // 0..1 consonant anchoring (doubled consonants tamed)
+    double vocalBreaths = 0.5;              // 0..1 breaths kept out of the doubles
+    bool vocalPhraseAware = true;           // new variation per phrase, changed in the pauses
+    double vocalHpfHz = 150.0;
+    double vocalTone = 0.0;
+    std::uint32_t vocalSeed = 1;
+
+    // Motion
+    bool motionOn = false;
+    MotionMode motionMode = MotionMode::AutoPan;
+    double motionRateHz = 0.5;
+    bool motionSync = false;
+    double motionBeats = 1.0;               // cycle length in quarter notes when synced
+    double motionDepth = 0.5;               // 0..1
+    int motionShape = 0;                    // LfoShape
+    double motionPhaseDeg = 0.0;            // offset (and right-channel offset for tremolo)
+};
+
+} // namespace zygote::stereo

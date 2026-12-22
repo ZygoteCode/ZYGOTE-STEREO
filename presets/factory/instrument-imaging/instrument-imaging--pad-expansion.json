@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Pad Expansion",
+  "category": "Instrument Imaging",
+  "description": "Very wide pads with tail widening.",
+  "intendedSource": "Pads, ambient keys",
+  "expectedBehavior": "A big, wide pad",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.8,
+    "widthMode": "Decorrelate",
+    "decorrelationLow": 200,
+    "tailWidth": 0.5,
+    "integrity": 0.5,
+    "correlationFloor": -0.1,
+    "monoBelow": 120
+  }
+}

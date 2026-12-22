@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Smooth Vocal Spread",
+  "category": "Vocal Imaging",
+  "description": "Width with a darker side: spread without harshness.",
+  "intendedSource": "Bright or harsh lead vocal",
+  "expectedBehavior": "Wide but smooth",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Less air than the Bright variant.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.45,
+    "widthMode": "Spectral",
+    "shaperOn": true,
+    "sideTilt": -4.0,
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 150
+  }
+}

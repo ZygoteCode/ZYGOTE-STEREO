@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Synth Spread",
+  "category": "Instrument Imaging",
+  "description": "Wide spectral spread for mono synth leads and plucks.",
+  "intendedSource": "Mono synth",
+  "expectedBehavior": "A wide synth",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.8,
+    "widthMode": "Spectral",
+    "integrity": 0.6,
+    "correlationFloor": 0.0,
+    "monoBelow": 120
+  }
+}

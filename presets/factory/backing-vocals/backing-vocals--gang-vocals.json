@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Gang Vocals",
+  "category": "Backing Vocals",
+  "description": "Eight loose rock voices: a shouted crowd from one take.",
+  "intendedSource": "Shouted backing vocals",
+  "expectedBehavior": "A gang-vocal stack",
+  "intensity": "extreme",
+  "processingMode": "ZVPI",
+  "limitations": "Simulated crowd; very loose timing.",
+  "gainMatching": "Doubles add level (+4 dB or more): use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Rock Double",
+    "vocalVoices": 8,
+    "vocalMix": 0.6,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.8,
+    "vocalPitch": 0.7,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

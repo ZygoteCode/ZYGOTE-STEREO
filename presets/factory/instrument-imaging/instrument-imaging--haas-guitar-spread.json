@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Haas Guitar Spread",
+  "category": "Instrument Imaging",
+  "description": "A mono guitar spread with a short Haas delay.",
+  "intendedSource": "Mono rhythm guitar",
+  "expectedBehavior": "Wide guitar",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "Haas widening changes the mono fold-down (comb filter): check MONITOR > Mono before committing.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.8,
+    "widthMode": "Haas",
+    "haasMax": 14,
+    "monoBelow": 150
+  }
+}

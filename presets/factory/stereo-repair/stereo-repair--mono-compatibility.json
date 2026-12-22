@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Mono Compatibility",
+  "category": "Stereo Repair",
+  "description": "Guard at a positive correlation floor with mono bass.",
+  "intendedSource": "Mixes for mono playback (phones, clubs)",
+  "expectedBehavior": "Safe mono fold-down",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Narrows very wide material.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "integrity": 0.9,
+    "correlationFloor": 0.3,
+    "monoBelow": 120
+  }
+}

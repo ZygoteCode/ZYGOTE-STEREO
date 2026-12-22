@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Moving Stereo",
+  "category": "Creative Stereo",
+  "description": "Slow auto-pan of the whole image.",
+  "intendedSource": "Synths, loops",
+  "expectedBehavior": "Gentle movement",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Movement can distract on leads.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "motionOn": true,
+    "motionMode": "Auto-Pan",
+    "motionRate": 0.25,
+    "motionDepth": 0.5,
+    "motionShape": "Sine",
+    "motionSync": false,
+    "motionDivision": "1/4",
+    "motionPhase": 0.0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Delayed Mic Fix",
+  "category": "Stereo Repair",
+  "description": "Constant delay between the two channels removed.",
+  "intendedSource": "Constant delay between the two channels removed.",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "delayAlign": true
+  }
+}

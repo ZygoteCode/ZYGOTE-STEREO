@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Mandolin & Banjo Spread",
+  "category": "Instrument Imaging",
+  "description": "Bright plucked strings widened above 1 kHz, attacks centred.",
+  "intendedSource": "Mandolin, banjo, bouzouki",
+  "expectedBehavior": "A wide, articulate pluck",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 1000,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.4,
+    "transientCenter": 0.5
+  }
+}

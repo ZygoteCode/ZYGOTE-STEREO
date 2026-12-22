@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Gentle Stereo Expansion",
+  "category": "Mastering",
+  "description": "Three bands, wider mids and top, mono low end.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A gently wider master",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 150,
+    "crossover2": 3000,
+    "bandWidth1": 0.9,
+    "bandWidth2": 1.12,
+    "bandWidth3": 1.18,
+    "monoBelow": 80
+  }
+}

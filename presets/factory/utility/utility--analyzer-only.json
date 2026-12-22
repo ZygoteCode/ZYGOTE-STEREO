@@ -1,0 +1,22 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Analyzer Only",
+  "category": "Utility",
+  "description": "Neutral: an exact identity; use the scope, meters and report.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Analysis without processing",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Processes nothing.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "imagerOn": true
+  }
+}

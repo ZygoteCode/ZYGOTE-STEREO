@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Harmony Pair Tight",
+  "category": "Backing Vocals",
+  "description": "Two tight doubles for a harmony line.",
+  "intendedSource": "Harmony vocal",
+  "expectedBehavior": "A tight harmony pair",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Tight Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.45,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 8,
+    "vocalPhrase": true
+  }
+}

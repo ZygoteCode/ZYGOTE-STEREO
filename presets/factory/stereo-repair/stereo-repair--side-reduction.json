@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Side Reduction",
+  "category": "Stereo Repair",
+  "description": "Side compressed above -6 dB S/M.",
+  "intendedSource": "Over-widened mixes",
+  "expectedBehavior": "A controlled side",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "repairOn": true,
+    "sideReduction": 0.7,
+    "sideCeiling": -6.0
+  }
+}

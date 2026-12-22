@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Wide Lead",
+  "category": "Vocal Imaging",
+  "description": "A wide lead for dense pop arrangements: spectral decorrelation with the integrity guard holding the floor.",
+  "intendedSource": "Mono lead vocal",
+  "expectedBehavior": "Wider, larger lead; mono identical",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "Can sound processed on exposed, sparse mixes.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.7,
+    "widthMode": "Spectral",
+    "integrity": 0.6,
+    "correlationFloor": 0.1,
+    "monoBelow": 150
+  }
+}

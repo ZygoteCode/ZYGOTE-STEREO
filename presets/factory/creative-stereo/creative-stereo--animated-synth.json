@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Animated Synth",
+  "category": "Creative Stereo",
+  "description": "Synced rotation, quarter notes, triangle.",
+  "intendedSource": "Synths",
+  "expectedBehavior": "Animated image",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "motionOn": true,
+    "motionMode": "Rotation",
+    "motionRate": 0.5,
+    "motionDepth": 0.6,
+    "motionShape": "Triangle",
+    "motionSync": true,
+    "motionDivision": "1/4",
+    "motionPhase": 0.0
+  }
+}

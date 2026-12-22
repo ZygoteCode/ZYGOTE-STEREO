@@ -1,0 +1,23 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Bass Center",
+  "category": "Stereo Repair",
+  "description": "Everything below 120 Hz to mono, phase-coherent.",
+  "intendedSource": "Mixes or stems with wide bass",
+  "expectedBehavior": "Mono bass",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Removes intentional bass width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "monoBelow": 120,
+    "monoAmount": 1.0
+  }
+}

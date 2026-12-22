@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Soft Stereo Lead",
+  "category": "Vocal Imaging",
+  "description": "Gentle decorrelation with a softer, more open centre (negative focus).",
+  "intendedSource": "Breathy or soft lead vocal",
+  "expectedBehavior": "A softer, more enveloping lead",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Lowers the presence of the centre slightly.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.35,
+    "widthMode": "Decorrelate",
+    "decorrelationLow": 400,
+    "shaperOn": true,
+    "centerFocus": -0.25,
+    "integrity": 0.4,
+    "correlationFloor": 0.15
+  }
+}

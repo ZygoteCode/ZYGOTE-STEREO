@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Asymmetry Correction",
+  "category": "Stereo Repair",
+  "description": "Rebalance with stronger centre recovery, per band.",
+  "intendedSource": "Asymmetric stereo recordings",
+  "expectedBehavior": "A symmetric image",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "repairOn": true,
+    "balanceFix": 0.9,
+    "centerRecovery": 0.4
+  }
+}

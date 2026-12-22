@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Cassette Azimuth",
+  "category": "Stereo Repair",
+  "description": "Aligns the channels of an azimuth-misaligned tape transfer; residual treble side held under a ceiling.",
+  "intendedSource": "Aligns the channels of an azimuth-misaligned tape transfer; residual treble side held under a ceiling.",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "delayAlign": true,
+    "sideReduction": 0.3,
+    "sideCeiling": -12
+  }
+}

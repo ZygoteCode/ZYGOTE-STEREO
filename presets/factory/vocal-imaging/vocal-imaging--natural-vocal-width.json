@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Natural Vocal Width",
+  "category": "Vocal Imaging",
+  "description": "A little air around the lead: decorrelated width above 1.2 kHz only, centre untouched.",
+  "intendedSource": "Mono lead vocal on a stereo track",
+  "expectedBehavior": "Slightly wider lead with an unchanged mono fold-down",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "On a dry mono vocal the added width is subtle by design.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.25,
+    "widthMode": "Spectral",
+    "integrity": 0.4,
+    "correlationFloor": 0.2
+  }
+}

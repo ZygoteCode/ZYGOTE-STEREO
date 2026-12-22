@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Slow Rotation 2 Bars",
+  "category": "Creative Stereo",
+  "description": "Rotation, synced to 2 bars, sine LFO.",
+  "intendedSource": "Synths, pads, loops",
+  "expectedBehavior": "Tempo-synced movement",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Needs the host tempo (free-running at the Rate otherwise).",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "motionOn": true,
+    "motionMode": "Rotation",
+    "motionRate": 0.5,
+    "motionDepth": 0.5,
+    "motionShape": "Sine",
+    "motionSync": true,
+    "motionDivision": "2 bars",
+    "motionPhase": 0.0
+  }
+}

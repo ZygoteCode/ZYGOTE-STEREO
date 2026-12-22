@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Whisper Backings",
+  "category": "Backing Vocals",
+  "description": "Whispered backings: soft, dark, consonants anchored.",
+  "intendedSource": "Whispered vocals",
+  "expectedBehavior": "Soft whisper layers",
+  "intensity": "subtle",
+  "processingMode": "ZVPI",
+  "limitations": "",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Soft Backing Vocal",
+    "vocalVoices": 4,
+    "vocalMix": 0.4,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.9,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": -0.4,
+    "vocalSeed": 7,
+    "vocalPhrase": true
+  }
+}

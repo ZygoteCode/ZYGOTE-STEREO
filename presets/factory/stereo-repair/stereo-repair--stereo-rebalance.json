@@ -1,0 +1,23 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Rebalance",
+  "category": "Stereo Repair",
+  "description": "Per-band rebalance of a lopsided coherent image.",
+  "intendedSource": "Mixes leaning to one side",
+  "expectedBehavior": "A centred image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Hard-panned, uncorrelated parts do not move.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "balanceFix": 0.8
+  }
+}

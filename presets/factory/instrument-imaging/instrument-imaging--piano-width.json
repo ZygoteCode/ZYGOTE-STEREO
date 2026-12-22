@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Piano Width",
+  "category": "Instrument Imaging",
+  "description": "Stereo piano: bass narrowed, mids and top widened.",
+  "intendedSource": "Stereo piano",
+  "expectedBehavior": "A wider but stable piano",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Close-miked pianos can already be very wide.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 200,
+    "crossover2": 2000,
+    "bandWidth1": 0.7,
+    "bandWidth2": 1.2,
+    "bandWidth3": 1.35,
+    "integrity": 0.5,
+    "correlationFloor": 0.1
+  }
+}

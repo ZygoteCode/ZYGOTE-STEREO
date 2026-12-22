@@ -1,0 +1,81 @@
+// zystereo_ui_snapshot - renders the editor off-screen to a PNG after processing a synthetic stereo
+// programme (a centred voice-like tone, a panned instrument, decorrelated ambience), so the interface
+// can be reviewed without a host.
+//
+//   zystereo_ui_snapshot <out.png> [width height [page]]     page: imager|bands|repair|shaper|doubler|voices|voice|motion
+
+#include "PluginEditor/PluginEditor.h"
+#include "PluginProcessor/PluginProcessor.h"
+
+#include <cmath>
+
+int main (int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        std::printf ("usage: zystereo_ui_snapshot <out.png> [width height [page]]\n");
+        return 2;
+    }
+    const juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));
+    const int width = argc >= 4 ? std::atoi (argv[2]) : 1240;
+    const int height = argc >= 4 ? std::atoi (argv[3]) : 800;
+    const juce::String pageName = argc >= 5 ? juce::String (argv[4]) : juce::String ("imager");
+
+    juce::ScopedJuceInitialiser_GUI juceInit;
+    zygote::ZygoteStereoProcessor processor;
+    auto set = [&processor] (const char* id, float v) {
+        if (auto* prm = processor.getValueTreeState().getParameter (id))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    };
+    set (zygote::params::id::width, 1.5f);
+    set (zygote::params::id::widthMode, 1.0f);
+    set (zygote::params::id::integrity, 0.5f);
+    set (zygote::params::id::monoBelow, 120.0f);
+    set (zygote::params::id::doublerOn, 1.0f);
+    const double fs = 48000.0;
+    const int block = 480;
+    processor.setPlayConfigDetails (2, 2, fs, block);
+    processor.prepareToPlay (fs, block);
+
+    std::unique_ptr<juce::AudioProcessorEditor> base (processor.createEditorAndMakeActive());
+    auto* editor = dynamic_cast<zygote::ZygoteStereoEditor*> (base.get());
+    if (editor == nullptr)
+        return 1;
+    editor->setSize (width, height);
+    const char* names[] = { "imager", "bands", "repair", "shaper", "doubler", "voices", "voice", "motion" };
+    for (int i = 0; i < 8; ++i)
+        if (pageName == names[i])
+            editor->showPage ((zygote::ZygoteStereoEditor::Page) i);
+
+    juce::AudioBuffer<float> buffer (2, block);
+    juce::MidiBuffer midi;
+    juce::Random rng (7);
+    double phase = 0.0, phase2 = 0.0;
+    for (int b = 0; b < 400; ++b)
+    {
+        for (int i = 0; i < block; ++i)
+        {
+            const double t = (b * block + i) / fs;
+            phase += 2.0 * juce::MathConstants<double>::pi * 196.0 / fs;
+            phase2 += 2.0 * juce::MathConstants<double>::pi * 330.0 / fs;
+            const double voice = 0.25 * (std::sin (phase) + 0.4 * std::sin (2 * phase) + 0.2 * std::sin (3 * phase)) * (0.6 + 0.4 * std::sin (2.0 * t));
+            const double inst = 0.12 * std::sin (phase2);
+            const double amb1 = 0.03 * (rng.nextFloat() * 2.0f - 1.0f), amb2 = 0.03 * (rng.nextFloat() * 2.0f - 1.0f);
+            buffer.setSample (0, i, (float) (voice + 0.8 * inst + amb1));
+            buffer.setSample (1, i, (float) (voice + 0.3 * inst + amb2));
+        }
+        processor.processBlock (buffer, midi);
+        if (b % 3 == 0)
+            editor->refreshFromProcessor();
+    }
+    for (int k = 0; k < 30; ++k)
+        editor->refreshFromProcessor();
+    juce::Image img = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
+    out.deleteFile();
+    juce::FileOutputStream stream (out);
+    juce::PNGImageFormat png;
+    if (! stream.openedOk() || ! png.writeImageToStream (img, stream))
+        return 1;
+    std::printf ("wrote %s\n", out.getFullPathName().toRawUTF8());
+    return 0;
+}

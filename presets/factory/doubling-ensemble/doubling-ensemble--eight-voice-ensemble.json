@@ -1,0 +1,34 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Eight Voice Ensemble",
+  "category": "Doubling & Ensemble",
+  "description": "Eight voices, wide, slow drift.",
+  "intendedSource": "Pads, strings, choirs",
+  "expectedBehavior": "A large ensemble",
+  "intensity": "extreme",
+  "processingMode": "ZVDA",
+  "limitations": "Highest CPU of the doubler.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "doublerOn": true,
+    "doublerVoices": 8,
+    "doublerMix": 0.45,
+    "doublerSpread": 1.0,
+    "doublerDetune": 1.0,
+    "doublerDelay": 1.0,
+    "doublerModRate": 0.4,
+    "doublerModDepth": 0.0,
+    "doublerDrift": 0.6,
+    "doublerTone": 0.0,
+    "doublerHpf": 120.0,
+    "doublerAttack": 0.5,
+    "doublerSeed": 1
+  }
+}

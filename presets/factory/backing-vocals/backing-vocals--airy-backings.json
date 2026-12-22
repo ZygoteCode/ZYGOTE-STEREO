@@ -1,0 +1,37 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Airy Backings",
+  "category": "Backing Vocals",
+  "description": "Spread backings with an airy, high-passed double layer.",
+  "intendedSource": "Backing vocals",
+  "expectedBehavior": "Light, airy backings",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "Thin on low voices.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Soft Backing Vocal",
+    "vocalVoices": 4,
+    "vocalMix": 0.5,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 300,
+    "vocalTone": 0.4,
+    "vocalSeed": 1,
+    "vocalPhrase": true,
+    "width": 1.2,
+    "widthMode": "Spectral"
+  }
+}

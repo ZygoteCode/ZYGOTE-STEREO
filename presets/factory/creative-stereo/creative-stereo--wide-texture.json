@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Wide Texture",
+  "category": "Creative Stereo",
+  "description": "Spectral width with a bright side.",
+  "intendedSource": "Textures, noise",
+  "expectedBehavior": "A wide, glittery texture",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.9,
+    "widthMode": "Spectral",
+    "shaperOn": true,
+    "sideTilt": 6.0
+  }
+}

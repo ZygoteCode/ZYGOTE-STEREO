@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Dense Choir",
+  "category": "Backing Vocals",
+  "description": "Eight voices with strong timing and pitch variation.",
+  "intendedSource": "Backing harmonies",
+  "expectedBehavior": "A dense choir",
+  "intensity": "extreme",
+  "processingMode": "ZVPI",
+  "limitations": "Smears consonants of fast lyrics.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Choir-Like",
+    "vocalVoices": 8,
+    "vocalMix": 0.65,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.8,
+    "vocalPitch": 0.8,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

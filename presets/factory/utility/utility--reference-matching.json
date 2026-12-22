@@ -1,0 +1,22 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Reference Matching",
+  "category": "Utility",
+  "description": "Neutral settings with AUTO GAIN on, for level-matched comparisons.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Level-matched A/B",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "autoGain": true
+  }
+}

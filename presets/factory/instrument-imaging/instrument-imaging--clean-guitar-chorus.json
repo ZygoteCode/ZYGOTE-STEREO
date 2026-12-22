@@ -1,0 +1,34 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Clean Guitar Chorus",
+  "category": "Instrument Imaging",
+  "description": "Clean guitar with a gentle two-voice chorus (periodic modulation by design).",
+  "intendedSource": "Clean electric guitar",
+  "expectedBehavior": "A classic clean chorus",
+  "intensity": "moderate",
+  "processingMode": "ZVDA",
+  "limitations": "Audible modulation by design.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "doublerOn": true,
+    "doublerVoices": 2,
+    "doublerMix": 0.5,
+    "doublerSpread": 0.9,
+    "doublerDetune": 1.0,
+    "doublerDelay": 1.0,
+    "doublerModRate": 0.7,
+    "doublerModDepth": 5.0,
+    "doublerDrift": 0.2,
+    "doublerTone": 0.0,
+    "doublerHpf": 150,
+    "doublerAttack": 0.5,
+    "doublerSeed": 1
+  }
+}

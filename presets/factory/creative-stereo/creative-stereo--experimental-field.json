@@ -1,0 +1,31 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Experimental Field",
+  "category": "Creative Stereo",
+  "description": "Smooth-random rotation and a Haas spread.",
+  "intendedSource": "Effects",
+  "expectedBehavior": "An unstable, experimental image",
+  "intensity": "extreme",
+  "processingMode": "",
+  "limitations": "Haas widening changes the mono fold-down (comb filter): check MONITOR > Mono before committing.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.5,
+    "widthMode": "Haas",
+    "motionOn": true,
+    "motionMode": "Rotation",
+    "motionRate": 0.4,
+    "motionDepth": 0.8,
+    "motionShape": "Smooth Random",
+    "motionSync": false,
+    "motionDivision": "1/4",
+    "motionPhase": 0.0
+  }
+}

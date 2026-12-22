@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Interview Two Mics",
+  "category": "Stereo Repair",
+  "description": "Two mics on one table: delay aligned, centre recovered.",
+  "intendedSource": "Two mics on one table",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "delayAlign": true,
+    "centerRecovery": 0.3
+  }
+}

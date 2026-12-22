@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Doubles Keep Breaths",
+  "category": "Voice Doubling",
+  "description": "Natural doubles that keep the breaths (for breathy, intimate styles).",
+  "intendedSource": "Breathy lead vocal",
+  "expectedBehavior": "Doubles that breathe with the lead",
+  "intensity": "subtle",
+  "processingMode": "ZVPI",
+  "limitations": "Breaths are doubled too.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Natural Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.4,
+    "vocalSpread": 0.85,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.0,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 3,
+    "vocalPhrase": true
+  }
+}

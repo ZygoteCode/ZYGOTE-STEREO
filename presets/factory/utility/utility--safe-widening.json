@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Safe Widening",
+  "category": "Utility",
+  "description": "+30 % decorrelated width with the guard at 0.2: mono fold-down unchanged.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Safe width",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.3,
+    "widthMode": "Decorrelate",
+    "integrity": 0.7,
+    "correlationFloor": 0.2,
+    "monoBelow": 100
+  }
+}

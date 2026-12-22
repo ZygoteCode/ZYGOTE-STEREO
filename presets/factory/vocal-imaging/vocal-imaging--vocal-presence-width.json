@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vocal Presence Width",
+  "category": "Vocal Imaging",
+  "description": "Presence focus in the centre, width below and above it.",
+  "intendedSource": "Lead vocal in a busy mix",
+  "expectedBehavior": "Intelligible centre, wider surroundings",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "The 2.5 kHz focus adds presence: compare level-matched.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "shaperOn": true,
+    "centerFocus": 0.5,
+    "width": 1.3,
+    "widthMode": "Spectral",
+    "integrity": 0.4,
+    "correlationFloor": 0.15
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Motion",
+  "category": "Creative Stereo",
+  "description": "Synced width LFO, half-note cycle.",
+  "intendedSource": "Pads, arps",
+  "expectedBehavior": "Breathing width",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.4,
+    "widthMode": "Decorrelate",
+    "motionOn": true,
+    "motionMode": "Width LFO",
+    "motionRate": 0.5,
+    "motionDepth": 0.7,
+    "motionShape": "Sine",
+    "motionSync": true,
+    "motionDivision": "1/2",
+    "motionPhase": 0.0
+  }
+}

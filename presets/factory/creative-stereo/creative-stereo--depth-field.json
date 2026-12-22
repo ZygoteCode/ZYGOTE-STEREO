@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Depth Field",
+  "category": "Creative Stereo",
+  "description": "Strong depth pattern with a darker side: distance impression.",
+  "intendedSource": "Pads, ambient, effects",
+  "expectedBehavior": "A deeper field",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "An impression of depth, not a 3D scene.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "shaperOn": true,
+    "depth": 0.9,
+    "sideTilt": -3.0,
+    "width": 1.2,
+    "widthMode": "Decorrelate"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Subtle Master Width",
+  "category": "Mastering",
+  "description": "Classic side +1.5 dB above 2 kHz only.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "Subtle top width",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 2000,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.19
+  }
+}

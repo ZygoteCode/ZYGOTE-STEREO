@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Overheads Open",
+  "category": "Instrument Imaging",
+  "description": "Drum overheads widened above 1 kHz, attacks centred.",
+  "intendedSource": "Drum overheads",
+  "expectedBehavior": "Drum overheads widened above 1 kHz, attacks centred.",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 1000,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.35,
+    "transientCenter": 0.4
+  }
+}

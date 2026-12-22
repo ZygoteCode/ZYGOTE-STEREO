@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Streaming Mono-Safe",
+  "category": "Mastering",
+  "description": "Guard at a 0.3 correlation floor and mono bass: safe on phones and smart speakers.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A master that survives mono playback",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "integrity": 0.8,
+    "correlationFloor": 0.3,
+    "monoBelow": 110
+  }
+}

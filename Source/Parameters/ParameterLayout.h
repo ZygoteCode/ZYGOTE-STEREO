@@ -1,0 +1,142 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "DSP/Engine/Parameters.h"
+
+#include <functional>
+#include <vector>
+
+namespace zygote::params
+{
+/** Stable parameter identifiers. NEVER rename or reuse an ID: hosts store automation and sessions
+    by ID. The integer passed to juce::ParameterID is the version hint (1 = v0.1). */
+namespace id
+{
+    // global
+    inline constexpr const char* bypass = "bypass";
+    inline constexpr const char* inputGain = "inputGain";
+    inline constexpr const char* outputGain = "outputGain";
+    inline constexpr const char* mix = "mix";
+    inline constexpr const char* quality = "quality";
+    inline constexpr const char* routing = "routing";
+    inline constexpr const char* monitor = "monitor";
+    inline constexpr const char* autoGain = "autoGain";
+    // spatial integrity
+    inline constexpr const char* integrity = "integrity";
+    inline constexpr const char* correlationFloor = "correlationFloor";
+    inline constexpr const char* monoBelow = "monoBelow";
+    inline constexpr const char* monoAmount = "monoAmount";
+    // imager
+    inline constexpr const char* imagerOn = "imagerOn";
+    inline constexpr const char* width = "width";
+    inline constexpr const char* widthMode = "widthMode";
+    inline constexpr const char* midGain = "midGain";
+    inline constexpr const char* sideGain = "sideGain";
+    inline constexpr const char* balance = "balance";
+    inline constexpr const char* rotation = "rotation";
+    inline constexpr const char* decorrelationLow = "decorrelationLow";
+    inline constexpr const char* haasMax = "haasMax";
+    inline constexpr const char* bands = "bands";
+    inline constexpr const char* transientCenter = "transientCenter";
+    inline constexpr const char* tailWidth = "tailWidth";
+    // repair
+    inline constexpr const char* repairOn = "repairOn";
+    inline constexpr const char* balanceFix = "balanceFix";
+    inline constexpr const char* centerRecovery = "centerRecovery";
+    inline constexpr const char* sideReduction = "sideReduction";
+    inline constexpr const char* sideCeiling = "sideCeiling";
+    inline constexpr const char* polarity = "polarity";
+    inline constexpr const char* delayAlign = "delayAlign";
+    // shaper
+    inline constexpr const char* shaperOn = "shaperOn";
+    inline constexpr const char* centerFocus = "centerFocus";
+    inline constexpr const char* sideTilt = "sideTilt";
+    inline constexpr const char* depth = "depth";
+    inline constexpr const char* position = "position";
+    // doubler
+    inline constexpr const char* doublerOn = "doublerOn";
+    inline constexpr const char* doublerVoices = "doublerVoices";
+    inline constexpr const char* doublerMix = "doublerMix";
+    inline constexpr const char* doublerSpread = "doublerSpread";
+    inline constexpr const char* doublerDetune = "doublerDetune";
+    inline constexpr const char* doublerDelay = "doublerDelay";
+    inline constexpr const char* doublerModRate = "doublerModRate";
+    inline constexpr const char* doublerModDepth = "doublerModDepth";
+    inline constexpr const char* doublerDrift = "doublerDrift";
+    inline constexpr const char* doublerTone = "doublerTone";
+    inline constexpr const char* doublerHpf = "doublerHpf";
+    inline constexpr const char* doublerAttack = "doublerAttack";
+    inline constexpr const char* doublerSeed = "doublerSeed";
+    // voice doubler
+    inline constexpr const char* vocalOn = "vocalOn";
+    inline constexpr const char* vocalStyle = "vocalStyle";
+    inline constexpr const char* vocalVoices = "vocalVoices";
+    inline constexpr const char* vocalMix = "vocalMix";
+    inline constexpr const char* vocalSpread = "vocalSpread";
+    inline constexpr const char* vocalTiming = "vocalTiming";
+    inline constexpr const char* vocalPitch = "vocalPitch";
+    inline constexpr const char* vocalTimbre = "vocalTimbre";
+    inline constexpr const char* vocalConsonants = "vocalConsonants";
+    inline constexpr const char* vocalBreaths = "vocalBreaths";
+    inline constexpr const char* vocalPhrase = "vocalPhrase";
+    inline constexpr const char* vocalHpf = "vocalHpf";
+    inline constexpr const char* vocalTone = "vocalTone";
+    inline constexpr const char* vocalSeed = "vocalSeed";
+    // motion
+    inline constexpr const char* motionOn = "motionOn";
+    inline constexpr const char* motionMode = "motionMode";
+    inline constexpr const char* motionRate = "motionRate";
+    inline constexpr const char* motionSync = "motionSync";
+    inline constexpr const char* motionDivision = "motionDivision";
+    inline constexpr const char* motionDepth = "motionDepth";
+    inline constexpr const char* motionShape = "motionShape";
+    inline constexpr const char* motionPhase = "motionPhase";
+} // namespace id
+
+/** Indexed parameters: crossover k (1-7), band k (1-8), voice k (1-8). */
+juce::String crossoverId (int k);
+juce::String bandWidthId (int k);
+juce::String bandMidId (int k);
+juce::String bandSideId (int k);
+juce::String bandSoloId (int k);
+juce::String bandMuteId (int k);
+juce::String voiceLevelId (int k);
+juce::String voicePanId (int k);
+juce::String voiceDelayId (int k);
+juce::String voiceDetuneId (int k);
+
+/** Band-count choices (index -> bands). */
+inline constexpr int kBandChoices[] = { 1, 2, 3, 4, 6, 8 };
+/** Tempo divisions of the motion LFO (index -> cycle length in quarter notes). */
+inline constexpr double kDivisionBeats[] = { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0, 1.5, 0.75 };
+
+/** Version of the saved state layout (stored as an attribute; used to migrate old sessions). */
+inline constexpr int kStateVersion = 1;
+
+/** Parameters presets neither store nor apply: bypass and the monitoring selector (listening
+    choices), and the quality mode (an engineering choice of CPU against precision). */
+bool isExcludedFromPresets (const juce::String& parameterId);
+/** Monitoring switches: undo / redo and A/B leave them alone. */
+bool isMonitoringParameter (const juce::String& parameterId);
+
+juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+/** Cached raw-value pointers, read once per audio block into the engine parameters (RT-safe). */
+class ParameterReader
+{
+public:
+    explicit ParameterReader (juce::AudioProcessorValueTreeState& state);
+    [[nodiscard]] stereo::StereoParameters read() const noexcept;
+
+private:
+    struct Binding
+    {
+        std::atomic<float>* value;
+        void (*apply) (stereo::StereoParameters&, float, int);
+        int index;
+    };
+    std::vector<Binding> bindings;
+};
+
+} // namespace zygote::params

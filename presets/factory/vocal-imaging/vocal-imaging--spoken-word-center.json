@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Spoken Word Center",
+  "category": "Vocal Imaging",
+  "description": "Narration: narrow, recovered centre, no stereo room smear.",
+  "intendedSource": "Spoken word, voice-over",
+  "expectedBehavior": "A clean centred voice",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "width": 0.5,
+    "repairOn": true,
+    "centerRecovery": 0.7
+  }
+}

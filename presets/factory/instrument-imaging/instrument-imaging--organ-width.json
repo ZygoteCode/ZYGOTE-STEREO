@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Organ Width",
+  "category": "Instrument Imaging",
+  "description": "Organ widened gently, bass mono.",
+  "intendedSource": "Organ",
+  "expectedBehavior": "Organ widened gently, bass mono.",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.4,
+    "widthMode": "Decorrelate",
+    "integrity": 0.4,
+    "correlationFloor": 0.1,
+    "monoBelow": 150
+  }
+}

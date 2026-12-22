@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Keys",
+  "category": "Instrument Imaging",
+  "description": "Decorrelated width for mono keys and electric pianos.",
+  "intendedSource": "Mono keys, Rhodes, Wurlitzer",
+  "expectedBehavior": "Stereo keys",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.6,
+    "widthMode": "Decorrelate",
+    "decorrelationLow": 200,
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 120
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Low Voice Double",
+  "category": "Voice Doubling",
+  "description": "Doubles for baritone and bass voices: lower high-pass, darker.",
+  "intendedSource": "Low male lead vocal",
+  "expectedBehavior": "A full low double",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Natural Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.45,
+    "vocalSpread": 0.85,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 80,
+    "vocalTone": -0.2,
+    "vocalSeed": 5,
+    "vocalPhrase": true
+  }
+}

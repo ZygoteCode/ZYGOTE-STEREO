@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo FX Tamer",
+  "category": "Vocal Imaging",
+  "description": "Keeps a lead centred while its stereo delays stay wide only in the tails.",
+  "intendedSource": "Lead vocal with stereo FX",
+  "expectedBehavior": "Dry centre, wide FX tails",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "transientCenter": 0.8,
+    "tailWidth": 0.3,
+    "repairOn": true,
+    "centerRecovery": 0.4
+  }
+}

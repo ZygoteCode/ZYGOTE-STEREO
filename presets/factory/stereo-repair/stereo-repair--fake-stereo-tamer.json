@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Fake Stereo Tamer",
+  "category": "Stereo Repair",
+  "description": "Calms an old fake-stereo (Haas/comb) master: side ceiling and mono bass.",
+  "intendedSource": "Calms an old fake-stereo (Haas/comb) master",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "repairOn": true,
+    "sideReduction": 0.8,
+    "sideCeiling": -8,
+    "monoBelow": 200
+  }
+}

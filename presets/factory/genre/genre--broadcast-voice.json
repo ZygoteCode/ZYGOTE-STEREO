@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Broadcast Voice",
+  "category": "Genre",
+  "description": "Broadcast voice: centred, narrow, mono below 150 Hz, centre recovered.",
+  "intendedSource": "Spoken voice",
+  "expectedBehavior": "An intelligible centred voice",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Narrows stereo room tone.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "width": 0.25,
+    "monoBelow": 200,
+    "repairOn": true,
+    "centerRecovery": 0.6,
+    "balanceFix": 0.8
+  }
+}

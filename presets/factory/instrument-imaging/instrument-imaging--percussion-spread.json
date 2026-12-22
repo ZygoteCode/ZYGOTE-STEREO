@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Percussion Spread",
+  "category": "Instrument Imaging",
+  "description": "Percussion widened above 500 Hz.",
+  "intendedSource": "Percussion bus",
+  "expectedBehavior": "Spread percussion",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 500,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.5,
+    "integrity": 0.4,
+    "correlationFloor": 0.1
+  }
+}

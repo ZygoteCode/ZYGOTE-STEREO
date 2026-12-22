@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Bright Vocal Spread",
+  "category": "Vocal Imaging",
+  "description": "Width only in the brilliance band with a brighter side.",
+  "intendedSource": "Dark or dull lead vocal",
+  "expectedBehavior": "Air and spread on top, centre unchanged",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Emphasises breaths and sibilants in the side.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.5,
+    "widthMode": "Spectral",
+    "shaperOn": true,
+    "sideTilt": 6.0,
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 150
+  }
+}

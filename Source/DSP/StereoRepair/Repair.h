@@ -1,0 +1,111 @@
+#pragma once
+
+#include "DSP/Core/DelayLine.h"
+#include "DSP/Core/Fft.h"
+#include "DSP/Core/Filters.h"
+#include "DSP/Core/Modulation.h"
+#include "DSP/Engine/Parameters.h"
+
+#include <array>
+#include <vector>
+
+namespace zygote::stereo
+{
+/** Estimates the delay between L and R with the generalised cross-correlation with phase transform
+    (GCC-PHAT, Knapp & Carter 1976): frames of ~85 ms (Hann, hop 1/2), cross-spectrum normalised to
+    unit magnitude and averaged over frames, inverse FFT, peak within +-5 ms refined by a parabola.
+    A peak below 0.25 (no common source) leaves the estimate unchanged. */
+class DelayEstimator
+{
+public:
+    void prepare (double sampleRate);
+    void reset() noexcept;
+    /** Feeds one frame; returns true when a new estimate is available. */
+    bool push (double l, double r) noexcept;
+    /** Delay of L behind R in samples (positive: L late, delay R to align). */
+    [[nodiscard]] double lagSamples() const noexcept { return lag; }
+    [[nodiscard]] double strength() const noexcept { return peak; }
+
+private:
+    void analyse() noexcept;
+
+    double fs = 48000.0;
+    int n = 4096, hop = 2048, filled = 0, sinceHop = 0, maxLag = 240;
+    Fft fft;
+    std::vector<double> histL, histR, window;
+    std::vector<Fft::Complex> bufL, bufR, cross;
+    int write = 0;
+    double lag = 0.0, peak = 0.0;
+};
+
+/** ZYGOTE STEREO REPAIR (docs/dsp/REPAIR.md). In order:
+      polarity     manual inversion of one channel, or Auto: the right channel is inverted while the
+                   input correlation (1.5 s) stays below -0.5 for 1 s, and restored above -0.2 for 1 s;
+                   every change is a 30 ms crossfade.
+      delay align  GCC-PHAT estimate (above), applied to the leading channel with a 200 ms ramp.
+      bands        3 bands (Linkwitz-Riley at 250 Hz and 4 kHz), so every correction can differ with
+                   frequency (an image can lean left in the bass and right in the treble).
+      re-centring  per band, the principal axis theta of the coherent component (slow covariance, only
+                   while the band's correlation exceeds 0.3) is brought towards 45 degrees: gains
+                   L x tan(theta)^(a/2), R x tan(theta)^(-a/2) (geometric mean 1), at most +-6 dB.
+                   A hard-panned element that is not correlated with the rest does not move the axis:
+                   only a lopsided coherent image is corrected.
+      centre       per band, the part of the side that is coherent with the mid (a source panned off
+                   centre) is moved back: S' = S - c beta M, beta = E[MS] / E[M^2] (0.5 s); the
+                   uncorrelated side (ambience, stereo reverb) is untouched.
+      side ceiling side compressor on S / M above the ceiling, ratio 1 + 3 amount, 3 dB knee,
+                   30 ms attack, 300 ms release.
+    The stage is skipped (exact identity) while every repair is off. */
+class Repair
+{
+public:
+    void prepare (double sampleRate);
+    void reset() noexcept;
+    void setParameters (const StereoParameters& p) noexcept;
+    [[nodiscard]] bool isActive() const noexcept { return active; }
+    void process (double& l, double& r) noexcept;
+
+    // Telemetry
+    [[nodiscard]] bool polarityFlipped() const noexcept { return flipped; }
+    [[nodiscard]] double alignmentMs() const noexcept { return appliedLag / fs * 1000.0; }
+    [[nodiscard]] double sideReductionDb() const noexcept { return sideGrDb; }
+    [[nodiscard]] double balanceCorrectionDb (int band) const noexcept { return correctionDb[(std::size_t) band]; }
+
+    static constexpr int kBands = 3;
+
+private:
+    double fs = 48000.0;
+    bool active = false, on = false;
+    double balanceAmount = 0.0, centerAmount = 0.0, sideAmount = 0.0, sideCeilingDb = -6.0;
+    PolarityMode polarity = PolarityMode::Off;
+    bool alignOn = false;
+
+    // polarity
+    double cLL = 0.0, cRR = 0.0, cLR = 0.0, aCorr = 0.0;
+    double belowTime = 0.0, aboveTime = 0.0;
+    bool flipped = false;
+    LinearSmoother flipFadeL, flipFadeR;
+
+    // delay alignment
+    DelayEstimator estimator;
+    DelayLine delayL, delayR;
+    LinearSmoother lagRamp;
+    double appliedLag = 0.0;
+    std::array<double, 3> recentLags {};
+    int recentCount = 0;
+
+    // bands
+    LinkwitzRiley4 splitLowL, splitLowR, splitHighL, splitHighR;
+    LinkwitzRiley4 compLowL, compLowR; // all-pass of the 4 kHz split for the low band
+    std::array<double, kBands> bLL {}, bRR {}, bLR {}, bMM {}, bMS {};
+    std::array<double, kBands> theta {};
+    std::array<double, kBands> correctionDb {};
+    std::array<LinearSmoother, kBands> gainL {}, gainR {}, beta {};
+    double aSlow = 0.0, aBeta = 0.0;
+    LinearSmoother bandFade;
+
+    // side ceiling
+    double eM = 0.0, eS = 0.0, aAtk = 0.0, aRel = 0.0, sideGrDb = 0.0;
+};
+
+} // namespace zygote::stereo

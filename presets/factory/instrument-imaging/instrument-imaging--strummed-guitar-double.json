@@ -1,0 +1,37 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Strummed Guitar Double",
+  "category": "Instrument Imaging",
+  "description": "A strummed acoustic doubled into a wide pair.",
+  "intendedSource": "Mono strummed guitar",
+  "expectedBehavior": "A strummed acoustic doubled into a wide pair.",
+  "intensity": "moderate",
+  "processingMode": "ZVDA",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "doublerOn": true,
+    "doublerVoices": 2,
+    "doublerMix": 0.55,
+    "doublerSpread": 1.0,
+    "doublerDetune": 0.8,
+    "doublerDelay": 1.0,
+    "doublerModRate": 0.4,
+    "doublerModDepth": 0.0,
+    "doublerDrift": 0.5,
+    "doublerTone": 0.0,
+    "doublerHpf": 120.0,
+    "doublerAttack": 0.7,
+    "doublerSeed": 1,
+    "integrity": 0.4,
+    "correlationFloor": 0.0,
+    "monoBelow": 120
+  }
+}

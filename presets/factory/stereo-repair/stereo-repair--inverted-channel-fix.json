@@ -1,0 +1,23 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Inverted Channel Fix",
+  "category": "Stereo Repair",
+  "description": "Right channel inverted by hand (a wiring error).",
+  "intendedSource": "Right channel inverted by hand (a wiring error).",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "polarity": "Invert Right"
+  }
+}

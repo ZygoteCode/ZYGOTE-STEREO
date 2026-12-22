@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Ambient Master",
+  "category": "Mastering",
+  "description": "Mastering starting point for Ambient: spectral width 125 %, guard on, mono below 90 Hz.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A ambient master with a safe image",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Starting point: adjust Width to the mix.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.25,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.2,
+    "monoBelow": 90
+  }
+}

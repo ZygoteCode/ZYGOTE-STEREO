@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "High Voice Double",
+  "category": "Voice Doubling",
+  "description": "Doubles for high voices: higher high-pass, brighter.",
+  "intendedSource": "Soprano, high lead vocal",
+  "expectedBehavior": "A light, airy double",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Pop Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.4,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 250,
+    "vocalTone": 0.3,
+    "vocalSeed": 6,
+    "vocalPhrase": true
+  }
+}

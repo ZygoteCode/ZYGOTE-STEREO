@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stable Vocal Center",
+  "category": "Vocal Imaging",
+  "description": "Keeps attacks centred and lets only tails widen: a lead that never wobbles.",
+  "intendedSource": "Lead vocal with stereo delays and reverb printed",
+  "expectedBehavior": "Stable centre, wide tails",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Tail widening needs decays to act on.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.2,
+    "widthMode": "Decorrelate",
+    "transientCenter": 0.7,
+    "tailWidth": 0.4,
+    "integrity": 0.5,
+    "correlationFloor": 0.1
+  }
+}

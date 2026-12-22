@@ -1,0 +1,20 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Phase Inspection",
+  "category": "Utility",
+  "description": "Neutral settings: watch the vectorscope and correlation for phase problems.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Phase inspection",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {}
+}

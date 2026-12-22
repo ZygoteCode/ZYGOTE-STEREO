@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Narrow Mix Repair",
+  "category": "Stereo Repair",
+  "description": "Opens a narrow mix with mono-safe spectral decorrelation.",
+  "intendedSource": "Narrow or near-mono mixes",
+  "expectedBehavior": "A wider mix",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Cannot recover spatial information that was never recorded.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.4,
+    "widthMode": "Spectral",
+    "integrity": 0.6,
+    "correlationFloor": 0.1,
+    "monoBelow": 120
+  }
+}

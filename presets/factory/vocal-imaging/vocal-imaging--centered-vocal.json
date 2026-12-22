@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Centered Vocal",
+  "category": "Vocal Imaging",
+  "description": "Pulls a lead that leans or smears back to a solid centre: coherent rebalance plus centre recovery.",
+  "intendedSource": "Lead vocal, stereo-recorded or with stereo effects printed",
+  "expectedBehavior": "A focused, centred lead; ambience keeps its width",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Moves panned elements of a stereo vocal bus towards the centre too.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "repairOn": true,
+    "balanceFix": 0.7,
+    "centerRecovery": 0.6
+  }
+}

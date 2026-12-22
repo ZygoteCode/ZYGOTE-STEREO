@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Falsetto Air",
+  "category": "Vocal Imaging",
+  "description": "Falsetto and breathy highs: width only in the air band, darker side below.",
+  "intendedSource": "Falsetto, breathy vocals",
+  "expectedBehavior": "Air without hiss in the centre",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 7000,
+    "bandWidth1": 0.95,
+    "bandWidth2": 1.5,
+    "shaperOn": true,
+    "sideTilt": -2.0
+  }
+}

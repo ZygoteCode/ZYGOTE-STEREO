@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Rap Vocal Center",
+  "category": "Vocal Imaging",
+  "description": "Rap lead: very centred and focused, stereo effects narrowed, mono low end.",
+  "intendedSource": "Rap or spoken lead",
+  "expectedBehavior": "A dead-centre, punchy lead",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Narrows printed stereo effects.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "width": 0.6,
+    "shaperOn": true,
+    "centerFocus": 0.4,
+    "integrity": 0.4,
+    "correlationFloor": 0.3,
+    "monoBelow": 160
+  }
+}

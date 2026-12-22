@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vinyl Master Safe",
+  "category": "Mastering",
+  "description": "Vinyl pre-master: mono below 150 Hz and a side ceiling.",
+  "intendedSource": "Full mix for vinyl",
+  "expectedBehavior": "A cuttable stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Follow the cutting engineer's own limits.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "monoBelow": 150,
+    "repairOn": true,
+    "sideReduction": 0.5,
+    "sideCeiling": -6
+  }
+}

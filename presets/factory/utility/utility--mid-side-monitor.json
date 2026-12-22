@@ -1,0 +1,20 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Mid/Side Monitor",
+  "category": "Utility",
+  "description": "Neutral settings: listen to MONITOR Mid and Side.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "M/S inspection",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {}
+}

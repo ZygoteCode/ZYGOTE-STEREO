@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Pop Choir",
+  "category": "Backing Vocals",
+  "description": "Bright, wide group of eight.",
+  "intendedSource": "Pop backing vocals",
+  "expectedBehavior": "A large pop choir",
+  "intensity": "strong",
+  "processingMode": "ZVPI",
+  "limitations": "Eight voices: CPU is higher.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Choir-Like",
+    "vocalVoices": 8,
+    "vocalMix": 0.55,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.2,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

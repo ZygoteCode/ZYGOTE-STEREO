@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Acoustic Bus",
+  "category": "Genre",
+  "description": "Acoustic bus starting point: width 115 % (Spectral), mono below 90 Hz, centre focus 10 %.",
+  "intendedSource": "Instrument or mix bus",
+  "expectedBehavior": "A acoustic stereo bus",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Starting point: adjust to the material.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.15,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 90,
+    "shaperOn": true,
+    "centerFocus": 0.1,
+    "sideTilt": 0.0
+  }
+}

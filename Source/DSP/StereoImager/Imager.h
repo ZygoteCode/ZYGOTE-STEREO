@@ -1,0 +1,78 @@
+#pragma once
+
+#include "DSP/Core/DelayLine.h"
+#include "DSP/Core/Filters.h"
+#include "DSP/Core/Modulation.h"
+#include "DSP/Engine/Parameters.h"
+#include "DSP/StereoImager/Decorrelator.h"
+
+#include <array>
+
+namespace zygote::stereo
+{
+/** ZYGOTE STEREO IMAGER (docs/dsp/IMAGER.md). Orthonormal M/S (M = (L+R)/sqrt2, S = (L-R)/sqrt2).
+
+      multiband   M and S split by the same N-band Linkwitz-Riley tree (phase-compensated); per band
+                  M_b *= g_mid,b, S_b *= w_b g_side,b; solo / mute per band.
+      width       Classic      S' = w S
+                  Decorrelate  w <= 1: S' = w S;  w > 1: S' = S + (w - 1) c D(HP(M)), c = 0.7
+                  Spectral     as Decorrelate, D applied to M above 2.5 kHz in full and to 300-2500 Hz
+                               at half weight, nothing below 300 Hz (the bass stays where it is)
+                  Haas         w <= 1: S' = w S;  w > 1: the right channel delayed by (w - 1) t_max
+                  The decorrelating modes only add to S: (L+R)/2 = M/sqrt2 is unchanged, the mono
+                  fold-down is exactly the original. Haas is the widest and the only one that
+                  changes the mono fold-down (comb filter): the integrity report measures it.
+      dynamics    side x (1 - c_t T) x max(0, 1 + w_t D): T = attack activity, D = decay activity of
+                  the mid (envelopes 0.5/10 ms against 30/150 ms): attacks stay centred, tails widen.
+      gains       M x g_mid, S x g_side; L/R rotation by phi; balance (linear, unity at centre).
+    Every gain is ramped over 20 ms (50 ms for the Haas delay): no zipper noise, no clicks. With all
+    controls neutral the stage is skipped and its output is the input, bit for bit. */
+class Imager
+{
+public:
+    void prepare (double sampleRate, Quality quality);
+    void reset() noexcept;
+    void setParameters (const StereoParameters& p) noexcept;
+    [[nodiscard]] bool isActive() const noexcept { return active; }
+
+    void process (double& l, double& r) noexcept;
+
+    /** Side gain of the dynamic stage (1 = none), for the meters. */
+    [[nodiscard]] double dynamicSideGain() const noexcept { return lastDynGain; }
+
+private:
+    void configureQuality (Quality q);
+
+    double fs = 48000.0;
+    Quality appliedQuality = Quality::Balanced;
+    Interpolation interp = Interpolation::Hermite;
+    bool active = false;
+
+    // multiband
+    Crossover xM, xS;
+    int bands = 1;
+    bool multibandWanted = false;
+    LinearSmoother multibandFade;
+    std::array<LinearSmoother, kMaxBands> bandMidGain {}, bandSideGain {};
+
+    // width strategies
+    WidthMode mode = WidthMode::Classic, pendingMode = WidthMode::Classic;
+    bool jumpToMode = true;
+    LinearSmoother modeFade;
+    Svf decorrelationHp;
+    LinkwitzRiley4 spectralLow, spectralHigh;
+    Decorrelator decorrelatorA, decorrelatorB;
+    double decorrelationLowHz = -1.0;
+    DelayLine haasDelay;
+    LinearSmoother haasMs;
+
+    // gains
+    LinearSmoother width, midGain, sideGain, balance, rotation;
+
+    // dynamics
+    double envFast = 0.0, envSlow = 0.0, aFastUp = 0.0, aFastDown = 0.0, aSlowUp = 0.0, aSlowDown = 0.0;
+    double transientCenter = 0.0, tailWidth = 0.0, dynGain = 1.0, aDynRelease = 0.0, lastDynGain = 1.0;
+    double haasMaxMs = 12.0;
+};
+
+} // namespace zygote::stereo

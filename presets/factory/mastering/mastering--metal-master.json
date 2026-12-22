@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Metal Master",
+  "category": "Mastering",
+  "description": "Mastering starting point for Metal: spectral width 106 %, guard on, mono below 110 Hz.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A metal master with a safe image",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Starting point: adjust Width to the mix.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.06,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.2,
+    "monoBelow": 110
+  }
+}

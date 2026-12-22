@@ -1,0 +1,13 @@
+# JUCE-independent DSP library: every signal-processing algorithm of ZSIA lives here, so it can be
+# tested and rendered offline without the plugin framework.
+add_library(zygote_stereo_dsp STATIC
+    Engine/StereoEngine.cpp
+    Analysis/StereoAnalyzer.cpp
+    StereoImager/Imager.cpp
+    StereoRepair/Repair.cpp
+    Doubler/Doubler.cpp
+    VoiceDoubler/VoiceDoubler.cpp
+)
+target_include_directories(zygote_stereo_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+zygote_apply_compiler_options(zygote_stereo_dsp)
+set_target_properties(zygote_stereo_dsp PROPERTIES FOLDER "ZYGOTE")

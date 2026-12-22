@@ -1,0 +1,34 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Synth Unison 6",
+  "category": "Doubling & Ensemble",
+  "description": "Unison-style detuned voices.",
+  "intendedSource": "Instruments",
+  "expectedBehavior": "Unison-style detuned voices",
+  "intensity": "moderate",
+  "processingMode": "ZVDA",
+  "limitations": "Simulated doubling.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "doublerOn": true,
+    "doublerVoices": 6,
+    "doublerMix": 0.5,
+    "doublerSpread": 1.0,
+    "doublerDetune": 1.6,
+    "doublerDelay": 0.4,
+    "doublerModRate": 0.4,
+    "doublerModDepth": 0.0,
+    "doublerDrift": 0.2,
+    "doublerTone": 0.0,
+    "doublerHpf": 120.0,
+    "doublerAttack": 0.5,
+    "doublerSeed": 1
+  }
+}

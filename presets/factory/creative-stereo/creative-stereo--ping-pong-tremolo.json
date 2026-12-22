@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Ping-Pong Tremolo",
+  "category": "Creative Stereo",
+  "description": "Tremolo, synced to 1/8, square LFO.",
+  "intendedSource": "Synths, pads, loops",
+  "expectedBehavior": "Tempo-synced movement",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Needs the host tempo (free-running at the Rate otherwise).",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "motionOn": true,
+    "motionMode": "Tremolo",
+    "motionRate": 0.5,
+    "motionDepth": 0.8,
+    "motionShape": "Square",
+    "motionSync": true,
+    "motionDivision": "1/8",
+    "motionPhase": 180.0
+  }
+}

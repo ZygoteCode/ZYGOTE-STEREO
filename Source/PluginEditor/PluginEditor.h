@@ -1,0 +1,99 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "UI/Controls.h"
+#include "UI/PresetBar.h"
+#include "UI/Scope.h"
+#include "UI/ZygoteLookAndFeel.h"
+#include "Utilities/Advisor.h"
+
+namespace zygote
+{
+class ZygoteStereoProcessor;
+
+/** ZYGOTE STEREO editor (same visual identity as ZYGOTE COMP): header with presets, undo/redo, A/B,
+    quality, monitoring and bypass; the field analysis (vectorscope, correlation and balance, L/R/M/S
+    levels, width by frequency, history, integrity report, assisted suggestions); the main controls;
+    and one page per module. Reads the engine telemetry lock-free at 30 Hz. */
+class ZygoteStereoEditor final : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit ZygoteStereoEditor (ZygoteStereoProcessor&);
+    ~ZygoteStereoEditor() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+    enum class Page
+    {
+        Imager = 0,
+        Bands,
+        Repair,
+        Shaper,
+        Doubler,
+        Voices,
+        VoiceDoubler,
+        Motion,
+        Count
+    };
+    void showPage (Page p);
+    /** Pulls the latest telemetry and scope points (the timer calls it; public for the snapshot tool). */
+    void refreshFromProcessor();
+
+private:
+    void timerCallback() override { refreshFromProcessor(); }
+    void refreshHistoryButtons();
+    void refreshSuggestions();
+    ui::Knob& knob (std::vector<std::unique_ptr<ui::Knob>>& list, const juce::String& pid, const juce::String& name, ui::Role role,
+                    const juce::String& tip);
+
+    ZygoteStereoProcessor& processor;
+    ui::ZygoteLookAndFeel lookAndFeel;
+    juce::TooltipWindow tooltips { this, 600 };
+
+    // header
+    ui::PresetBar presetBar;
+    juce::TextButton undoButton { "UNDO" }, redoButton { "REDO" }, slotA { "A" }, slotB { "B" }, copySlot { "A>B" };
+    ui::ChoiceBox quality, monitor;
+    ui::Toggle bypass;
+    int historySeen = -1;
+
+    // analysis
+    ui::Vectorscope scope;
+    ui::CorrelationMeter correlation;
+    ui::FieldLevels levels;
+    ui::BandFieldView bandView;
+    ui::HistoryView history;
+    ui::IntegrityReport report;
+    std::vector<float> scopeL, scopeR, scopeInL, scopeInR;
+    int historyTick = 0;
+
+    // assisted suggestions
+    juce::Label assistTitle;
+    std::array<juce::Label, 3> suggestionText;
+    std::array<juce::TextButton, 3> applyButton;
+    std::vector<Suggestion> suggestions;
+    int suggestionTick = 0;
+
+    // main row
+    std::vector<std::unique_ptr<ui::Knob>> mainKnobs;
+    ui::ChoiceBox widthMode, routing;
+    ui::Toggle autoGain;
+
+    // module pages
+    std::array<std::unique_ptr<ui::ModulePanel>, (size_t) Page::Count> pages;
+    std::array<juce::TextButton, (size_t) Page::Count> tabs;
+    std::vector<std::unique_ptr<ui::Knob>> pageKnobs;
+    std::vector<std::unique_ptr<ui::ChoiceBox>> pageChoices;
+    std::vector<std::unique_ptr<ui::Toggle>> pageToggles;
+    Page page = Page::Imager;
+
+    stereo::EngineTelemetry tele {};
+    juce::Rectangle<int> headerArea;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZygoteStereoEditor)
+};
+
+} // namespace zygote

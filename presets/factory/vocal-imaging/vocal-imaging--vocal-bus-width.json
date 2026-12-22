@@ -1,0 +1,30 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vocal Bus Width",
+  "category": "Vocal Imaging",
+  "description": "Vocal bus: mids and top widened, low mids narrowed.",
+  "intendedSource": "Vocal bus (lead + backings)",
+  "expectedBehavior": "A wide but solid vocal bus",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 300,
+    "crossover2": 3000,
+    "bandWidth1": 0.8,
+    "bandWidth2": 1.2,
+    "bandWidth3": 1.35,
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 130
+  }
+}

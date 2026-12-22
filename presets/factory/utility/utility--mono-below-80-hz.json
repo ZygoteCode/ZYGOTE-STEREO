@@ -1,0 +1,22 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Mono Below 80 Hz",
+  "category": "Utility",
+  "description": "Bass mono at 80 Hz.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Bass mono at 80 Hz",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "monoBelow": 80
+  }
+}

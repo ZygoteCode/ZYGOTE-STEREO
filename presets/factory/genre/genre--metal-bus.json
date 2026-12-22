@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Metal Bus",
+  "category": "Genre",
+  "description": "Metal bus starting point: width 115 % (Classic), mono below 120 Hz, centre focus 20 %.",
+  "intendedSource": "Instrument or mix bus",
+  "expectedBehavior": "A metal stereo bus",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Starting point: adjust to the material.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.15,
+    "widthMode": "Classic",
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 120,
+    "shaperOn": true,
+    "centerFocus": 0.2,
+    "sideTilt": 0.0
+  }
+}

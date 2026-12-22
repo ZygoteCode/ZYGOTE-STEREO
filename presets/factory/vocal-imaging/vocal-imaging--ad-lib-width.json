@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Ad-Lib Width",
+  "category": "Vocal Imaging",
+  "description": "Ad-libs pushed wide with Haas spread.",
+  "intendedSource": "Ad-lib vocals",
+  "expectedBehavior": "Wide, out-of-the-way ad-libs",
+  "intensity": "strong",
+  "processingMode": "",
+  "limitations": "Haas widening changes the mono fold-down (comb filter): check MONITOR > Mono before committing.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.7,
+    "widthMode": "Haas",
+    "haasMax": 10,
+    "integrity": 0.3,
+    "correlationFloor": -0.2,
+    "monoBelow": 150
+  }
+}

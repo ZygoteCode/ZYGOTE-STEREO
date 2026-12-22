@@ -1,0 +1,38 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Cinematic Spread",
+  "category": "Creative Stereo",
+  "description": "Large spread with depth and slow drift doubles.",
+  "intendedSource": "Cinematic pads, strings",
+  "expectedBehavior": "A cinematic width",
+  "intensity": "strong",
+  "processingMode": "ZVDA",
+  "limitations": "",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.6,
+    "widthMode": "Decorrelate",
+    "shaperOn": true,
+    "depth": 0.5,
+    "doublerOn": true,
+    "doublerVoices": 4,
+    "doublerMix": 0.35,
+    "doublerSpread": 1.0,
+    "doublerDetune": 1.0,
+    "doublerDelay": 1.6,
+    "doublerModRate": 0.4,
+    "doublerModDepth": 0.0,
+    "doublerDrift": 0.7,
+    "doublerTone": 0.0,
+    "doublerHpf": 250,
+    "doublerAttack": 0.5,
+    "doublerSeed": 1
+  }
+}

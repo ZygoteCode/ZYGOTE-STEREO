@@ -1,0 +1,31 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vocal Air Spread",
+  "category": "Vocal Imaging",
+  "description": "Six bands: only the air band (above 10 kHz) is widened.",
+  "intendedSource": "Lead vocal, any",
+  "expectedBehavior": "Airier top without touching the body",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Inaudible on band-limited sources.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "4",
+    "crossover1": 2000,
+    "crossover2": 6000,
+    "crossover3": 10000,
+    "bandWidth1": 1.0,
+    "bandWidth2": 1.0,
+    "bandWidth3": 1.25,
+    "bandWidth4": 1.6,
+    "integrity": 0.4,
+    "correlationFloor": 0.1
+  }
+}

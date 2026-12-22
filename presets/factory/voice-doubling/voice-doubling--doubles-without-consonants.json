@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Doubles Without Consonants",
+  "category": "Voice Doubling",
+  "description": "Natural doubles with full consonant anchoring: no doubled S or T at all.",
+  "intendedSource": "Lead vocal (mono)",
+  "expectedBehavior": "Doubles that vanish on consonants",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "Doubles thin out on very consonant-heavy lyrics.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Natural Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.45,
+    "vocalSpread": 0.85,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 1.0,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

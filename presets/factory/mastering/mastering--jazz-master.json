@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Jazz Master",
+  "category": "Mastering",
+  "description": "Mastering starting point for Jazz: spectral width 105 %, guard on, mono below 70 Hz.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A jazz master with a safe image",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "Starting point: adjust Width to the mix.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.05,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.2,
+    "monoBelow": 70
+  }
+}

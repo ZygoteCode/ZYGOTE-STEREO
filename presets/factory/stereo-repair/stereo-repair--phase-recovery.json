@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Phase Recovery",
+  "category": "Stereo Repair",
+  "description": "Automatic polarity and delay alignment.",
+  "intendedSource": "Recordings with an inverted or delayed channel",
+  "expectedBehavior": "A coherent, centred image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Only fixes a single inverted channel or a constant delay up to 5 ms.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "repairOn": true,
+    "polarity": "Auto",
+    "delayAlign": true
+  }
+}

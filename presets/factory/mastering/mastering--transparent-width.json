@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Transparent Width",
+  "category": "Mastering",
+  "description": "Spectral width +10 % with the integrity guard: barely more space.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A touch more space",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.1,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.2
+  }
+}

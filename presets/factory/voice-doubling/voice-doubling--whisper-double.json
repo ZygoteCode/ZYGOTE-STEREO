@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Whisper Double",
+  "category": "Voice Doubling",
+  "description": "Intimate Double profile with 2 voices.",
+  "intendedSource": "Lead vocal (mono)",
+  "expectedBehavior": "A doubled lead with a distinct character",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "Simulated variation, not a second take.",
+  "gainMatching": "Doubles add level: use AUTO GAIN to compare.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Intimate Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.25,
+    "vocalSpread": 0.6,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 6,
+    "vocalPhrase": true
+  }
+}

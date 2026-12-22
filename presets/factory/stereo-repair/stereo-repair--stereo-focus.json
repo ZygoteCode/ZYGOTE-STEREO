@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Focus",
+  "category": "Stereo Repair",
+  "description": "Narrows the low mids and focuses the presence band.",
+  "intendedSource": "Diffuse mixes",
+  "expectedBehavior": "A more focused image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 250,
+    "crossover2": 2500,
+    "bandWidth1": 0.7,
+    "bandWidth2": 0.85,
+    "bandWidth3": 1.0,
+    "shaperOn": true,
+    "centerFocus": 0.3
+  }
+}

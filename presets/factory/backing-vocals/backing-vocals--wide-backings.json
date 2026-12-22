@@ -1,0 +1,37 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Wide Backings",
+  "category": "Backing Vocals",
+  "description": "Four wide backing performances with the integrity guard.",
+  "intendedSource": "Backing vocals",
+  "expectedBehavior": "A wide backing bed",
+  "intensity": "strong",
+  "processingMode": "ZVPI",
+  "limitations": "Very wide: check the mono fold-down.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Wide Double",
+    "vocalVoices": 4,
+    "vocalMix": 0.55,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true,
+    "integrity": 0.4,
+    "correlationFloor": 0.0
+  }
+}

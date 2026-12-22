@@ -1,0 +1,23 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Hi-Hat Placement",
+  "category": "Instrument Imaging",
+  "description": "Moves the centre of a hi-hat track to one side, width kept.",
+  "intendedSource": "Stereo hi-hat",
+  "expectedBehavior": "Moves the centre of a hi-hat track to one side, width kept.",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "shaperOn": true,
+    "position": 0.35
+  }
+}

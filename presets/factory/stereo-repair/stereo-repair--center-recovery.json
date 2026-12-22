@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Center Recovery",
+  "category": "Stereo Repair",
+  "description": "Recovers a smeared or lopsided centre: rebalance plus centre recovery.",
+  "intendedSource": "Mixes with a weak centre",
+  "expectedBehavior": "A firmer centre",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Also narrows panned elements slightly.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "repairOn": true,
+    "balanceFix": 0.6,
+    "centerRecovery": 0.7
+  }
+}

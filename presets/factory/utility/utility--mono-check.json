@@ -1,0 +1,20 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Mono Check",
+  "category": "Utility",
+  "description": "Neutral settings for checking the mono fold-down: set MONITOR to Mono.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Mono listening",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "MONITOR is not stored in presets: select Mono after loading.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {}
+}

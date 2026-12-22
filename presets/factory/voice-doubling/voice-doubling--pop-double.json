@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Pop Double",
+  "category": "Voice Doubling",
+  "description": "Bright, slightly detuned pop double. Consonants are tamed in the doubles and breaths kept out.",
+  "intendedSource": "Lead vocal (mono)",
+  "expectedBehavior": "Secondary performances that do not flam on consonants",
+  "intensity": "moderate",
+  "processingMode": "ZVPI",
+  "limitations": "Simulated variation, not a recorded second take; very fast passages blur.",
+  "gainMatching": "Doubles add level (about +1 to +3 dB): use AUTO GAIN to compare.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Pop Double",
+    "vocalVoices": 2,
+    "vocalMix": 0.5,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.45,
+    "vocalPitch": 0.45,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

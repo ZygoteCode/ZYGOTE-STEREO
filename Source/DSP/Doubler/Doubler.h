@@ -1,0 +1,66 @@
+#pragma once
+
+#include "DSP/Core/DelayLine.h"
+#include "DSP/Core/Filters.h"
+#include "DSP/Core/Modulation.h"
+#include "DSP/Doubler/DoubleVoice.h"
+#include "DSP/Engine/Parameters.h"
+
+#include <array>
+
+namespace zygote::stereo
+{
+/** ZYGOTE DOUBLER, ZVDA - Variable-Difference Doubling Architecture (docs/dsp/DOUBLER.md).
+
+    Source: the mid of the incoming signal, high-passed (the doubles leave the bass to the original)
+    and tilted (tone), written once into a shared delay line. Each of the 1-8 voices reads it with
+      delay     its own base delay (x delay scale) + vibrato (sine, its own rate 0.8-1.25 x and phase)
+                + drift (smooth random timing, +-3 ms x drift)
+      pitch     static detune (x detune scale) + smooth random micro-pitch (+-4 cents x drift),
+                rendered by the splicing voice tap (DoubleVoice)
+      level     its own level + smooth random micro-dynamics (+-1 dB x drift)
+      pan       equal-power, its own position x spread.
+    Every random motion is a seeded SmoothRandom stream (voice, purpose): the same seed renders the
+    same doubles. Transient preservation ducks every double by up to 100 % during an attack of the
+    source (instant, 40 ms release): the original leads, the copies do not repeat the attack. */
+class Doubler
+{
+public:
+    void prepare (double sampleRate);
+    void reset() noexcept;
+    void setParameters (const StereoParameters& p) noexcept;
+    [[nodiscard]] bool isActive() const noexcept { return active; }
+
+    /** Adds the doubles generated from (l, r) into (outL, outR). */
+    void process (double l, double r, double& outL, double& outR) noexcept;
+
+    [[nodiscard]] double duckGain() const noexcept { return duck; }
+    [[nodiscard]] int voices() const noexcept { return numVoices; }
+
+private:
+    void reseed (std::uint32_t seed) noexcept;
+
+    double fs = 48000.0;
+    bool active = false;
+    int numVoices = 2;
+    Interpolation interp = Interpolation::Hermite;
+    StereoParameters params {};
+    std::uint32_t appliedSeed = 0;
+
+    DelayLine line;
+    Svf hpf;
+    Biquad toneLow, toneHigh;
+    double appliedHpf = -1.0, appliedTone = 1.0e9;
+    LinearSmoother mixGain;
+
+    std::array<DoubleVoice, kMaxVoices> voice {};
+    std::array<SmoothRandom, kMaxVoices> timingDrift {}, pitchDrift {}, levelDrift {};
+    std::array<double, kMaxVoices> vibPhase {}, vibRateFactor {};
+    std::array<LinearSmoother, kMaxVoices> voiceGain {};
+
+    // transient preservation and splice points
+    double envFast = 0.0, envSlow = 0.0, envPeak = 0.0, aFastUp = 0.0, aFastDown = 0.0, aSlow = 0.0, aPeak = 0.0;
+    double duck = 1.0, aDuckRelease = 0.0;
+};
+
+} // namespace zygote::stereo

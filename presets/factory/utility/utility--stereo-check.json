@@ -1,0 +1,20 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Check",
+  "category": "Utility",
+  "description": "Neutral settings: compare MONITOR Stereo, Side and Mono.",
+  "intendedSource": "Anything",
+  "expectedBehavior": "Stereo inspection",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {}
+}

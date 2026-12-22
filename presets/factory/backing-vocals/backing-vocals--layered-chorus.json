@@ -1,0 +1,35 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Layered Chorus",
+  "category": "Backing Vocals",
+  "description": "Six layered voices for a chorus lift.",
+  "intendedSource": "Chorus backing vocals",
+  "expectedBehavior": "A big chorus layer",
+  "intensity": "strong",
+  "processingMode": "ZVPI",
+  "limitations": "Large level increase: gain-match.",
+  "gainMatching": "Doubles add level (+3 dB or more): use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "vocalOn": true,
+    "vocalStyle": "Thick Vocal",
+    "vocalVoices": 6,
+    "vocalMix": 0.55,
+    "vocalSpread": 0.9,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 1,
+    "vocalPhrase": true
+  }
+}

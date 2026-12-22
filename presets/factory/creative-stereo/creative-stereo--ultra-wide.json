@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Ultra Wide",
+  "category": "Creative Stereo",
+  "description": "Maximum Haas width with the guard: as wide as stereo gets.",
+  "intendedSource": "Synths, effects",
+  "expectedBehavior": "Extreme width",
+  "intensity": "extreme",
+  "processingMode": "",
+  "limitations": "Haas widening changes the mono fold-down (comb filter): check MONITOR > Mono before committing.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 2.0,
+    "widthMode": "Haas",
+    "haasMax": 15,
+    "integrity": 0.3,
+    "correlationFloor": -0.3,
+    "monoBelow": 150
+  }
+}

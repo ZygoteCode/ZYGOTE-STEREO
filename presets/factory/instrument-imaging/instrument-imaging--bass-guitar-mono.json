@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Bass Guitar Mono",
+  "category": "Instrument Imaging",
+  "description": "Bass DI or amp kept mono below 200 Hz, a little width above.",
+  "intendedSource": "Bass guitar",
+  "expectedBehavior": "Bass DI or amp kept mono below 200 Hz, a little width above.",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "bands": "2",
+    "crossover1": 200,
+    "bandWidth1": 0.0,
+    "bandWidth2": 1.1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Natural Mastering",
+  "category": "Mastering",
+  "description": "Mono bass below 90 Hz, +8 % spectral width, guard on.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A natural, safe master",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.08,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.2,
+    "monoBelow": 90
+  }
+}

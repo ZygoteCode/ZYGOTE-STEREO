@@ -1,0 +1,27 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Harp & Mallets",
+  "category": "Instrument Imaging",
+  "description": "Harp, marimba or vibes: wide top, focused low mids.",
+  "intendedSource": "Harp, marimba, vibraphone",
+  "expectedBehavior": "Harp, marimba or vibes",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Effect depends on the source's own width.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 400,
+    "crossover2": 2500,
+    "bandWidth1": 0.9,
+    "bandWidth2": 1.2,
+    "bandWidth3": 1.5
+  }
+}

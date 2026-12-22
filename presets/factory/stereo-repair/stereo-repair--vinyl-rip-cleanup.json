@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Vinyl Rip Cleanup",
+  "category": "Stereo Repair",
+  "description": "Bass mono below 150 Hz and a side ceiling for rumble-wide rips.",
+  "intendedSource": "Bass mono below 150 Hz and a side ceiling for rumble-wide rips.",
+  "expectedBehavior": "A corrected stereo image",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Measures first, corrects only what it measures.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "monoBelow": 150,
+    "repairOn": true,
+    "sideReduction": 0.4,
+    "sideCeiling": -10
+  }
+}

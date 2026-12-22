@@ -1,0 +1,32 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Intimate Vocal",
+  "category": "Vocal Imaging",
+  "description": "Narrow, close and present: side down in the presence band, slight centre focus, tight bass.",
+  "intendedSource": "Close-miked lead vocal with room or stereo reverb",
+  "expectedBehavior": "A close, dry-feeling lead",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Reduces the size of printed reverbs.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1
+  },
+  "parameters": {
+    "bands": "3",
+    "crossover1": 250,
+    "crossover2": 4000,
+    "bandWidth1": 0.6,
+    "bandWidth2": 0.7,
+    "bandWidth3": 0.85,
+    "shaperOn": true,
+    "centerFocus": 0.35,
+    "integrity": 0.3,
+    "correlationFloor": 0.2,
+    "monoBelow": 120
+  }
+}

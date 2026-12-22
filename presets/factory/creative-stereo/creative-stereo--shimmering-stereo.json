@@ -1,0 +1,36 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Shimmering Stereo",
+  "category": "Creative Stereo",
+  "description": "Doubler with fast shimmering modulation plus width.",
+  "intendedSource": "Pads, guitars",
+  "expectedBehavior": "A shimmering stereo layer",
+  "intensity": "strong",
+  "processingMode": "ZVDA",
+  "limitations": "Audible modulation by design.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1
+  },
+  "parameters": {
+    "doublerOn": true,
+    "doublerVoices": 4,
+    "doublerMix": 0.5,
+    "doublerSpread": 1.0,
+    "doublerDetune": 1.0,
+    "doublerDelay": 1.0,
+    "doublerModRate": 3.0,
+    "doublerModDepth": 8.0,
+    "doublerDrift": 0.6,
+    "doublerTone": 0.0,
+    "doublerHpf": 300,
+    "doublerAttack": 0.5,
+    "doublerSeed": 1,
+    "width": 1.3,
+    "widthMode": "Spectral"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Extreme Modulation",
+  "category": "Creative Stereo",
+  "description": "Fast square tremolo between the channels.",
+  "intendedSource": "Synths, rhythmic parts",
+  "expectedBehavior": "Hard stereo chopping",
+  "intensity": "extreme",
+  "processingMode": "",
+  "limitations": "Rhythmic gating effect.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "motionOn": true,
+    "motionMode": "Tremolo",
+    "motionRate": 4.0,
+    "motionDepth": 0.9,
+    "motionShape": "Square",
+    "motionSync": false,
+    "motionDivision": "1/4",
+    "motionPhase": 180.0
+  }
+}

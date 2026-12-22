@@ -1,0 +1,24 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Stereo Stability",
+  "category": "Mastering",
+  "description": "Attacks centred, guard at a positive floor.",
+  "intendedSource": "Full mix",
+  "expectedBehavior": "A stable stereo image",
+  "intensity": "subtle",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0
+  },
+  "parameters": {
+    "transientCenter": 0.3,
+    "integrity": 0.6,
+    "correlationFloor": 0.3
+  }
+}

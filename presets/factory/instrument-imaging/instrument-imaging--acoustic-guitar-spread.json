@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 1,
+  "name": "Acoustic Guitar Spread",
+  "category": "Instrument Imaging",
+  "description": "Spectral width above 300 Hz on a stereo or mono acoustic guitar.",
+  "intendedSource": "Acoustic guitar",
+  "expectedBehavior": "Spread strings, solid body",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1
+  },
+  "parameters": {
+    "width": 1.5,
+    "widthMode": "Spectral",
+    "integrity": 0.5,
+    "correlationFloor": 0.1,
+    "monoBelow": 150
+  }
+}
