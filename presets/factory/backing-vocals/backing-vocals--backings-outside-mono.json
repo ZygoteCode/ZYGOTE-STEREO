@@ -1,0 +1,38 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Backings Outside Mono",
+  "category": "Backing Vocals",
+  "description": "Soft backing layers that support the stereo image and leave the mono mix to the lead.",
+  "intendedSource": "Backing vocals (mono)",
+  "expectedBehavior": "Air around the lead that costs nothing in mono",
+  "intensity": "subtle",
+  "processingMode": "ZVPI",
+  "limitations": "In stereo the doubles sit at the sides whatever their pan; in mono they are gone, so the width is all there is to them.",
+  "gainMatching": "Gain-matched within 1.5 dB.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "vocalOn": true,
+    "vocalStyle": "Soft Backing Vocal",
+    "vocalVoices": 4,
+    "vocalMix": 0.5,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.6,
+    "vocalBreaths": 0.8,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 33,
+    "vocalPhrase": true,
+    "vocalVanish": 1.0
+  }
+}

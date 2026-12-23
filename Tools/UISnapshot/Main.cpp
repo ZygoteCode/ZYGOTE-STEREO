@@ -2,8 +2,8 @@
 // programme (a centred voice-like tone, a panned instrument, decorrelated ambience), so the interface
 // can be reviewed without a host.
 //
-//   zystereo_ui_snapshot <out.png> [width height [page [view]]]
-//     page: imager|bands|pan|repair|shaper|doubler|voices|voice|motion|global   view: bands|ms|lr|panmap
+//   zystereo_ui_snapshot <out.png> [width height [page [view [parameter=value ...]]]]
+//     page: imager|bands|pan|repair|shaper|doubler|voices|voice|motion|lookahead|global   view: bands|ms|lr|panmap
 
 #include "PluginEditor/PluginEditor.h"
 #include "PluginProcessor/PluginProcessor.h"
@@ -34,6 +34,11 @@ int main (int argc, char** argv)
     set (zygote::params::id::integrity, 0.5f);
     set (zygote::params::id::monoBelow, 120.0f);
     set (pageName == "voice" ? zygote::params::id::vocalOn : zygote::params::id::doublerOn, 1.0f);
+    for (int a = 6; a < argc; ++a)
+    {
+        const juce::String setting (argv[a]);
+        set (setting.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+    }
     const double fs = 48000.0;
     const int block = 480;
     processor.setPlayConfigDetails (2, 2, fs, block);
@@ -44,7 +49,7 @@ int main (int argc, char** argv)
     if (editor == nullptr)
         return 1;
     editor->setSize (width, height);
-    const char* names[] = { "imager", "bands", "pan", "repair", "shaper", "doubler", "voices", "voice", "motion", "global" };
+    const char* names[] = { "imager", "bands", "pan", "repair", "shaper", "doubler", "voices", "voice", "motion", "lookahead", "global" };
     for (int i = 0; i < (int) zygote::ZygoteStereoEditor::Page::Count; ++i)
         if (pageName == names[i])
             editor->showPage ((zygote::ZygoteStereoEditor::Page) i);

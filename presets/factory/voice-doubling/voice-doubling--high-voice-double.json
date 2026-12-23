@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "High Voice Double",
   "category": "Voice Doubling",
   "description": "Doubles for high voices: higher high-pass, brighter.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Pop Double",
     "vocalVoices": 2,
@@ -31,7 +32,6 @@
     "vocalHpf": 250,
     "vocalTone": 0.3,
     "vocalSeed": 6,
-    "vocalPhrase": true,
-    "doublingEngine": "Engine 0.2"
+    "vocalPhrase": true
   }
 }

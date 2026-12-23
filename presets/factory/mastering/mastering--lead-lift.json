@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Lead Lift",
+  "category": "Mastering",
+  "description": "Raises the centre of a finished mix by 2.5 dB without touching what is at the sides.",
+  "intendedSource": "Stereo master with a buried lead",
+  "expectedBehavior": "A lead closer to the listener",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem.",
+  "gainMatching": "Adds about 1.5 dB: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": -1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "extractOn": true,
+    "extractCenter": 2.5
+  }
+}

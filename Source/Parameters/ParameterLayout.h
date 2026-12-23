@@ -10,7 +10,7 @@
 namespace zygote::params
 {
 /** Stable parameter identifiers. NEVER rename or reuse an ID: hosts store automation and sessions
-    by ID. The integer passed to juce::ParameterID is the version hint (1 = v0.1, 2 = v0.2). */
+    by ID. The integer passed to juce::ParameterID is the version hint (1 = v0.1, 2 = v0.2, 3 = v0.3). */
 namespace id
 {
     // global
@@ -104,6 +104,23 @@ namespace id
     inline constexpr const char* motionDepth = "motionDepth";
     inline constexpr const char* motionShape = "motionShape";
     inline constexpr const char* motionPhase = "motionPhase";
+    // since 0.3
+    inline constexpr const char* engine = "engine";
+    inline constexpr const char* linearPhase = "linearPhase";       // look-ahead stages: these three add latency
+    inline constexpr const char* extractOn = "extractOn";
+    inline constexpr const char* limiterOn = "limiterOn";
+    inline constexpr const char* extractCenter = "extractCenter";
+    inline constexpr const char* extractSides = "extractSides";
+    inline constexpr const char* extractFocus = "extractFocus";
+    inline constexpr const char* limiterCeiling = "limiterCeiling";
+    inline constexpr const char* limiterRelease = "limiterRelease";
+    inline constexpr const char* monoSlope = "monoSlope";
+    inline constexpr const char* guardPerBand = "guardPerBand";
+    inline constexpr const char* phaseAlign = "phaseAlign";
+    inline constexpr const char* doublerVanish = "doublerVanish";
+    inline constexpr const char* vocalVanish = "vocalVanish";
+    inline constexpr const char* speaker = "speaker";
+    inline constexpr const char* matchedBypass = "matchedBypass";
 } // namespace id
 
 /** Indexed parameters: crossover k (1-7), band k (1-8), voice k (1-8). */
@@ -124,20 +141,22 @@ inline constexpr int kBandChoices[] = { 1, 2, 3, 4, 6, 8 };
 /** Tempo divisions of the motion LFO (index -> cycle length in quarter notes). */
 inline constexpr double kDivisionBeats[] = { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 2.0 / 3.0, 1.0 / 3.0, 1.5, 0.75 };
 
-/** Version of the saved state layout (stored as an attribute; used to migrate old sessions). */
-inline constexpr int kStateVersion = 2; // 2: v0.2, with the doubling engine
+/** Version of the saved state layout (stored as an attribute; used to migrate old sessions). Preset files count the same
+    way (schemaVersion). */
+inline constexpr int kStateVersion = 3; // 1: v0.1, 2: v0.2 (doubling engine), 3: v0.3 (engine)
 
-/** Normalised value for a parameter that a file saved by an older version does not contain. New parameters
-    take their default, with one exception: version 0.1 had one doubling engine and did not say which, so what
-    it saved opens with engine 0.1 and sounds as it did. */
-float valueForOlderFile (const juce::RangedAudioParameter& parameter);
+/** Normalised value for a parameter that a file does not contain, given the version of the file. New parameters take their
+    default, with two exceptions, so that what an older version saved sounds as it did: a file of version 0.1 or 0.2 opens
+    with engine 0.2, and one of version 0.1 with doubling engine 0.1 as well. */
+float valueForOlderFile (const juce::RangedAudioParameter& parameter, int fileVersion);
 
 /** Parameters presets neither store nor apply: bypass and the monitoring selector (listening
-    choices), the quality mode (an engineering choice of CPU against precision), the input / output
-    channel format and swap (a property of the session's wiring) and the output safety ceiling. */
+    choices), the quality mode (an engineering choice of CPU against precision), linear phase (of latency against
+    phase), the input / output channel format and swap (a property of the session's wiring) and what protects the output
+    (safety clip and limiter). */
 bool isExcludedFromPresets (const juce::String& parameterId);
-/** Monitoring and wiring switches (bypass, monitor, input / output format, swap): undo / redo and A/B
-    leave them alone. */
+/** Monitoring and wiring switches (bypass and its level match, monitor, speaker, input / output format, swap): undo /
+    redo and A/B leave them alone. */
 bool isMonitoringParameter (const juce::String& parameterId);
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

@@ -59,6 +59,39 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
 };
 
+/** The monitor selector of the header: the eight signals, then the loudspeakers. Two parameters behind one list: a
+    loudspeaker is chosen with the stereo signal, a signal at full range. */
+class MonitorBox final : public juce::Component
+{
+public:
+    MonitorBox (juce::AudioProcessorValueTreeState& state, const char* monitorId, const char* speakerId, const juce::String& tooltip);
+    void resized() override;
+
+    juce::ComboBox box;
+
+private:
+    void refresh();
+
+    static constexpr int kSpeakerItems = 100; // item ID of loudspeaker 0
+    juce::Label label;
+    int signal = 0, loudspeaker = 0;
+    juce::StringArray signals, loudspeakers;
+    std::unique_ptr<juce::ParameterAttachment> monitor, speaker;
+};
+
+/** A value to read, under its name (e.g. the latency). */
+class Readout final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Readout (const juce::String& name, const juce::String& tooltip);
+    void set (const juce::String& value, const juce::String& note, bool highlighted);
+    void paint (juce::Graphics&) override;
+
+private:
+    juce::String title, text, detail;
+    bool lit = false;
+};
+
 /** Titled module panel (IMAGER / REPAIR / DOUBLER ...) with its enable switch in the title bar and
     a grid of child controls. Children are dimmed while the module is switched off. */
 class ModulePanel final : public juce::Component, public juce::SettableTooltipClient, private juce::Button::Listener
@@ -70,7 +103,7 @@ public:
 
     /** Adds a child placed in the grid (row-major, `columns` per row), `span` columns wide. */
     void addCell (juce::Component& c, int span = 1);
-    /** Dims a cell that has no effect with the present settings (it stays usable). */
+    /** Dims a cell, or one control of a StackCell, that has no effect with the present settings (it stays usable). */
     void setCellActive (juce::Component& c, bool isActive);
     void setColumns (int n) { columns = juce::jmax (1, n); }
 

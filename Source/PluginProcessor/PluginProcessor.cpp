@@ -24,9 +24,13 @@ ZygoteStereoProcessor::ZygoteStereoProcessor()
     scopeInR.assign ((std::size_t) kScopeCapacity, 0.0f);
     for (auto* v : { &specL, &specR, &specInL, &specInR })
         v->assign ((std::size_t) kSpectrumCapacity, 0.0f);
+    startTimerHz (20);
 }
 
-ZygoteStereoProcessor::~ZygoteStereoProcessor() = default;
+ZygoteStereoProcessor::~ZygoteStereoProcessor()
+{
+    stopTimer();
+}
 
 bool ZygoteStereoProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
@@ -43,12 +47,25 @@ void ZygoteStereoProcessor::prepareToPlay (double sampleRate, int maximumExpecte
     const int block = juce::jmax (1, maximumExpectedSamplesPerBlock);
     scratch.setSize (2, block, false, false, true);
     inputCopy.setSize (2, block, false, false, true);
-    engine.setParameters (reader.read());
-    engine.prepare (sampleRate, block);
+    {
+        const juce::ScopedLock lock (preparing);
+        engine.setParameters (reader.read());
+        engine.prepare (sampleRate, block);
+    }
     scopeDecimation = juce::jmax (1, juce::roundToInt (sampleRate / 24000.0));
     scopeFifo.reset();
     spectrumFifo.reset();
-    setLatencySamples (0);
+    reportLatency();
+}
+
+void ZygoteStereoProcessor::reportLatency()
+{
+    int samples = 0;
+    {
+        const juce::ScopedLock lock (preparing);
+        samples = engine.latencyFor (reader.read());
+    }
+    setLatencySamples (samples); // tells the host only if it has changed
 }
 
 void ZygoteStereoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -210,6 +227,7 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
     auto tree = juce::ValueTree::fromXml (*xml);
     const auto compare = tree.getChildWithName (EditHistory::kCompareType);
     tree.removeChild (compare, nullptr);
+    const int version = tree.getProperty ("stateVersion", 1);
 
     juce::StringArray present;
     for (const auto& child : tree)
@@ -219,8 +237,9 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
     for (auto* p : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (! present.contains (ranged->getParameterID()))
-                ranged->setValueNotifyingHost (params::valueForOlderFile (*ranged));
+                ranged->setValueNotifyingHost (params::valueForOlderFile (*ranged, version));
     history.restoreCompareState (compare);
+    reportLatency();
 }
 
 juce::AudioProcessorEditor* ZygoteStereoProcessor::createEditor()

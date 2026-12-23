@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Cassette Azimuth",
   "category": "Stereo Repair",
   "description": "Aligns the channels of an azimuth-misaligned tape transfer; residual treble side held under a ceiling.",
@@ -18,6 +18,7 @@
     "repairs": "delay"
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "repairOn": true,
     "delayAlign": true,
     "sideReduction": 0.3,

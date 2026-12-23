@@ -11,7 +11,8 @@ Tests
                     mono fold-down null against the input's (a side-only change leaves it identical)
   T3 mono to stereo a mono source widened to S/M = -6 dB (calibrated): mono fold-down deviation (1/3 octave,
                     max |dB|), colouration of each channel (1/6 octave, max |dB| of L and R against the
-                    source), correlation; the same settings on clicks: time for the side to decay by 30 dB
+                    source; and through filters as wide as the ear's, RMS, above 1 kHz), correlation; the same settings on
+                    clicks: how long the side stays within 30 dB of the attack, and its energy in the 30 ms after it
   T4 low end        out-of-phase bass at 70 Hz under a centred voice and wide ambience, low band made mono:
                     side below 150 Hz (dB change), mono fold-down below 150 Hz (dB change: how much of the
                     bass survives in mono), width change above 300 Hz (should be none)
@@ -134,6 +135,8 @@ def main():
         modes = []
         if ours:
             modes = [("Decorrelate", {"text": {"Width Mode": "Decorrelate"}}, ["Width"], 0.5, 1.0),
+                     ("Decorrelate, motore 0.2", {"text": {"Width Mode": "Decorrelate", "Engine": "Engine 0.2"}}, ["Width"], 0.5, 1.0),
+                     ("Decorrelate, Transient Guard 0 %", {"text": {"Width Mode": "Decorrelate", "Transient Guard": "0"}}, ["Width"], 0.5, 1.0),
                      ("Decorrelate, Transient Guard 100 %", {"text": {"Width Mode": "Decorrelate", "Transient Guard": "100"}}, ["Width"], 0.5, 1.0),
                      ("Decorrelate, Ultra", {"text": {"Width Mode": "Decorrelate", "Quality": "Ultra"}}, ["Width"], 0.5, 1.0),
                      ("Spectral", {"text": {"Width Mode": "Spectral"}}, ["Width"], 0.5, 1.0),
@@ -163,12 +166,15 @@ def main():
                                "mono_dev_db": h.spectral_deviation(src[0], mono_out, 3),
                                "mono_level_db": float(10 * np.log10(np.mean(mono_out ** 2) / np.mean(src[0] ** 2))),
                                "colour_db": colouration(src, ym),
+                               "ear_colour_db": h.ear_colour_db(src[0], ym),
                                "smear_ms": h.side_decay_ms(yc, h.FS // 4),
+                               "after_ms": h.side_after_attack_ms(yc, h.FS // 4),
                                "smear_ratio_db": h.smear_ratio_db(yc, h.FS // 4),
                                "cpu_per_s": cpu}
             t = res["t3"][name]
             print(f"   T3 {name}: S/M {got:+.1f}, corr {t['corr']:.2f}, mono dev {t['mono_dev_db']:.2f} dB, mono level {t['mono_level_db']:+.2f}, "
-                  f"colour {t['colour_db']:.2f} dB, side decay {t['smear_ms']:.1f} ms, side/mid after clicks {t['smear_ratio_db']:.1f} dB, "
+                  f"colour {t['colour_db']:.2f} dB, ear {t['ear_colour_db'][0]:.2f} / {t['ear_colour_db'][1]:.2f}, side decay {t['smear_ms']:.1f} ms, "
+                  f"after attack {t['after_ms']:.1f} ms, side/mid after clicks {t['smear_ratio_db']:.1f} dB, "
                   f"cpu {t['cpu_per_s'] * 1000:.2f} ms/s")
 
         # T4 low end.
@@ -226,19 +232,21 @@ def write_report(results: dict):
             null = "esatto" if t["mono_null_db"] < -200 else f"{t['mono_null_db']:.1f} dB"
             rows.append(f"| {names[k]} | {t['achieved_db']:+.2f} dB | {null} | {t['mono_dev_db']:.2f} dB |")
     rows += ["", "## T3 da mono a stereo (S/M -6 dB)", "",
-             "Più bassi sono deviazione mono, colorazione e decadimento del side, meglio è. La colorazione è lo "
-             "scarto massimo (1/6 d'ottava) di un canale dalla sorgente: il prezzo di ogni decorrelatore.", "",
-             "| Prodotto / modo | Correlazione | Deviazione fold-down mono | Livello mono | Colorazione per canale | Decadimento del side sui click | Side/mid nei 30 ms dopo i click | CPU (ms/s) |",
-             "|---|---|---|---|---|---|---|---|"]
+             "Più bassi sono, meglio è. La colorazione è il prezzo di ogni decorrelatore: scarto massimo (1/6 d'ottava) di un "
+             "canale dalla sorgente, e scarto efficace attraverso filtri larghi come quelli dell'orecchio (ERB) sopra 1 kHz. "
+             "Coda dopo un attacco: per quanto il side resta entro 30 dB dall'attacco, e la sua energia nei 30 ms seguenti "
+             "contro quella del centro.", "",
+             "| Prodotto / modo | Correlazione | Deviazione fold-down mono | Livello mono | Colorazione massima | Colorazione per l'orecchio > 1 kHz | Coda del side dopo un attacco | Side/mid nei 30 ms dopo | CPU (ms/s) |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for k, r in results.items():
         if not r["t3"]:
-            rows.append(f"| {names[k]} | non allarga una sorgente mono | | | | | | |")
+            rows.append(f"| {names[k]} | non allarga una sorgente mono | | | | | | | |")
         for mode, t in r["t3"].items():
             if not t.get("reached"):
-                rows.append(f"| {names[k]} / {mode} | non raggiunge -6 dB (max {t['max_db']:+.1f}) | | | | | | |")
+                rows.append(f"| {names[k]} / {mode} | non raggiunge -6 dB (max {t['max_db']:+.1f}) | | | | | | | |")
             else:
                 rows.append(f"| {names[k]} / {mode} | {t['corr']:+.2f} | {t['mono_dev_db']:.2f} dB | {t['mono_level_db']:+.2f} dB | "
-                            f"{t['colour_db']:.2f} dB | {t['smear_ms']:.1f} ms | {t['smear_ratio_db']:.1f} dB | {t['cpu_per_s'] * 1000:.2f} |")
+                            f"{t['colour_db']:.2f} dB | {t['ear_colour_db'][1]:.2f} dB | {t['after_ms']:.1f} ms | {t['smear_ratio_db']:.1f} dB | {t['cpu_per_s'] * 1000:.2f} |")
     rows += ["", "## T4 basso mono con un basso in antifase", "",
              "Basso a 70 Hz in antifase sotto una voce centrale e ambiente largo. Side sotto 150 Hz: quanto ne resta. "
              "Mono sotto 150 Hz: quanto basso arriva nel fold-down mono (un taglio non lo recupera, Fold sì). "
@@ -262,19 +270,26 @@ def write_report(results: dict):
     comp = [(names[k], t) for k, r in others.items() for m, t in r.get("t3", {}).items() if t.get("reached")]
     if zd and comp:
         for n, t in comp:
-            rows.append(f"- **Da mono a stereo contro {n}.** Stessa larghezza (S/M -6 dB) e fold-down mono esatto per entrambi; "
-                        f"colorazione per canale {zd['colour_db']:.1f} dB contro {t['colour_db']:.1f} dB; side nei 30 ms dopo "
-                        f"un attacco {zd['smear_ratio_db']:.1f} dB contro {t['smear_ratio_db']:.1f} dB (con Transient Guard al "
-                        f"100 %: {z['t3'].get('Decorrelate, Transient Guard 100 %', {}).get('smear_ratio_db', float('nan')):.1f} dB); "
-                        f"CPU {zd['cpu_per_s'] * 1000:.2f} contro {t['cpu_per_s'] * 1000:.2f} ms/s. Il side di {n} decade più in fretta "
-                        "(durata), quello di ZYGOTE STEREO porta meno energia dopo l'attacco.")
+            better = lambda a, b: "meno" if a < b else "più"
+            rows.append(f"- **Da mono a stereo contro {n}.** Stessa larghezza (S/M -6 dB) e fold-down mono esatto per entrambi. "
+                        f"Colorazione massima {zd['colour_db']:.1f} dB contro {t['colour_db']:.1f}; per l'orecchio sopra 1 kHz "
+                        f"{zd['ear_colour_db'][1]:.2f} contro {t['ear_colour_db'][1]:.2f} dB. Dopo un attacco il side resta entro 30 dB "
+                        f"per {zd['after_ms']:.0f} ms contro {t['after_ms']:.0f}, con {zd['smear_ratio_db']:.1f} dB di energia contro "
+                        f"{t['smear_ratio_db']:.1f}. CPU {zd['cpu_per_s'] * 1000:.2f} contro {t['cpu_per_s'] * 1000:.2f} ms per secondo di "
+                        f"audio: {better(zd['cpu_per_s'], t['cpu_per_s'])} del rivale.")
+        z2 = z["t3"].get("Decorrelate, motore 0.2")
+        if z2 and z2.get("reached"):
+            rows.append(f"- **Motore 0.3 contro 0.2.** Colorazione massima {zd['colour_db']:.1f} dB contro {z2['colour_db']:.1f}, per l'orecchio "
+                        f"sopra 1 kHz {zd['ear_colour_db'][1]:.2f} contro {z2['ear_colour_db'][1]:.2f}; side dopo un attacco {zd['after_ms']:.0f} ms "
+                        f"contro {z2['after_ms']:.0f}, {zd['smear_ratio_db']:.1f} dB contro {z2['smear_ratio_db']:.1f}; CPU "
+                        f"{zd['cpu_per_s'] * 1000:.2f} contro {z2['cpu_per_s'] * 1000:.2f} ms/s.")
     if "Fold" in z.get("t4", {}):
         rows.append(f"- **Basso in antifase.** Solo *Fold* lo riporta nel mono ({z['t4']['Fold']['low_mono_db']:+.1f} dB sotto "
                     "150 Hz); un taglio del side (Cut o la banda 1 in mono degli altri) lo lascia fuori dal mono.")
     rows += ["- **Limiti del confronto.** Tre prodotti di imaging installati su questa macchina (gli altri imager installati non hanno licenza attiva); "
              "materiale sintetico; nessun test d'ascolto. Imager A non espone all'host numero di bande e crossover, quindi "
-             "il suo mono per banda non è misurabile da parametri. I doubler vocali installati non sono ancora stati "
-             "confrontati: la variazione naturale dei doppi va valutata anche all'ascolto."]
+             "il suo mono per banda non è misurabile da parametri. I doubler vocali installati sono confrontati a parte: "
+             "[DOUBLERS.md](DOUBLERS.md)."]
     out = h.ROOT / "docs" / "benchmarks" / "COMPETITIVE.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(rows) + "\n", encoding="utf-8")

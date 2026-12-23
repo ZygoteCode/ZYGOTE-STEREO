@@ -48,10 +48,10 @@ inline bool applySetting (stereo::StereoParameters& p, const std::string& key, c
     else if (key == "linearPhase") p.linearPhase = b;
     else if (key == "matchedBypass") p.matchedBypass = b;
     else if (key == "speaker") p.speaker = (Speaker) i;
-    else if (key == "centreOn") p.centreOn = b;
-    else if (key == "centreLevel") p.centreDb = v;
-    else if (key == "sidesLevel") p.sidesDb = v;
-    else if (key == "centreFocus") p.centreFocus = v;
+    else if (key == "extractOn") p.centreOn = b;
+    else if (key == "extractCenter") p.centreDb = v;
+    else if (key == "extractSides") p.sidesDb = v;
+    else if (key == "extractFocus") p.centreFocus = v;
     else if (key == "limiterOn") p.limiterOn = b;
     else if (key == "limiterCeiling") p.limiterCeilingDb = v;
     else if (key == "limiterRelease") p.limiterReleaseMs = v;

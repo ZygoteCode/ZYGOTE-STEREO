@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Center Only",
+  "category": "Utility",
+  "description": "Keeps what both channels have in common, nothing else.",
+  "intendedSource": "Finished stereo mixes: checking the lead, transcription",
+  "expectedBehavior": "The centred voice, bass and kick in mono",
+  "intensity": "extreme",
+  "processingMode": "",
+  "limitations": "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem.",
+  "gainMatching": "Quieter than the input: use AUTO GAIN to compare.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": -1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "extractOn": true,
+    "extractSides": -60.0
+  }
+}

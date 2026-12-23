@@ -1,0 +1,38 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Wide Hook, Clean Mono",
+  "category": "Voice Doubling",
+  "description": "Four loose doubles for a hook, all of them outside the mono fold-down.",
+  "intendedSource": "Hooks and choruses, mono lead",
+  "expectedBehavior": "A wall of voices in stereo, one clear voice in mono",
+  "intensity": "strong",
+  "processingMode": "ZVPI",
+  "limitations": "In stereo the doubles sit at the sides whatever their pan; in mono they are gone, so the width is all there is to them.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "vocalOn": true,
+    "vocalStyle": "Wide Double",
+    "vocalVoices": 4,
+    "vocalMix": 0.4,
+    "vocalSpread": 1.0,
+    "vocalTiming": 0.5,
+    "vocalPitch": 0.5,
+    "vocalTimbre": 0.3,
+    "vocalConsonants": 0.8,
+    "vocalBreaths": 0.5,
+    "vocalHpf": 150.0,
+    "vocalTone": 0.0,
+    "vocalSeed": 32,
+    "vocalPhrase": true,
+    "vocalVanish": 1.0
+  }
+}

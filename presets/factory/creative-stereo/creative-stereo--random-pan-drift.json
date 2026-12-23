@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Random Pan Drift",
   "category": "Creative Stereo",
   "description": "Auto-Pan, synced to 4 bars, smooth random LFO.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "motionOn": true,
     "motionMode": "Auto-Pan",
     "motionRate": 0.5,

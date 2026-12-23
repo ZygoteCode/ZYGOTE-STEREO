@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Correlation Analysis",
   "category": "Utility",
   "description": "Neutral settings for the correlation meter and history.",
@@ -17,5 +17,7 @@
     "wider": 0,
     "repairs": ""
   },
-  "parameters": {}
+  "parameters": {
+    "engine": "Engine 0.3"
+  }
 }

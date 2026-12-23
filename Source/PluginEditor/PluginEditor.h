@@ -37,6 +37,7 @@ public:
         Voices,
         VoiceDoubler,
         Motion,
+        Lookahead,
         Global,
         Count
     };
@@ -61,7 +62,8 @@ private:
     // header
     ui::PresetBar presetBar;
     juce::TextButton undoButton { "UNDO" }, redoButton { "REDO" }, slotA { "A" }, slotB { "B" }, copySlot { "A>B" };
-    ui::ChoiceBox quality, monitor;
+    ui::ChoiceBox quality;
+    ui::MonitorBox monitor;
     ui::Toggle bypass;
     int historySeen = -1;
 
@@ -96,7 +98,15 @@ private:
     std::array<juce::TextButton, (size_t) Page::Count> tabs;
     std::vector<std::unique_ptr<ui::Knob>> pageKnobs;
     std::vector<std::unique_ptr<ui::ChoiceBox>> pageChoices;
-    ui::Knob* vibratoKnob = nullptr; // dimmed with doubling engine 0.1, which copies the lead's vibrato
+    /** Controls that do nothing with the present settings are dimmed. */
+    struct Dependent
+    {
+        Page page;
+        juce::Component* cell;
+        std::function<bool()> active;
+    };
+    std::vector<Dependent> dependents;
+    ui::Readout latency { "Latency", "What the look-ahead stages that are on cost. The host is told and lines the tracks up." };
     std::vector<std::unique_ptr<ui::Toggle>> pageToggles;
     std::vector<std::unique_ptr<ui::StackCell>> stackCells;
     juce::TextButton resetLoudness { "RESET LUFS" };

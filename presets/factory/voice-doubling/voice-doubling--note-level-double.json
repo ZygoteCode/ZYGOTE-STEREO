@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Note-Level Double",
   "category": "Voice Doubling",
   "description": "Natural doubles with a new pitch miss for every sung note (Notes 100 %).",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Natural Double",
     "vocalVoices": 2,
@@ -32,7 +33,6 @@
     "vocalTone": 0.0,
     "vocalSeed": 11,
     "vocalPhrase": true,
-    "vocalNotes": 1.0,
-    "doublingEngine": "Engine 0.2"
+    "vocalNotes": 1.0
   }
 }

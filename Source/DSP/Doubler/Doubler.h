@@ -29,7 +29,7 @@ namespace zygote::stereo
     else, and engine 0.1 as a whole, is unchanged. Switching engines fades the doubles out and in (30 ms).
     Engine 0.3 makes the vibrato a pitch change of the voice instead of a movement of its delay: the delay stays within the
     splice window however slow and deep the modulation (30 cents at 0.01 Hz used to need 345 ms of line, and was cut), on
-    a line long enough for 160 ms of delay with everything on top. Its splices carry the level across. */
+    a line long enough for 160 ms of delay with everything on top. */
 class Doubler
 {
 public:

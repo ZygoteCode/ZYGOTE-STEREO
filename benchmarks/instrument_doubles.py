@@ -1,4 +1,4 @@
-"""The instrument doubler's splices, engine 0.1 against engine 0.2, on polyphonic material.
+"""The instrument doubler's splices, engines 0.1, 0.2 and 0.3, on polyphonic material.
 
 A doubler voice is a delayed, slightly detuned copy: away from its splices every short frame of it is a frame of
 the source. For each 20 ms frame the best match in the source (normalised correlation over delays of 1-90 ms,
@@ -24,6 +24,7 @@ FS = h.FS
 EXE = Path(sys.argv[sys.argv.index("--render") + 1]) if "--render" in sys.argv else h.ROOT / "build/release/Tools/zystereo_render.exe"
 OUT = h.GEN / "instruments"
 SECONDS = 12
+ENGINES = (0, 1, 2)  # 0.1, 0.2, 0.3
 
 
 def string(freq, n, rng, decay=0.996, bright=0.5):
@@ -104,7 +105,7 @@ def render(job):
     name, engine, detune = job
     o = OUT / f"{name}_{engine}_{detune}.wav"
     st = {"doublerOn": 1, "doublerVoices": 1, "doublerMix": 1, "doublerSpread": 0, "doublerAttack": 0, "doublerHpf": 20, "voiceDetune1": detune,
-          "voiceDelay1": 20, "doublingEngine": engine}
+          "voiceDelay1": 20, "engine": int(engine == 2), "doublingEngine": min(engine, 1)}
     subprocess.run([str(EXE), "--in", str(OUT / f"{name}.wav"), "--out", str(o)] + [a for k, y in st.items() for a in ("--set", f"{k}={y}")],
                    check=True, capture_output=True)
     x = h.read(OUT / f"{name}.wav")[0]
@@ -115,17 +116,16 @@ def main():
     m = materials()
     for k, x in m.items():
         h.write(OUT / f"{k}.wav", np.vstack([x, x]))
-    jobs = [(k, e, c) for k in m for c in (-7, 14) for e in (0, 1)]
+    jobs = [(k, e, c) for k in m for c in (-7, 14) for e in ENGINES]
     with ProcessPoolExecutor(8) as ex:
         res = dict(zip(jobs, ex.map(render, jobs)))
-    print(f"{'source, detune':20s}{'engine 0.1: r<0.9 %   worst 1 %   dips %   level SD':>52s}{'engine 0.2':>42s}")
-    for k in m:
-        for c in (-7, 14):
-            f = lambda z: f"{z[0]:14.2f}{z[1]:12.3f}{z[2]:9.2f}{z[3]:9.2f} dB"
-            print(f"{k + f', {c:+d} cents':20s}" + f(res[(k, 0, c)]) + "   " + f(res[(k, 1, c)]))
-    a = np.array([res[(k, 0, c)] for k in m for c in (-7, 14)])
-    b = np.array([res[(k, 1, c)] for k in m for c in (-7, 14)])
-    print("mean                ", np.round(a.mean(axis=0), 3), np.round(b.mean(axis=0), 3))
+    print("Engines 0.1 | 0.2 | 0.3")
+    for what, k in (("frames with a match under 0.9 (%)", 0), ("worst 1 % of the matches", 1), ("level dips over 1.5 dB (%)", 2), ("level SD (dB)", 3)):
+        print(f"\n{what}")
+        for name in m:
+            for c in (-7, 14):
+                print(f"  {name + f', {c:+d} cents':22s}" + "".join(f"{res[(name, e, c)][k]:10.3f}" for e in ENGINES))
+        print(f"  {'mean':22s}" + "".join(f"{np.mean([res[(name, e, c)][k] for name in m for c in (-7, 14)]):10.3f}" for e in ENGINES))
 
 
 if __name__ == "__main__":

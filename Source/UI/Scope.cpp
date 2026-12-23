@@ -531,9 +531,10 @@ void FieldLevels::paint (juce::Graphics& g)
 }
 
 //==================================================================================================
-void IntegrityReport::set (const stereo::EngineTelemetry& t)
+void IntegrityReport::set (const stereo::EngineTelemetry& t, double engineSampleRate)
 {
     tele = t;
+    sampleRate = engineSampleRate;
     truePeakHold = std::max (t.truePeakOutDb, truePeakHold - 0.25f); // slow fall: ~7.5 dB/s at 30 Hz
     repaint();
 }
@@ -574,8 +575,16 @@ void IntegrityReport::paint (juce::Graphics& g)
     line ("Mono gap  in > out", live ? db (gapIn) + "  >  " + db (gapOut) : "-", gapOut < gapIn - 1.5f ? colours::warning : colours::textPrimary);
     line ("Integrated  stereo / mono", lo.integrated > -119.0f ? lufs (lo.integrated) + " / " + lufs (lo.monoIntegrated) + " LUFS" : "-");
     line ("True peak out", live ? juce::String (truePeakHold, 1) + " dBTP" : "-", truePeakHold > -0.1f ? colours::warning : colours::textPrimary);
+    if (tele.latencySamples > 0)
+        line ("Latency of the look-ahead", juce::String (1000.0 * tele.latencySamples / juce::jmax (1.0, sampleRate), 1) + " ms", colours::textSecondary);
+    if (std::abs (tele.autoGainDb) > 0.05f)
+        line ("Auto gain", db (tele.autoGainDb), colours::textSecondary);
+    if (tele.limiterReductionDb > 0.05f)
+        line ("True-peak limiter", db (-tele.limiterReductionDb), colours::integrity);
     if (tele.ceilingReductionDb > 0.05f)
         line ("Safety clip", db (-tele.ceilingReductionDb), colours::integrity);
+    if (tele.centreShare > 0.0f && live)
+        line ("Center: share of the energy", juce::String (juce::roundToInt (100.0f * tele.centreShare)) + " %", colours::imager);
     if (tele.asceAuto)
     {
         static const char* fixes[] = { "rebalance", "bass mono (fold)", "integrity guard", "polarity", "side ceiling",
@@ -591,7 +600,14 @@ void IntegrityReport::paint (juce::Graphics& g)
             line ("ASCE auto", "watching", colours::textMuted);
     }
     if (tele.guardSideGainDb < -0.1f)
-        line ("Integrity guard: side", db (tele.guardSideGainDb), colours::integrity);
+    {
+        if (! tele.guardPerBand)
+            line ("Integrity guard: side", db (tele.guardSideGainDb), colours::integrity);
+        else
+            for (std::size_t b = 0; b < tele.guardBandGainDb.size(); ++b)
+                if (tele.guardBandGainDb[b] < -0.1f)
+                    line (juce::String ("Integrity guard: ") + kBandNames[b], db (tele.guardBandGainDb[b]), colours::integrity);
+    }
     if (tele.bassMonoActive)
         line ("Bass mono", tele.bassFoldFromSide ? juce::String ("fold (from side)")
                                                  : (tele.bassFoldMakeupDb > 0.05f ? "fold, " + db (tele.bassFoldMakeupDb) : juce::String ("active")),
@@ -600,6 +616,21 @@ void IntegrityReport::paint (juce::Graphics& g)
         line ("Repair: polarity", "right channel inverted", colours::repair);
     if (std::abs (tele.repairAlignmentMs) > 0.01f)
         line ("Repair: delay alignment", juce::String (tele.repairAlignmentMs, 2) + " ms", colours::repair);
+    if (tele.phaseAlignOn)
+    {
+        const auto& a = tele.phaseAlignment;
+        juce::String what;
+        if (a.engaged)
+        {
+            if (std::abs (a.lagMs) > 0.005)
+                what << (a.lagMs > 0.0 ? "R " : "L ") << juce::String (std::abs (a.lagMs), 2) << " ms late";
+            if (a.inverted)
+                what << (what.isEmpty() ? "" : ", ") << "inverted";
+            if (a.sections > 0)
+                what << (what.isEmpty() ? "" : ", ") << a.sections << (a.sections == 1 ? " rotation" : " rotations");
+        }
+        line ("Repair: phase", a.engaged ? (what.isEmpty() ? juce::String ("aligned") : what) : juce::String ("nothing to align"), a.engaged ? colours::repair : colours::textMuted);
+    }
     if (tele.repairSideReductionDb > 0.1f)
         line ("Repair: side ceiling", db (-tele.repairSideReductionDb), colours::repair);
     area.removeFromTop (4.0f);

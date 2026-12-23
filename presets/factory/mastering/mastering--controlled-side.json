@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Controlled Side",
   "category": "Mastering",
   "description": "Side ceiling at -4 dB S/M with a gentle ratio.",
@@ -18,6 +18,7 @@
     "repairs": "side"
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "repairOn": true,
     "sideReduction": 0.4,
     "sideCeiling": -4

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Guitar Doubler Tight",
   "category": "Doubling & Ensemble",
   "description": "Tight double for rhythm guitars.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "doublerOn": true,
     "doublerVoices": 2,
     "doublerMix": 0.55,
@@ -30,7 +31,6 @@
     "doublerTone": 0.0,
     "doublerHpf": 120.0,
     "doublerAttack": 0.5,
-    "doublerSeed": 1,
-    "doublingEngine": "Engine 0.2"
+    "doublerSeed": 1
   }
 }

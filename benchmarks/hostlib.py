@@ -158,3 +158,39 @@ def side_decay_ms(y, period: int, threshold_db: float = -30.0) -> float:
         after = np.where(rel[k:] < threshold_db)[0]
         times.append((after[0] if after.size else rel.size - k) * 1.0)
     return float(np.mean(times)) if times else 0.0
+
+
+def side_after_attack_ms(y, period: int, threshold_db: float = -30.0) -> float:
+    """Clicks every `period` samples: how long after a click the side is still within threshold_db of the click itself
+    (energy in 1 ms windows, against the mid's energy in the 2 ms of the click). 0: the attack never gets a side that loud.
+    side_decay_ms() measures the shape of the tail against its own peak; this one says when it is out of the way."""
+    m, s = ms(y)
+    w = int(0.001 * FS)
+    times = []
+    for start in range(period * 4, s.size - period, period):
+        k = start + int(np.argmax(np.abs(m[start:start + period // 4])))
+        click = float(np.sum(m[max(0, k - w):k + w] ** 2))
+        e = np.array([np.sum(s[k + i * w:k + (i + 1) * w] ** 2) for i in range(60)])
+        loud = np.where(10 * np.log10(e / (click + 1e-30) + 1e-30) > threshold_db)[0]
+        times.append(float(loud[-1] + 1) if loud.size else 0.0)
+    return float(np.mean(times)) if times else 0.0
+
+
+def ear_colour_db(src, y, lo: float = 200.0, hi: float = 10000.0) -> tuple[float, float]:
+    """Colour as the ear resolves it: level of a channel against its source through filters one ERB wide, a quarter of an
+    octave apart, overall gain removed; RMS over the bands of both channels, over the whole range and above 1 kHz (dB)."""
+    f = lo * 2.0 ** np.arange(0, np.log2(hi / lo), 0.25)
+    nf = np.fft.rfftfreq(src.size, 1.0 / FS)
+    S = np.abs(np.fft.rfft(src)) ** 2
+    out = []
+    for c in np.atleast_2d(y):
+        Y = np.abs(np.fft.rfft(c)) ** 2
+        d = []
+        for c0 in f:
+            erb = 24.7 * (4.37e-3 * c0 + 1.0)
+            w = (1.0 + (1.019 ** -1 * (nf - c0) / erb) ** 2) ** -4   # fourth-order gammatone
+            d.append(10 * np.log10(np.sum(w * Y) / np.sum(w * S)))
+        d = np.array(d)
+        out.append(d - np.median(d))
+    out = np.array(out)
+    return float(np.sqrt(np.mean(out ** 2))), float(np.sqrt(np.mean(out[:, f > 1000.0] ** 2)))

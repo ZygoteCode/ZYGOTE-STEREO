@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Natural Double",
   "category": "Voice Doubling",
   "description": "Two natural secondary takes left and right. Consonants are tamed in the doubles and breaths kept out.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Natural Double",
     "vocalVoices": 2,
@@ -31,7 +32,6 @@
     "vocalHpf": 150.0,
     "vocalTone": 0.0,
     "vocalSeed": 1,
-    "vocalPhrase": true,
-    "doublingEngine": "Engine 0.2"
+    "vocalPhrase": true
   }
 }

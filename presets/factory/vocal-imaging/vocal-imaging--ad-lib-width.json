@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Ad-Lib Width",
   "category": "Vocal Imaging",
   "description": "Ad-libs pushed wide with Haas spread.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 1.7,
     "widthMode": "Haas",
     "haasMax": 10,

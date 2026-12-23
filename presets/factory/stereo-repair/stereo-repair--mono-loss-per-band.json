@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Mono Loss Per Band",
+  "category": "Stereo Repair",
+  "description": "The guard works in six bands: only the range that would vanish in mono is narrowed.",
+  "intendedSource": "Mixes with wide synths, inverted air or fake-stereo highs",
+  "expectedBehavior": "A safe mono fold-down, the rest of the width untouched",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Narrows a band only as far as its correlation asks.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": -1,
+    "repairs": "side"
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "integrity": 1.0,
+    "correlationFloor": 0.2,
+    "guardPerBand": true
+  }
+}

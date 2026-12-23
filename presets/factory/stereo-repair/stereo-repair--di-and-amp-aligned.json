@@ -1,0 +1,26 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "DI And Amp Aligned",
+  "category": "Stereo Repair",
+  "description": "Phase alignment of a direct and a miked channel, then the image brought back to the centre.",
+  "intendedSource": "Bass or guitar: DI on one channel, amplifier on the other",
+  "expectedBehavior": "A solid sum of both sounds",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Needs a few seconds of sound to settle. The spectrum of each channel does not change.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0,
+    "repairs": "delay"
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "repairOn": true,
+    "phaseAlign": true,
+    "balanceFix": 0.6
+  }
+}

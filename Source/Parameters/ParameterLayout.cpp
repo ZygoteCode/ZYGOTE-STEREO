@@ -22,17 +22,20 @@ juce::String voiceDetuneId (int k) { return "voiceDetune" + String (k); }
 bool isMonitoringParameter (const juce::String& parameterId)
 {
     return parameterId == id::bypass || parameterId == id::monitor || parameterId == id::inputMode || parameterId == id::outputMode
-           || parameterId == id::swapChannels;
+           || parameterId == id::swapChannels || parameterId == id::speaker || parameterId == id::matchedBypass;
 }
 
 bool isExcludedFromPresets (const juce::String& parameterId)
 {
-    return isMonitoringParameter (parameterId) || parameterId == id::quality || parameterId == id::ceilingOn || parameterId == id::ceiling;
+    return isMonitoringParameter (parameterId) || parameterId == id::quality || parameterId == id::linearPhase || parameterId == id::ceilingOn
+           || parameterId == id::ceiling || parameterId == id::limiterOn || parameterId == id::limiterCeiling || parameterId == id::limiterRelease;
 }
 
-float valueForOlderFile (const juce::RangedAudioParameter& parameter)
+float valueForOlderFile (const juce::RangedAudioParameter& parameter, int fileVersion)
 {
-    if (parameter.getParameterID() == id::doublingEngine)
+    if (parameter.getParameterID() == id::engine && fileVersion < 3)
+        return parameter.convertTo0to1 ((float) (int) stereo::EngineVersion::V02);
+    if (parameter.getParameterID() == id::doublingEngine && fileVersion < 2)
         return parameter.convertTo0to1 ((float) (int) stereo::DoublingEngine::V01);
     return parameter.getDefaultValue();
 }
@@ -52,6 +55,8 @@ namespace
     const Formatter signedPct = [] (float v, int) { return (v > 0.004f ? "+" : "") + String (roundToInt (v * 100.0f)) + " %"; };
     const Formatter hz = [] (float v, int) { return v >= 1000.0f ? String (v / 1000.0f, 2) + " kHz" : String (roundToInt (v)) + " Hz"; };
     const Formatter hzOff = [] (float v, int) { return v < 20.0f ? String ("Off") : (v >= 1000.0f ? String (v / 1000.0f, 2) + " kHz" : String (roundToInt (v)) + " Hz"); };
+    const Formatter dBOff = [] (float v, int) { return v <= -59.9f ? String ("Off") : (v > 0.05f ? "+" : "") + trimmed (v, 1) + " dB"; };
+    const Formatter dBTP = [] (float v, int) { return trimmed (v, 1) + " dBTP"; };
     const Formatter ms = [] (float v, int) { return String (v, v < 10.0f ? 1 : 0) + " ms"; };
     const Formatter cents = [] (float v, int) { return (v > 0.05f ? "+" : "") + String (v, 1) + " ct"; };
     const Formatter deg = [] (float v, int) { return (v > 0.05f ? "+" : "") + String (v, 1) + " deg"; };
@@ -82,14 +87,15 @@ namespace
                                                            AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (fmt).withValueFromStringFunction (numberParser (parseScale))));
     }
 
-    void addBool (Layout& layout, const String& pid, const String& name, bool def)
+    /** automatable false: switches that change the latency or the version of the engine, not something to play with. */
+    void addBool (Layout& layout, const String& pid, const String& name, bool def, int since = 1, bool automatable = true)
     {
-        layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid, 1 }, name, def));
+        layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid, since }, name, def, AudioParameterBoolAttributes().withAutomatable (automatable)));
     }
 
-    void addChoice (Layout& layout, const String& pid, const String& name, const StringArray& choices, int def, int since = 1)
+    void addChoice (Layout& layout, const String& pid, const String& name, const StringArray& choices, int def, int since = 1, bool automatable = true)
     {
-        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid, since }, name, choices, def));
+        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid, since }, name, choices, def, AudioParameterChoiceAttributes().withAutomatable (automatable)));
     }
 
     void addInt (Layout& layout, const String& pid, const String& name, int lo, int hi, int def)
@@ -233,6 +239,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     // Added in 0.2, at the end: the parameters of 0.1 keep their positions.
     addFloat (layout, id::vocalVibrato, "Vibrato Variation", linear (0.0f, 1.0f, 0.001f), (float) d.vocalVibrato, pct, "%", 100.0f, 2);
     addChoice (layout, id::doublingEngine, "Doubling Engine", { "Engine 0.1", "Engine 0.2" }, (int) d.doublingEngine, 2);
+
+    // Added in 0.3.
+    addChoice (layout, id::engine, "Engine", { "Engine 0.2", "Engine 0.3" }, (int) d.engine, 3, false);
+    addBool (layout, id::linearPhase, "Linear Phase", false, 3, false);
+    addBool (layout, id::extractOn, "Center Extraction", false, 3, false);
+    addFloat (layout, id::extractCenter, "Extracted Center", skewed (-60.0f, 12.0f, -9.0f, 0.1f), 0.0f, dBOff, "dB", 1.0f, 3);
+    addFloat (layout, id::extractSides, "Extracted Sides", skewed (-60.0f, 12.0f, -9.0f, 0.1f), 0.0f, dBOff, "dB", 1.0f, 3);
+    addFloat (layout, id::extractFocus, "Extraction Focus", linear (0.0f, 1.0f, 0.001f), (float) d.centreFocus, pct, "%", 100.0f, 3);
+    addBool (layout, id::limiterOn, "Limiter", false, 3, false);
+    addFloat (layout, id::limiterCeiling, "Limiter Ceiling", linear (-12.0f, 0.0f, 0.1f), (float) d.limiterCeilingDb, dBTP, "dBTP", 1.0f, 3);
+    addFloat (layout, id::limiterRelease, "Limiter Release", skewed (20.0f, 1000.0f, 120.0f, 1.0f), (float) d.limiterReleaseMs, ms, "ms", 1.0f, 3);
+    addChoice (layout, id::monoSlope, "Bass Mono Slope", { "12 dB/oct", "24 dB/oct", "48 dB/oct" }, (int) d.monoSlope, 3);
+    addBool (layout, id::guardPerBand, "Guard Per Band", false, 3);
+    addBool (layout, id::phaseAlign, "Phase Align", false, 3);
+    addFloat (layout, id::doublerVanish, "Doubler Vanish In Mono", linear (0.0f, 1.0f, 0.001f), 0.0f, pct, "%", 100.0f, 3);
+    addFloat (layout, id::vocalVanish, "Voice Doubler Vanish In Mono", linear (0.0f, 1.0f, 0.001f), 0.0f, pct, "%", 100.0f, 3);
+    addChoice (layout, id::speaker, "Speaker", { "Full Range", "Phone", "Club" }, 0, 3);
+    addBool (layout, id::matchedBypass, "Matched Bypass", false, 3);
     return layout;
 }
 
@@ -346,12 +370,27 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
     bind (id::motionDepth, [] (P& p, float v, int) { p.motionDepth = v; });
     bind (id::motionShape, [] (P& p, float v, int) { p.motionShape = roundToInt (v); });
     bind (id::motionPhase, [] (P& p, float v, int) { p.motionPhaseDeg = v; });
+    bind (id::engine, [] (P& p, float v, int) { p.engine = (stereo::EngineVersion) jlimit (0, 1, roundToInt (v)); });
+    bind (id::linearPhase, [] (P& p, float v, int) { p.linearPhase = v >= 0.5f; });
+    bind (id::extractOn, [] (P& p, float v, int) { p.centreOn = v >= 0.5f; });
+    bind (id::extractCenter, [] (P& p, float v, int) { p.centreDb = v; });
+    bind (id::extractSides, [] (P& p, float v, int) { p.sidesDb = v; });
+    bind (id::extractFocus, [] (P& p, float v, int) { p.centreFocus = v; });
+    bind (id::limiterOn, [] (P& p, float v, int) { p.limiterOn = v >= 0.5f; });
+    bind (id::limiterCeiling, [] (P& p, float v, int) { p.limiterCeilingDb = v; });
+    bind (id::limiterRelease, [] (P& p, float v, int) { p.limiterReleaseMs = v; });
+    bind (id::monoSlope, [] (P& p, float v, int) { p.monoSlope = (stereo::BassSlope) jlimit (0, 2, roundToInt (v)); });
+    bind (id::guardPerBand, [] (P& p, float v, int) { p.guardPerBand = v >= 0.5f; });
+    bind (id::phaseAlign, [] (P& p, float v, int) { p.phaseAlign = v >= 0.5f; });
+    bind (id::doublerVanish, [] (P& p, float v, int) { p.doublerVanish = v; });
+    bind (id::vocalVanish, [] (P& p, float v, int) { p.vocalVanish = v; });
+    bind (id::speaker, [] (P& p, float v, int) { p.speaker = (stereo::Speaker) jlimit (0, 2, roundToInt (v)); });
+    bind (id::matchedBypass, [] (P& p, float v, int) { p.matchedBypass = v >= 0.5f; });
 }
 
 stereo::StereoParameters ParameterReader::read() const noexcept
 {
     StereoParameters p;
-    p.engine = stereo::EngineVersion::V02; // until the plug-in has the controls of version 0.3
     for (const auto& b : bindings)
         b.apply (p, b.value->load (std::memory_order_relaxed), b.index);
     return p;

@@ -29,9 +29,9 @@ inline std::vector<Suggestion> advise (const stereo::EngineTelemetry& t, juce::A
     if (active (DefectType::PolarityInverted) && value (params::id::polarity) < 0.5f)
         out.push_back ({ "Correlation " + juce::String (t.input.slowCorrelation, 2) + ": one channel looks inverted. Repair polarity: Auto.",
                          { { params::id::repairOn, 1.0f }, { params::id::polarity, 1.0f } } });
-    else if (active (DefectType::PhaseProblem) && value (params::id::delayAlign) < 0.5f)
-        out.push_back ({ "Negative correlation (" + juce::String (t.input.slowCorrelation, 2) + "): align the channels and keep a correlation floor.",
-                         { { params::id::repairOn, 1.0f }, { params::id::delayAlign, 1.0f }, { params::id::integrity, 0.5f }, { params::id::correlationFloor, 0.0f } } });
+    else if (active (DefectType::PhaseProblem) && value (params::id::delayAlign) < 0.5f && value (params::id::phaseAlign) < 0.5f)
+        out.push_back ({ "Negative correlation (" + juce::String (t.input.slowCorrelation, 2) + "): align the phase of the channels and keep a correlation floor.",
+                         { { params::id::repairOn, 1.0f }, { params::id::phaseAlign, 1.0f }, { params::id::integrity, 0.5f }, { params::id::correlationFloor, 0.0f } } });
     if (active (DefectType::LowFrequencySide) && value (params::id::monoBelow) < 20.0f)
     {
         // An out-of-phase bass (negative low-band correlation) would be deleted by a plain cut: fold it.
@@ -52,7 +52,7 @@ inline std::vector<Suggestion> advise (const stereo::EngineTelemetry& t, juce::A
         if (juce::roundToInt (value (params::id::widthMode)) == (int) stereo::WidthMode::Haas)
             out.push_back ({ "The Haas width loses mono fold-down: switch to Decorrelate (mono-safe).", { { params::id::widthMode, 1.0f } } });
         else
-            out.push_back ({ "The processing loses mono fold-down: integrity guard 60 %.", { { params::id::integrity, 0.6f } } });
+            out.push_back ({ "The processing loses mono fold-down: integrity guard 60 %, per band.", { { params::id::integrity, 0.6f }, { params::id::guardPerBand, 1.0f } } });
     }
     if (t.input.slowWidthDb < -30.0f && t.input.slowLevelDb > -60.0f && value (params::id::width) > 1.05f
         && juce::roundToInt (value (params::id::widthMode)) == (int) stereo::WidthMode::Classic)
@@ -64,9 +64,9 @@ inline std::vector<Suggestion> advise (const stereo::EngineTelemetry& t, juce::A
             out.push_back ({ "The mono fold-down is " + juce::String (gapIn - gapOut, 1) + " dB quieter (vs stereo) than at the input: integrity guard 50 %, floor 0.1.",
                              { { params::id::integrity, 0.5f }, { params::id::correlationFloor, 0.1f } } });
     }
-    if (t.truePeakOutDb > 0.0f && value (params::id::ceilingOn) < 0.5f)
-        out.push_back ({ "True peak " + juce::String (t.truePeakOutDb, 1) + " dBTP at the output: safety clip at -1 dBFS.",
-                         { { params::id::ceilingOn, 1.0f }, { params::id::ceiling, -1.0f } } });
+    if (t.truePeakOutDb > 0.0f && value (params::id::limiterOn) < 0.5f && value (params::id::ceilingOn) < 0.5f)
+        out.push_back ({ "True peak " + juce::String (t.truePeakOutDb, 1) + " dBTP at the output: limiter at -1 dBTP (adds 2 ms of latency).",
+                         { { params::id::limiterOn, 1.0f }, { params::id::limiterCeiling, -1.0f } } });
     if (active (DefectType::OverDecorrelated))
         out.push_back ({ "Output correlation near 0 with side ~ mid: the width may read artificial. Width -20 %.",
                          { { params::id::width, juce::jmax (1.0f, value (params::id::width) - 0.2f) } } });

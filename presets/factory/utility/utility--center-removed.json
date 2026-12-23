@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Center Removed",
+  "category": "Utility",
+  "description": "Takes out what both channels have in common and keeps the rest in stereo.",
+  "intendedSource": "Finished stereo mixes: karaoke, practice, checking the sides",
+  "expectedBehavior": "A mix without its centred voice, bass and kick",
+  "intensity": "extreme",
+  "processingMode": "",
+  "limitations": "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem.",
+  "gainMatching": "Much quieter than the input: use AUTO GAIN to compare.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "extractOn": true,
+    "extractCenter": -60.0
+  }
+}

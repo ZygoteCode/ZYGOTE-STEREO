@@ -1,0 +1,37 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Mono-Proof Guitar Double",
+  "category": "Doubling & Ensemble",
+  "description": "Two detuned copies of a mono guitar that cancel in mono.",
+  "intendedSource": "Mono electric or acoustic guitar",
+  "expectedBehavior": "Double-tracked width, unchanged mono",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "In stereo the doubles sit at the sides whatever their pan; in mono they are gone, so the width is all there is to them.",
+  "gainMatching": "Doubles add level: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "doublerOn": true,
+    "doublerVoices": 2,
+    "doublerMix": 0.55,
+    "doublerSpread": 1.0,
+    "doublerDetune": 1.0,
+    "doublerDelay": 1.0,
+    "doublerModRate": 0.4,
+    "doublerModDepth": 0.0,
+    "doublerDrift": 0.4,
+    "doublerTone": 0.0,
+    "doublerHpf": 120.0,
+    "doublerAttack": 0.6,
+    "doublerSeed": 34,
+    "doublerVanish": 1.0
+  }
+}

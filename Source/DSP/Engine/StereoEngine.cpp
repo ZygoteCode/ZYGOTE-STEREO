@@ -550,7 +550,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         loudIn.resetIntegrated();
         loudOut.resetIntegrated();
     }
-    float pkInL = 0.0f, pkInR = 0.0f, pkOutL = 0.0f, pkOutR = 0.0f;
+    Peaks peaks;
     clipReduction = limiterGain = 1.0;
 
     // While the whole chain is an exact identity, the output analysis would see the input sample for
@@ -575,6 +575,149 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         loudOut = loudIn;
     }
     outputMirrorsInput = identity;
+    for (int done = 0; done < numSamples;)
+    {
+        if (! isPlain())
+        {
+            runFull (left + done, right + done, numSamples - done, analyse, peaks);
+            break;
+        }
+        const bool ticks = structure.engine == EngineVersion::V03;
+        const int count = ticks ? std::min (numSamples - done, controlPeriod - controlCount) : numSamples - done;
+        runPlain (left + done, right + done, count, analyse, peaks);
+        done += count;
+        if (ticks && (controlCount += count) >= controlPeriod)
+        {
+            controlCount = 0;
+            controlTick (analyse);
+        }
+    }
+
+    streaming = streaming || numSamples > 0;
+    const double dt = numSamples / fs;
+    if (analyse)
+    {
+        analyzerIn.refreshField();
+        if (! identity)
+            analyzerOut.refreshField();
+    }
+    const auto& outStats = identity ? analyzerIn.stats() : analyzerOut.stats();
+    if (structure.engine == EngineVersion::V02)
+    {
+        if (analyse)
+            defects.update (analyzerIn.stats(), outStats, dt);
+        if (params.asce == AsceMode::Auto || std::any_of (autoAmount.begin(), autoAmount.end(), [] (double a) { return a > 0.0; }))
+            if (updateAuto (dt))
+                applyModules (effectiveParameters(), true);
+    }
+
+    tele.input = analyzerIn.stats();
+    tele.output = outStats;
+    tele.defects = defects.get();
+    tele.guardSideGainDb = (float) gainToDb (structure.newGuard ? integrity.sideGain() : guard.sideGain());
+    tele.bassMonoActive = structure.newGuard ? integrity.bassMonoActive() : guard.bassMonoActive();
+    tele.bassFoldFromSide = structure.newGuard ? integrity.foldUsesSide() : guard.foldUsesSide();
+    tele.bassFoldMakeupDb = (float) gainToDb (structure.newGuard ? integrity.foldMakeup() : guard.foldMakeup());
+    tele.guardPerBand = structure.newGuard && integrity.worksPerBand();
+    for (int b = 0; b < IntegrityStage::kGuardBands; ++b)
+        tele.guardBandGainDb[(std::size_t) b] = structure.newGuard ? (float) gainToDb (integrity.sideGain (b)) : tele.guardSideGainDb;
+    tele.imagerDynamicGainDb = (float) gainToDb (imager.dynamicSideGain());
+    tele.repairSideReductionDb = (float) repair.sideReductionDb();
+    tele.repairAlignmentMs = (float) repair.alignmentMs();
+    tele.repairPolarityFlipped = repair.polarityFlipped();
+    for (int b = 0; b < 3; ++b)
+        tele.repairBalanceDb[(std::size_t) b] = (float) repair.balanceCorrectionDb (b);
+    tele.phaseAlignOn = params.repairOn && params.phaseAlign;
+    tele.phaseAlignment = repair.phaseAlignment();
+    tele.doublerDuckDb = (float) gainToDb (doubler.duckGain());
+    const auto& voice = doublingEngineOf (params) == DoublingEngine::V01 ? vocal.analysis() : performer.analysis();
+    tele.vocalVoiced = (float) voice.voiced();
+    tele.vocalConsonant = (float) voice.consonant();
+    tele.vocalBreath = (float) voice.breath();
+    tele.vocalPhrase = voice.phraseIndex();
+    tele.motionLfo = (float) motion.lfoValue();
+    tele.autoGainDb = (float) gainToDb (autoGain);
+    tele.bypassMatchDb = (float) gainToDb (bypassGain);
+    tele.peakInL = peaks.inL;
+    tele.peakInR = peaks.inR;
+    tele.peakOutL = peaks.outL;
+    tele.peakOutR = peaks.outR;
+    tele.loudnessIn = loudIn.get();
+    tele.loudnessOut = identity ? loudIn.get() : loudOut.get();
+    tele.truePeakOutDb = (float) gainToDb (truePeak.takePeak());
+    tele.ceilingReductionDb = (float) -gainToDb (clipReduction);
+    tele.limiterReductionDb = (float) -gainToDb (limiterGain);
+    tele.latencySamples = latency.total;
+    tele.centreShare = structure.centre ? (float) centre.centreShare() : 0.0f;
+    tele.asceAuto = params.asce == AsceMode::Auto;
+    for (int i = 0; i < kNumDefects; ++i)
+        tele.autoAmount[(std::size_t) i] = (float) autoAmount[(std::size_t) i];
+}
+
+bool StereoEngine::isPlain() const noexcept
+{
+    auto rests = [] (const LinearSmoother& s, double v) { return s.value() == v && ! s.isSmoothing(); };
+    return swap == Swap::None && latency.total == 0 && ! inputGain.isSmoothing() && ! outputGain.isSmoothing() && rests (decodeInput, 0.0)
+           && rests (swapInput, 0.0) && rests (encodeOutput, 0.0) && rests (mix, 1.0) && rests (bypassFade, 0.0) && rests (ceilingMix, 0.0)
+           && rests (structureFade, 1.0) && rests (latencyGate, 1.0) && ! params.autoGain && autoGain == 1.0 && ! params.matchedBypass
+           && bypassGain == 1.0 && ! monitor.isActive() && ! speaker.isActive();
+}
+
+void StereoEngine::runPlain (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept
+{
+    const double gIn = inputGain.value(), gOut = outputGain.value();
+    const bool nothing = chainIsIdentity();
+    Peaks p = peaks;
+    for (int n = 0; n < numSamples; ++n)
+    {
+        const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
+        double l = rawL * gIn, r = rawR * gIn;
+        if (analyse)
+        {
+            analyzerIn.push (l, r);
+            loudIn.push (l, r);
+        }
+        p.inL = std::max (p.inL, (float) std::abs (rawL));
+        p.inR = std::max (p.inR, (float) std::abs (rawR));
+        if (! nothing)
+        {
+            runChain (l, r, l, r);
+            if (guardActive)
+                runGuard (l, r);
+        }
+        l *= gOut;
+        r *= gOut;
+        if (analyse)
+        {
+            if (! identity)
+            {
+                analyzerOut.push (l, r);
+                loudOut.push (l, r);
+            }
+            truePeak.push (l, r);
+        }
+        left[n] = (float) l;
+        right[n] = (float) r;
+        p.outL = std::max (p.outL, (float) std::abs (l));
+        p.outR = std::max (p.outR, (float) std::abs (r));
+    }
+    peaks = p;
+}
+
+void StereoEngine::runGuard (double& l, double& r) noexcept
+{
+    double m = (l + r) * kSqrtHalf, s = (l - r) * kSqrtHalf;
+    if (structure.newGuard)
+        integrity.process (m, s);
+    else
+        guard.process (m, s);
+    l = (m + s) * kSqrtHalf;
+    r = (m - s) * kSqrtHalf;
+    guardActive = structure.newGuard ? integrity.needsProcessing() : guard.needsProcessing(); // a finished fade-out returns to the exact identity
+}
+
+void StereoEngine::runFull (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept
+{
     for (int n = 0; n < numSamples; ++n)
     {
         const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
@@ -599,8 +742,8 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
             analyzerIn.push (inL, inR);
             loudIn.push (inL, inR);
         }
-        pkInL = std::max (pkInL, (float) std::abs (rawL));
-        pkInR = std::max (pkInR, (float) std::abs (rawR));
+        peaks.inL = std::max (peaks.inL, (float) std::abs (rawL));
+        peaks.inR = std::max (peaks.inR, (float) std::abs (rawR));
 
         // The look-ahead stages make the chain late; what does not go through it waits.
         double l = inL, r = inR, dryL = inL, dryR = inR, parallelL = inL, parallelR = inR;
@@ -627,16 +770,7 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
         runChain (l, r, parallelL, parallelR);
 
         if (guardActive)
-        {
-            double m = (l + r) * kSqrtHalf, s = (l - r) * kSqrtHalf;
-            if (structure.newGuard)
-                integrity.process (m, s);
-            else
-                guard.process (m, s);
-            l = (m + s) * kSqrtHalf;
-            r = (m - s) * kSqrtHalf;
-            guardActive = structure.newGuard ? integrity.needsProcessing() : guard.needsProcessing(); // a finished fade-out returns to the exact identity
-        }
+            runGuard (l, r);
 
         const double wet = mix.next();
         if (wet < 1.0 || mix.isSmoothing())
@@ -785,74 +919,14 @@ void StereoEngine::process (float* left, float* right, int numSamples) noexcept
             stepSwap();
         left[n] = (float) l;
         right[n] = (float) r;
-        pkOutL = std::max (pkOutL, (float) std::abs (l));
-        pkOutR = std::max (pkOutR, (float) std::abs (r));
+        peaks.outL = std::max (peaks.outL, (float) std::abs (l));
+        peaks.outR = std::max (peaks.outR, (float) std::abs (r));
         if (structure.engine == EngineVersion::V03 && ++controlCount >= controlPeriod)
         {
             controlCount = 0;
             controlTick (analyse);
         }
     }
-
-    streaming = streaming || numSamples > 0;
-    const double dt = numSamples / fs;
-    if (analyse)
-    {
-        analyzerIn.refreshField();
-        if (! identity)
-            analyzerOut.refreshField();
-    }
-    const auto& outStats = identity ? analyzerIn.stats() : analyzerOut.stats();
-    if (structure.engine == EngineVersion::V02)
-    {
-        if (analyse)
-            defects.update (analyzerIn.stats(), outStats, dt);
-        if (params.asce == AsceMode::Auto || std::any_of (autoAmount.begin(), autoAmount.end(), [] (double a) { return a > 0.0; }))
-            if (updateAuto (dt))
-                applyModules (effectiveParameters(), true);
-    }
-
-    tele.input = analyzerIn.stats();
-    tele.output = outStats;
-    tele.defects = defects.get();
-    tele.guardSideGainDb = (float) gainToDb (structure.newGuard ? integrity.sideGain() : guard.sideGain());
-    tele.bassMonoActive = structure.newGuard ? integrity.bassMonoActive() : guard.bassMonoActive();
-    tele.bassFoldFromSide = structure.newGuard ? integrity.foldUsesSide() : guard.foldUsesSide();
-    tele.bassFoldMakeupDb = (float) gainToDb (structure.newGuard ? integrity.foldMakeup() : guard.foldMakeup());
-    tele.guardPerBand = structure.newGuard && integrity.worksPerBand();
-    for (int b = 0; b < IntegrityStage::kGuardBands; ++b)
-        tele.guardBandGainDb[(std::size_t) b] = structure.newGuard ? (float) gainToDb (integrity.sideGain (b)) : tele.guardSideGainDb;
-    tele.imagerDynamicGainDb = (float) gainToDb (imager.dynamicSideGain());
-    tele.repairSideReductionDb = (float) repair.sideReductionDb();
-    tele.repairAlignmentMs = (float) repair.alignmentMs();
-    tele.repairPolarityFlipped = repair.polarityFlipped();
-    for (int b = 0; b < 3; ++b)
-        tele.repairBalanceDb[(std::size_t) b] = (float) repair.balanceCorrectionDb (b);
-    tele.phaseAlignOn = params.repairOn && params.phaseAlign;
-    tele.phaseAlignment = repair.phaseAlignment();
-    tele.doublerDuckDb = (float) gainToDb (doubler.duckGain());
-    const auto& voice = doublingEngineOf (params) == DoublingEngine::V01 ? vocal.analysis() : performer.analysis();
-    tele.vocalVoiced = (float) voice.voiced();
-    tele.vocalConsonant = (float) voice.consonant();
-    tele.vocalBreath = (float) voice.breath();
-    tele.vocalPhrase = voice.phraseIndex();
-    tele.motionLfo = (float) motion.lfoValue();
-    tele.autoGainDb = (float) gainToDb (autoGain);
-    tele.bypassMatchDb = (float) gainToDb (bypassGain);
-    tele.peakInL = pkInL;
-    tele.peakInR = pkInR;
-    tele.peakOutL = pkOutL;
-    tele.peakOutR = pkOutR;
-    tele.loudnessIn = loudIn.get();
-    tele.loudnessOut = identity ? loudIn.get() : loudOut.get();
-    tele.truePeakOutDb = (float) gainToDb (truePeak.takePeak());
-    tele.ceilingReductionDb = (float) -gainToDb (clipReduction);
-    tele.limiterReductionDb = (float) -gainToDb (limiterGain);
-    tele.latencySamples = latency.total;
-    tele.centreShare = structure.centre ? (float) centre.centreShare() : 0.0f;
-    tele.asceAuto = params.asce == AsceMode::Auto;
-    for (int i = 0; i < kNumDefects; ++i)
-        tele.autoAmount[(std::size_t) i] = (float) autoAmount[(std::size_t) i];
 }
 
 } // namespace zygote::stereo

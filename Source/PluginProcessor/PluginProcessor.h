@@ -15,8 +15,11 @@ namespace zygote
     and the data the editor displays.
 
     Layouts: stereo -> stereo, mono -> stereo (a mono source widened or doubled) and mono -> mono
-    (processed as a stereo pair and folded down: what the source would give on a mono bus). */
-class ZygoteStereoProcessor final : public juce::AudioProcessor
+    (processed as a stereo pair and folded down: what the source would give on a mono bus).
+
+    Latency: zero, unless a look-ahead stage is on. The host is told when playback is prepared, when a session is loaded, and
+    within 50 ms of a change (from the message thread: the audio thread never calls the host). */
+class ZygoteStereoProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     ZygoteStereoProcessor();
@@ -33,7 +36,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.25; }
+    double getTailLengthSeconds() const override { return 0.25 + getLatencySamples() / juce::jmax (8000.0, getSampleRate()); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -72,6 +75,8 @@ protected:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
 private:
+    void timerCallback() override { reportLatency(); }
+    void reportLatency();
     void pushScope (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
     void pushSpectrum (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
 
@@ -79,6 +84,7 @@ private:
     EditHistory history;
     params::ParameterReader reader;
     stereo::StereoEngine engine;
+    juce::CriticalSection preparing; // prepareToPlay() against reportLatency(); never taken by the audio thread
     juce::AudioParameterBool* bypassParameter = nullptr;
     std::unique_ptr<presets::PresetManager> presetManager;
     TripleBuffer<stereo::EngineTelemetry> telemetry;

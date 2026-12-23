@@ -134,6 +134,16 @@ private:
         Filling
     };
 
+    struct Peaks
+    {
+        float inL = 0.0f, inR = 0.0f, outL = 0.0f, outR = 0.0f;
+    };
+    /** Nothing but the chain and two fixed gains between input and output: the usual case, and the cheap one. */
+    [[nodiscard]] bool isPlain() const noexcept;
+    void runPlain (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept;
+    /** Every stage, faded or not. Both paths do the same arithmetic, sample for sample. */
+    void runFull (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept;
+    void runGuard (double& l, double& r) noexcept;
     void runChain (double& l, double& r, double dryL, double dryR) noexcept;
     void applyModules (const StereoParameters& p, bool glide, bool background = false) noexcept;
     [[nodiscard]] bool chainIsIdentity() const noexcept;

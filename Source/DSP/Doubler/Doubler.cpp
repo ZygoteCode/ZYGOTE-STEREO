@@ -100,8 +100,6 @@ void Doubler::setParameters (const StereoParameters& p, bool midStream) noexcept
         engine = wanted; // at the start, or once the doubles have faded out
         engineChosen = true;
         reseed (appliedSeed);
-        for (auto& v : syncVoice)
-            v.setKeepLevel (engine == DoublingEngine::V03);
         active = false; // the new engine starts with an empty line
     }
     // Another engine wanted: the doubles fade out first (30 ms), then come back with it.

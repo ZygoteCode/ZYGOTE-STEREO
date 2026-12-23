@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Locked Pitch Double",
   "category": "Voice Doubling",
   "description": "Natural doubles with the note-level pitch variation off: one pitch offset per phrase.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Tight Double",
     "vocalVoices": 2,
@@ -32,7 +33,6 @@
     "vocalTone": 0.0,
     "vocalSeed": 12,
     "vocalPhrase": true,
-    "vocalNotes": 0.0,
-    "doublingEngine": "Engine 0.2"
+    "vocalNotes": 0.0
   }
 }

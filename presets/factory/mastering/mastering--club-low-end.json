@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Club Low End",
+  "category": "Mastering",
+  "description": "Bass mono below 100 Hz with a slope of 48 dB per octave: nothing of the side reaches the subwoofers, the low mids keep their width.",
+  "intendedSource": "Masters for clubs",
+  "expectedBehavior": "One solid bass, unchanged width above it",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "A steep crossover rings a little longer than the usual one.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0,
+    "repairs": "bass"
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "monoBelow": 100,
+    "monoSlope": "48 dB/oct"
+  }
+}

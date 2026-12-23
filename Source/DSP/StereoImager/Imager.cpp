@@ -96,7 +96,7 @@ void Imager::configureQuality (Quality q)
     const int n = sectionsFor (q);
     decorrelatorA.prepare (fs, n, 200.0, 14000.0, 0.0);
     decorrelatorB.prepare (fs, n, 300.0, 16000.0, 0.5);
-    diffuser.configure (q == Quality::High || q == Quality::Ultra);
+    diffuser.configure (q != Quality::Eco && q != Quality::LowLatency);
 }
 
 void Imager::reset() noexcept

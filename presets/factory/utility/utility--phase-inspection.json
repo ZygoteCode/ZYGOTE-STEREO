@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Phase Inspection",
   "category": "Utility",
   "description": "Neutral settings: watch the vectorscope and correlation for phase problems.",
@@ -17,5 +17,7 @@
     "wider": 0,
     "repairs": ""
   },
-  "parameters": {}
+  "parameters": {
+    "engine": "Engine 0.3"
+  }
 }

@@ -156,7 +156,7 @@ juce::Result PresetManager::applyJson (const juce::String& text, const juce::Str
         if (ranged == nullptr || params::isExcludedFromPresets (ranged->getParameterID()))
             continue;
         const auto pid = ranged->getParameterID();
-        const float missing = info.schemaVersion < kSchemaVersion ? params::valueForOlderFile (*ranged) : ranged->getDefaultValue();
+        const float missing = params::valueForOlderFile (*ranged, info.schemaVersion);
         float normalised = missing;
         const auto value = params[juce::Identifier (pid)];
         if (! value.isVoid())

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Wide but Controlled",
   "category": "Mastering",
   "description": "+20 % spectral width with the guard at 0.1.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 1.2,
     "widthMode": "Spectral",
     "integrity": 0.7,

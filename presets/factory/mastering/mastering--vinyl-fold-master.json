@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Vinyl Fold Master",
   "category": "Mastering",
   "description": "Vinyl pre-master with the bass folded (energy kept) below 150 Hz and a side ceiling.",
@@ -18,6 +18,7 @@
     "repairs": "fold"
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "monoBelow": 150,
     "monoMode": "Fold",
     "repairOn": true,

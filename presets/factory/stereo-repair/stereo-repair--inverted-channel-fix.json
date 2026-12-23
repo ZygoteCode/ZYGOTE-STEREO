@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Inverted Channel Fix",
   "category": "Stereo Repair",
   "description": "Right channel inverted by hand (a wiring error).",
@@ -18,6 +18,7 @@
     "repairs": "polarity"
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "repairOn": true,
     "polarity": "Invert Right"
   }

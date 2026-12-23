@@ -23,7 +23,7 @@ PRESETS: list[dict] = []
 SUBTLE, MODERATE, STRONG, EXTREME = "subtle", "moderate", "strong", "extreme"
 
 
-ENGINE = "Engine 0.2"   # doubling engine of the presets that use a doubler
+ENGINE = "Engine 0.3"   # written into every preset: a later version will play them as they were made
 
 
 def P(category: str, name: str, desc: str, source: str, goal: str, intensity: str, limits: str, params: dict,
@@ -33,8 +33,7 @@ def P(category: str, name: str, desc: str, source: str, goal: str, intensity: st
     mono_safe: no band of the mono fold-down may lose more than 1.5 dB (level change within 1 dB).
     repairs: the defect the preset corrects (polarity, delay, balance, side, bass, fold); the validation
     renders it on material with that defect and checks the correction (validation/validate_presets.py)."""
-    if params.get("doublerOn") or params.get("vocalOn"):
-        params = {**params, "doublingEngine": ENGINE}
+    params = {"engine": ENGINE, **params}
     PRESETS.append(dict(category=category, name=name, description=desc, intendedSource=source, expectedBehavior=goal,
                         intensity=intensity, limitations=limits, processingMode=mode, gainMatching=gain,
                         parameters=params, monoSafe=mono_safe, wider=wider, repairs=repairs))
@@ -605,6 +604,54 @@ P(B, "Same Vibrato Double", "Tight doubles that keep the lead's vibrato exactly:
 
 
 # =================================================================================================
+# v0.3 additions: doubles that vanish in mono, centre extraction, phase alignment, guard per band, bass slopes
+# =================================================================================================
+VANISH = "In stereo the doubles sit at the sides whatever their pan; in mono they are gone, so the width is all there is to them."
+EXTRACT = "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem."
+
+P(B, "Vanishing Double", "Two natural doubles in opposite polarity left and right: in mono only the lead is left, untouched.",
+  "Lead vocal (mono) for radio, phones, clubs", "Doubled in stereo, the lead alone in mono, no comb filtering", MODERATE, VANISH,
+  merge(vocal("Natural Double", 2, 0.45, 0.9, seed=31), {"vocalVanish": 1.0}), mode="ZVPI", wider=1, gain="Doubles add level: use AUTO GAIN.")
+P(B, "Wide Hook, Clean Mono", "Four loose doubles for a hook, all of them outside the mono fold-down.", "Hooks and choruses, mono lead",
+  "A wall of voices in stereo, one clear voice in mono", STRONG, VANISH,
+  merge(vocal("Wide Double", 4, 0.4, 1.0, cons=0.8, seed=32), {"vocalVanish": 1.0}), mode="ZVPI", wider=1, gain="Doubles add level: use AUTO GAIN.")
+P(C, "Backings Outside Mono", "Soft backing layers that support the stereo image and leave the mono mix to the lead.", "Backing vocals (mono)",
+  "Air around the lead that costs nothing in mono", SUBTLE, VANISH,
+  merge(vocal("Soft Backing Vocal", 4, 0.5, 1.0, breaths=0.8, seed=33), {"vocalVanish": 1.0}), mode="ZVPI", wider=1, gain="Gain-matched within 1.5 dB.")
+P(H, "Mono-Proof Guitar Double", "Two detuned copies of a mono guitar that cancel in mono.", "Mono electric or acoustic guitar",
+  "Double-tracked width, unchanged mono", MODERATE, VANISH,
+  merge(doubler(2, 0.55, 1.0, 1.0, 1.0, drift=0.4, attack=0.6, seed=34), {"doublerVanish": 1.0}), wider=1, gain="Doubles add level: use AUTO GAIN.")
+P(H, "Slow Wander Double", "Two copies whose pitch wanders by 15 cents either way over half a minute: they are never twice in the same place.",
+  "Pads, drones, sustained guitars", "A slow, unrepeating thickness", MODERATE, "Audible detune on exposed solo notes.",
+  doubler(2, 0.45, 0.9, 0.5, 1.2, rate=0.03, depth=15.0, drift=0.2, seed=35), mono_safe=False, wider=1, gain="Doubles add level: use AUTO GAIN.")
+P(I, "Center Removed", "Takes out what both channels have in common and keeps the rest in stereo.", "Finished stereo mixes: karaoke, practice, checking the sides",
+  "A mix without its centred voice, bass and kick", EXTREME, EXTRACT, {"extractOn": True, "extractCenter": -60.0}, mono_safe=False, wider=1,
+  gain="Much quieter than the input: use AUTO GAIN to compare.")
+P(I, "Center Only", "Keeps what both channels have in common, nothing else.", "Finished stereo mixes: checking the lead, transcription",
+  "The centred voice, bass and kick in mono", EXTREME, EXTRACT, {"extractOn": True, "extractSides": -60.0}, mono_safe=False, wider=-1,
+  gain="Quieter than the input: use AUTO GAIN to compare.")
+P(F, "Lead Lift", "Raises the centre of a finished mix by 2.5 dB without touching what is at the sides.", "Stereo master with a buried lead",
+  "A lead closer to the listener", MODERATE, EXTRACT, {"extractOn": True, "extractCenter": 2.5}, mono_safe=False, wider=-1, gain="Adds about 1.5 dB: use AUTO GAIN.")
+P(F, "Lead Tuck", "Lowers the centre of a finished mix by 2.5 dB: the band comes forward around the lead.", "Stereo master with a lead too loud",
+  "A lead that sits in the mix", MODERATE, EXTRACT, {"extractOn": True, "extractCenter": -2.5}, mono_safe=False, wider=1, gain="Loses about 1.5 dB: use AUTO GAIN.")
+P(F, "Real Sides Up", "Raises everything that is not in the centre by 2 dB: panned instruments as well as ambience, not only the difference signal.",
+  "Stereo master", "A wider mix whose centre has not moved", MODERATE, EXTRACT, merge({"extractOn": True, "extractSides": 2.0}, guard(0.5, 0.0, 100)), wider=1,
+  gain="Adds about 1 dB: use AUTO GAIN.")
+P(E, "Two Microphones Aligned", "Delay, polarity and the phase rotations between two microphones on one source, undone.", "Stereo pair, spot and overhead, snare top and bottom",
+  "Channels that add up instead of cancelling", MODERATE, "Needs a few seconds of sound to settle. Channels with nothing in common are left alone.",
+  repair(phaseAlign=True), repairs="delay")
+P(E, "DI And Amp Aligned", "Phase alignment of a direct and a miked channel, then the image brought back to the centre.", "Bass or guitar: DI on one channel, amplifier on the other",
+  "A solid sum of both sounds", MODERATE, "Needs a few seconds of sound to settle. The spectrum of each channel does not change.",
+  repair(phaseAlign=True, balanceFix=0.6), repairs="delay")
+P(E, "Mono Loss Per Band", "The guard works in six bands: only the range that would vanish in mono is narrowed.", "Mixes with wide synths, inverted air or fake-stereo highs",
+  "A safe mono fold-down, the rest of the width untouched", MODERATE, "Narrows a band only as far as its correlation asks.",
+  merge(guard(1.0, 0.2), {"guardPerBand": True}), wider=-1, repairs="side")
+P(F, "Club Low End", "Bass mono below 100 Hz with a slope of 48 dB per octave: nothing of the side reaches the subwoofers, the low mids keep their width.",
+  "Masters for clubs", "One solid bass, unchanged width above it", MODERATE, "A steep crossover rings a little longer than the usual one.",
+  {"monoBelow": 100, "monoSlope": "48 dB/oct"}, wider=0, repairs="bass")
+
+
+# =================================================================================================
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -617,7 +664,7 @@ def main():
     seen = {}
     for p in PRESETS:
         key = json.dumps(p["parameters"], sort_keys=True)
-        if key in seen and key != "{}" and p["category"] != "Utility":
+        if key in seen and len(p["parameters"]) > 1 and p["category"] != "Utility":
             raise SystemExit(f"identical parameters: {p['name']} and {seen[key]}")
         seen.setdefault(key, p["name"])
     if OUT.exists():
@@ -625,7 +672,7 @@ def main():
     for p in PRESETS:
         folder = OUT / slug(p["category"])
         folder.mkdir(parents=True, exist_ok=True)
-        doc = {"schema": "zygote-stereo-preset", "schemaVersion": 2, "name": p["name"], "category": p["category"],
+        doc = {"schema": "zygote-stereo-preset", "schemaVersion": 3, "name": p["name"], "category": p["category"],
                "description": p["description"], "intendedSource": p["intendedSource"], "expectedBehavior": p["expectedBehavior"],
                "intensity": p["intensity"], "processingMode": p["processingMode"], "limitations": p["limitations"],
                "gainMatching": p["gainMatching"], "author": "ZygoteCode", "version": "1.0.0",

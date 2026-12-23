@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Lead Tuck",
+  "category": "Mastering",
+  "description": "Lowers the centre of a finished mix by 2.5 dB: the band comes forward around the lead.",
+  "intendedSource": "Stereo master with a lead too loud",
+  "expectedBehavior": "A lead that sits in the mix",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem.",
+  "gainMatching": "Loses about 1.5 dB: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": false,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "extractOn": true,
+    "extractCenter": -2.5
+  }
+}

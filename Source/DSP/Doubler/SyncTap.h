@@ -59,7 +59,6 @@ public:
     struct Match
     {
         double delay = 0.0, correlation = 0.0;
-        double level = 1.0; // level at the present position over the level at the new one
     };
 
     [[nodiscard]] Match match (double from, double target, double range, double minDelay) const noexcept
@@ -105,7 +104,6 @@ public:
         const int fromWhole = (int) from;
         double fine = -2.0;
         int fineShift = shift;
-        double fineLevel = 1.0;
         for (int d = shift - decimation; d <= shift + decimation; ++d)
         {
             if (from + d < minDelay)
@@ -124,10 +122,9 @@ public:
             {
                 fine = c;
                 fineShift = d;
-                fineLevel = std::sqrt ((e1 + 1.0e-20) / (e2 + 1.0e-20));
             }
         }
-        return { std::max (minDelay, from + fineShift), std::clamp (fine, 0.0, 1.0), fineLevel };
+        return { std::max (minDelay, from + fineShift), std::clamp (fine, 0.0, 1.0) };
     }
 
 private:
@@ -145,22 +142,15 @@ private:
     ratio = 1 - d(delay)/dt) and that can move to another delay without being heard: the jump lands where the
     waveform continues in phase (SpliceSource::match), and the crossfade keeps constant power for the
     correlation r measured there, g1^2 + g2^2 + 2 r g1 g2 = 1 (r = 1: a linear fade, r = 0: an equal-power
-    one), so a splice inside a held vowel has neither the dip nor the bump of a blind crossfade.
-    Engine 0.3 also carries the level across (keepLevel): the sound a few milliseconds away may be louder or softer, and the
-    difference, at most 3 dB, is taken up slowly (80 ms) instead of within the crossfade. */
+    one), so a splice inside a held vowel has neither the dip nor the bump of a blind crossfade. */
 class SyncTap
 {
 public:
-    void prepare (double sampleRate) noexcept
-    {
-        fs = sampleRate;
-        relax = 1.0 - onePoleCoefficient (0.080, fs);
-    }
+    void prepare (double sampleRate) noexcept { fs = sampleRate; }
 
     void reset (double delaySamples) noexcept
     {
         delay = other = delaySamples;
-        trim = otherTrim = 1.0;
         fading = false;
         position = 0.0;
         splices = 0;
@@ -170,20 +160,17 @@ public:
     double process (const SpliceSource& source, double step, Interpolation interp) noexcept
     {
         delay += step;
-        const double y = trim * source.full().read (std::max (1.0, delay), interp);
-        trim += relax * (1.0 - trim);
+        const double y = source.full().read (std::max (1.0, delay), interp);
         if (! fading)
             return y;
         other += step;
-        const double z = otherTrim * source.full().read (std::max (1.0, other), interp);
-        otherTrim += relax * (1.0 - otherTrim);
+        const double z = source.full().read (std::max (1.0, other), interp);
         position = std::min (1.0, position + increment);
         const double b = position * position * (3.0 - 2.0 * position), a = 1.0 - b;
         const double g = 1.0 / std::sqrt (a * a + b * b + 2.0 * correlation * a * b);
         if (position >= 1.0)
         {
             delay = other;
-            trim = otherTrim;
             fading = false;
             return z;
         }
@@ -191,10 +178,9 @@ public:
     }
 
     /** Starts moving to m.delay over fadeSamples. */
-    void splice (const SpliceSource::Match& m, double fadeSamples, bool keepLevel = false) noexcept
+    void splice (const SpliceSource::Match& m, double fadeSamples) noexcept
     {
         other = m.delay;
-        otherTrim = keepLevel ? std::clamp (trim * m.level, 0.70794578, 1.41253754) : 1.0;
         correlation = m.correlation;
         position = 0.0;
         increment = 1.0 / std::max (8.0, fadeSamples);
@@ -210,7 +196,6 @@ public:
 private:
     double fs = 48000.0;
     double delay = 0.0, other = 0.0, position = 0.0, increment = 0.0, correlation = 0.0;
-    double trim = 1.0, otherTrim = 1.0, relax = 0.0;
     bool fading = false;
     int splices = 0;
 };
@@ -232,8 +217,6 @@ public:
     }
 
     void reset() noexcept { started = false; }
-    /** Engine 0.3: splices carry the level across. */
-    void setKeepLevel (bool keep) noexcept { keepLevel = keep; }
 
     /** Once every `ticks` samples: base delay with its modulation, pitch ratio, splice window (samples); quiet:
         the input is in a pause (preferred splice point). */
@@ -283,12 +266,12 @@ public:
 private:
     void splice (const SpliceSource::Match& m) noexcept
     {
-        tap.splice (m, (0.010 + 0.015 * clamp01 ((0.95 - m.correlation) / 0.45)) * fs, keepLevel); // 10 ms in phase, 25 ms blind
+        tap.splice (m, (0.010 + 0.015 * clamp01 ((0.95 - m.correlation) / 0.45)) * fs); // 10 ms in phase, 25 ms blind
         wait = 0.0;
     }
 
     double fs = 48000.0, last = 0.0, step = 0.0, wait = 0.0;
-    bool started = false, recentre = false, keepLevel = false;
+    bool started = false, recentre = false;
     SyncTap tap;
 };
 

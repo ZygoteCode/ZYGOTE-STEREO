@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Smooth Vocal Spread",
   "category": "Vocal Imaging",
   "description": "Width with a darker side: spread without harshness.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 1.45,
     "widthMode": "Spectral",
     "shaperOn": true,

@@ -132,11 +132,12 @@ private:
 class IntegrityReport final : public juce::Component
 {
 public:
-    void set (const stereo::EngineTelemetry& t);
+    void set (const stereo::EngineTelemetry& t, double engineSampleRate);
     void paint (juce::Graphics&) override;
 
 private:
     stereo::EngineTelemetry tele {};
+    double sampleRate = 48000.0;
     float truePeakHold = -120.0f;
 };
 

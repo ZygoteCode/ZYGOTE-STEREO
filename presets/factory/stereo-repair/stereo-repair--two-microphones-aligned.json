@@ -1,0 +1,25 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Two Microphones Aligned",
+  "category": "Stereo Repair",
+  "description": "Delay, polarity and the phase rotations between two microphones on one source, undone.",
+  "intendedSource": "Stereo pair, spot and overhead, snare top and bottom",
+  "expectedBehavior": "Channels that add up instead of cancelling",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Needs a few seconds of sound to settle. Channels with nothing in common are left alone.",
+  "gainMatching": "Gain-matched within 0.5 dB: compare with BYPASS directly.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 0,
+    "repairs": "delay"
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "repairOn": true,
+    "phaseAlign": true
+  }
+}

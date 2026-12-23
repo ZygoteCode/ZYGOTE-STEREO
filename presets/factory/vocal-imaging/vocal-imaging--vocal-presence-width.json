@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Vocal Presence Width",
   "category": "Vocal Imaging",
   "description": "Presence focus in the centre, width below and above it.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "shaperOn": true,
     "centerFocus": 0.5,
     "width": 1.3,

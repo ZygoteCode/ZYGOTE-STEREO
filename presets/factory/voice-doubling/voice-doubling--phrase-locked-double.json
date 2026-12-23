@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Phrase-Locked Double",
   "category": "Voice Doubling",
   "description": "One fixed variation for the whole take (phrase and note variation off): a consistent double.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Natural Double",
     "vocalVoices": 2,
@@ -32,7 +33,6 @@
     "vocalTone": 0.0,
     "vocalSeed": 4,
     "vocalPhrase": false,
-    "vocalNotes": 0.0,
-    "doublingEngine": "Engine 0.2"
+    "vocalNotes": 0.0
   }
 }

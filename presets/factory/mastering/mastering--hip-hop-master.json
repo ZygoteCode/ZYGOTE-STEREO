@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Hip-Hop Master",
   "category": "Mastering",
   "description": "Mastering starting point for Hip-Hop: spectral width 105 %, guard on, mono below 140 Hz.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 1.05,
     "widthMode": "Spectral",
     "integrity": 0.5,

@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Broadcast Voice",
   "category": "Genre",
   "description": "Broadcast voice: centred, narrow, mono below 150 Hz, centre recovered.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 0.25,
     "monoBelow": 200,
     "repairOn": true,

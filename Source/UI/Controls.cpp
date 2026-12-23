@@ -81,6 +81,82 @@ void ChoiceBox::resized()
 }
 
 //==================================================================================================
+MonitorBox::MonitorBox (juce::AudioProcessorValueTreeState& state, const char* monitorId, const char* speakerId, const juce::String& tooltip)
+{
+    label.setText ("MONITOR", juce::dontSendNotification);
+    label.setJustificationType (juce::Justification::centred);
+    label.setInterceptsMouseClicks (false, false);
+    addAndMakeVisible (label);
+    signals = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (monitorId))->choices;
+    loudspeakers = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (speakerId))->choices;
+    box.addItemList (signals, 1);
+    box.addSeparator();
+    for (int i = 1; i < loudspeakers.size(); ++i)
+        box.addItem (loudspeakers[i], kSpeakerItems + i);
+    box.setTooltip (tooltip);
+    box.setTitle ("Monitor");
+    box.setDescription (tooltip);
+    addAndMakeVisible (box);
+    monitor = std::make_unique<juce::ParameterAttachment> (*state.getParameter (monitorId), [this] (float v) { signal = juce::roundToInt (v); refresh(); });
+    speaker = std::make_unique<juce::ParameterAttachment> (*state.getParameter (speakerId), [this] (float v) { loudspeaker = juce::roundToInt (v); refresh(); });
+    monitor->sendInitialUpdate();
+    speaker->sendInitialUpdate();
+    box.onChange = [this] {
+        const int id = box.getSelectedId();
+        if (id <= 0)
+            return;
+        monitor->setValueAsCompleteGesture (id > kSpeakerItems ? 0.0f : (float) (id - 1));
+        speaker->setValueAsCompleteGesture (id > kSpeakerItems ? (float) (id - kSpeakerItems) : 0.0f);
+    };
+}
+
+void MonitorBox::refresh()
+{
+    box.setSelectedId (loudspeaker > 0 ? kSpeakerItems + loudspeaker : signal + 1, juce::dontSendNotification);
+    if (loudspeaker > 0 && signal > 0) // set apart, by automation or by a session
+        box.setText (loudspeakers[loudspeaker] + ": " + signals[signal], juce::dontSendNotification);
+}
+
+void MonitorBox::resized()
+{
+    auto r = getLocalBounds();
+    label.setBounds (r.removeFromTop (juce::jlimit (14, 20, r.getHeight() / 4)));
+    box.setBounds (r.withSizeKeepingCentre (juce::jmin (r.getWidth() - 4, 130), juce::jmin (r.getHeight(), 26)));
+}
+
+//==================================================================================================
+Readout::Readout (const juce::String& name, const juce::String& tooltip) : title (name.toUpperCase())
+{
+    setTooltip (tooltip);
+    setTitle (name);
+}
+
+void Readout::set (const juce::String& value, const juce::String& note, bool highlighted)
+{
+    if (value == text && note == detail && highlighted == lit)
+        return;
+    text = value;
+    detail = note;
+    lit = highlighted;
+    setDescription (value + " " + note);
+    repaint();
+}
+
+void Readout::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setColour (colours::textSecondary);
+    g.setFont (font (11.0f, true));
+    g.drawText (title, r.removeFromTop (18.0f), juce::Justification::centred);
+    g.setColour (lit ? colours::accent : colours::textPrimary);
+    g.setFont (font (20.0f, true));
+    g.drawText (text, r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centredBottom);
+    g.setColour (colours::textMuted);
+    g.setFont (font (11.0f));
+    g.drawText (detail, r.withTrimmedTop (3.0f), juce::Justification::centredTop);
+}
+
+//==================================================================================================
 ModulePanel::ModulePanel (juce::AudioProcessorValueTreeState& state, const char* enableParameterId, const juce::String& t,
                           Role r, const juce::String& tooltip)
     : enable (state, enableParameterId, t.toUpperCase(), tooltip), title (t), role (r), switchable (enableParameterId != nullptr)
@@ -108,6 +184,11 @@ void ModulePanel::addCell (juce::Component& c, int span)
 
 void ModulePanel::setCellActive (juce::Component& c, bool isActive)
 {
+    if (std::find (cells.begin(), cells.end(), &c) == cells.end())
+    {
+        c.setAlpha (isActive ? 1.0f : 0.45f); // one of the two controls of a StackCell
+        return;
+    }
     const auto it = std::find (inactive.begin(), inactive.end(), &c);
     if (isActive == (it == inactive.end()))
         return;

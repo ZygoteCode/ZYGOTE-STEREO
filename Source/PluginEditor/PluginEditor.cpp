@@ -10,7 +10,7 @@ namespace
     using ui::Role;
     namespace c = ui::colours;
 
-    const char* kPageNames[] = { "IMAGER", "BANDS", "PAN / SOLO", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION", "GLOBAL" };
+    const char* kPageNames[] = { "IMAGER", "BANDS", "PAN / SOLO", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION", "LOOKAHEAD", "GLOBAL" };
     const char* kViewNames[] = { "BANDS", "M/S", "L/R", "PAN MAP" };
 } // namespace
 
@@ -34,12 +34,13 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
       quality (p.getValueTreeState(), id::quality, "Quality",
                "Interpolation of the modulated delays and decorrelator sections (more sections: less colouration "
                "of each channel when widening). Eco: Hermite, 12. Low Latency and Balanced: Hermite, 20. High: "
-               "Lagrange 6-point, 28. Ultra: Lagrange 8-point, 32. Every mode is zero-latency; the CPU cost of each "
-               "is in the manual."),
-      monitor (p.getValueTreeState(), id::monitor, "Monitor",
+               "Lagrange 6-point, 28. Ultra: Lagrange 8-point, 32 (engine 0.3: 8 sections, 12 from Balanced up). No mode "
+               "adds latency; the CPU cost of each is in the manual."),
+      monitor (p.getValueTreeState(), id::monitor, id::speaker,
                "Listen to the stereo output, its mono fold-down, the side only, one channel, or the delta (what the "
-               "plug-in adds or removes). Not saved in presets."),
-      bypass (p.getValueTreeState(), id::bypass, "BYPASS", "Click-free bypass (20 ms crossfade)."),
+               "plug-in adds or removes). Phone: mono, no bass, a small loudspeaker. Club: one subwoofer signal below "
+               "100 Hz, stereo above. Not saved in presets."),
+      bypass (p.getValueTreeState(), id::bypass, "BYPASS", "Click-free bypass (20 ms crossfade). At equal loudness with MATCHED BYPASS (GLOBAL page)."),
       widthMode (p.getValueTreeState(), id::widthMode, "Width Mode",
                  "Classic: side gain. Decorrelate: adds a decorrelated copy of the mid to the side (widens mono sources, "
                  "mono fold-down unchanged). Spectral: the same, only above 300 Hz and stronger in the treble. Haas: "
@@ -48,7 +49,8 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
                "Order of the modules. Doubles can be generated after the imaging, before it (so they are imaged too), "
                "first of all, or in parallel from the dry input."),
       autoGain (p.getValueTreeState(), id::autoGain, "AUTO GAIN",
-                "Slow loudness match of the output to the input (mono fold-down power, 3 s): compare at equal level.")
+                "Keeps the output as loud as the input: K-weighted loudness of both channels over 3 s, as in LUFS meters "
+                "(engine 0.2: power of the mono fold-down). Compare at equal level.")
 {
     auto& s = p.getValueTreeState();
 
@@ -126,7 +128,8 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     knob (mainKnobs, id::midGain, "Center", Role::Imager, "Mid (centre) gain.");
     knob (mainKnobs, id::sideGain, "Side", Role::Imager, "Side gain.");
     knob (mainKnobs, id::integrity, "Integrity", Role::Integrity,
-          "Mono Integrity Guardian: how far the side is limited so that the output correlation stays above the floor.");
+          "Mono Integrity Guardian: how far the side is limited so that the output correlation stays above the floor "
+          "(per band with GUARD PER BAND, GLOBAL page).");
     knob (mainKnobs, id::correlationFloor, "Corr Floor", Role::Integrity, "Lowest output correlation the guard allows (with Integrity at 100 %).");
     knob (mainKnobs, id::monoBelow, "Mono Below", Role::Integrity, "Below this frequency the side is removed (bass mono). Off at the minimum.");
     knob (mainKnobs, id::monoAmount, "Mono Amt", Role::Integrity, "How much of the side below the Mono Below frequency is removed.");
@@ -140,6 +143,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addAndMakeVisible (autoGain);
 
     // Pages.
+    auto on = [&s] (const char* pid) { return s.getRawParameterValue (pid)->load() > 0.5f; };
     auto makePage = [&] (Page pg, const char* enableId, const juce::String& title, Role role, const juce::String& tip, int columns) {
         auto panel = std::make_unique<ui::ModulePanel> (s, enableId, title, role, tip);
         panel->setColumns (columns);
@@ -204,7 +208,14 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::Repair, id::sideReduction, "Side Reduce", Role::Repair, "Side compression above the ceiling (ratio up to 4:1).");
     addKnob (Page::Repair, id::sideCeiling, "Side Ceiling", Role::Repair, "Side-to-mid ratio above which the side is reduced.");
     addChoice (Page::Repair, id::polarity, "Polarity", "Invert one channel, or Auto: inverts the right channel while the input correlation stays below -0.5.");
-    addToggle (Page::Repair, id::delayAlign, "DELAY ALIGN", "Estimates the delay between the channels (up to 5 ms, GCC-PHAT) and removes it.");
+    pageToggles.push_back (std::make_unique<ui::Toggle> (s, id::delayAlign, "DELAY ALIGN", "Estimates the delay between the channels (up to 5 ms, GCC-PHAT) and removes it."));
+    auto& delayAlign = *pageToggles.back();
+    pageToggles.push_back (std::make_unique<ui::Toggle> (s, id::phaseAlign, "PHASE ALIGN",
+                                                         "Finds what separates the phase of the channels (delay, polarity, and up to four all-pass "
+                                                         "rotations, as between two microphones or a DI and an amplifier) and gives each channel the "
+                                                         "other's part of it. The spectrum of each channel does not change. Replaces DELAY ALIGN."));
+    stackCells.push_back (std::make_unique<ui::StackCell> (delayAlign, *pageToggles.back()));
+    cell (Page::Repair, *stackCells.back());
 
     makePage (Page::Shaper, id::shaperOn, "SHAPER", Role::Shaper, "Conventional stereo-field shaping (no 3D claim).", 4);
     addKnob (Page::Shaper, id::centerFocus, "Focus", Role::Shaper, "+: mid up and side down in the presence region (a focused lead). -: the reverse.");
@@ -212,7 +223,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::Shaper, id::depth, "Depth", Role::Shaper, "An early decorrelated pattern in the side: an impression of depth, mono-safe.");
     addKnob (Page::Shaper, id::position, "Position", Role::Shaper, "Moves the centre left or right while keeping the width around it.");
 
-    makePage (Page::Doubler, id::doublerOn, "DOUBLER  (ZVDA)", Role::Doubler, "Multi-voice doubler for instruments and voices.", 12);
+    makePage (Page::Doubler, id::doublerOn, "DOUBLER  (ZVDA)", Role::Doubler, "Multi-voice doubler for instruments and voices.", 13);
     addKnob (Page::Doubler, id::doublerVoices, "Voices", Role::Doubler, "Number of secondary voices (VOICES page for each one).");
     addKnob (Page::Doubler, id::doublerMix, "Mix", Role::Doubler, "Level of the doubles (the original is unchanged).");
     addKnob (Page::Doubler, id::doublerSpread, "Spread", Role::Doubler, "Scales the voices' pan positions.");
@@ -224,6 +235,9 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addKnob (Page::Doubler, id::doublerTone, "Tone", Role::Doubler, "Darker (-) or brighter (+) doubles.");
     addKnob (Page::Doubler, id::doublerHpf, "HPF", Role::Doubler, "High-pass of the doubles: the bass stays with the original.");
     addKnob (Page::Doubler, id::doublerAttack, "Attack Keep", Role::Doubler, "Ducks the doubles during attacks so the original leads (no doubled attacks).");
+    addKnob (Page::Doubler, id::doublerVanish, "Vanish", Role::Doubler,
+             "How far the doubles leave the mono fold-down. At 100 % each voice plays in opposite polarity left and right: in "
+             "mono only the original is left, without any comb filtering. They then sit at the sides whatever their pan.");
     addKnob (Page::Doubler, id::doublerSeed, "Seed", Role::Doubler, "Variation seed: the same seed renders the same doubles.");
 
     makePage (Page::Voices, id::doublerOn, "VOICES", Role::Doubler, "Level, pan, delay and detune of each doubler voice.", 16);
@@ -240,7 +254,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
 
     makePage (Page::VoiceDoubler, id::vocalOn, "VOICE DOUBLER  (ZVPI)", Role::Voice,
               "Secondary vocal performances: every note gets its own pitch, attack, timing and vibrato; consonants and "
-              "breaths stay with the lead.", 15);
+              "breaths stay with the lead.", 16);
     // Style (names of up to 26 letters) and the phrase switch share one double cell.
     pageChoices.push_back (std::make_unique<ui::ChoiceBox> (s, id::vocalStyle, "Style", "Profile of timing, pitch, level, vibrato and timbre variation (see the manual)."));
     pageToggles.push_back (std::make_unique<ui::Toggle> (s, id::vocalPhrase, "PHRASE AWARE", "New variation for every phrase, changed in the pauses (inaudible)."));
@@ -256,13 +270,16 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
              "note differently). 50 % = the style.");
     addKnob (Page::VoiceDoubler, id::vocalVibrato, "Vibrato", Role::Voice,
              "How far each double's vibrato is its own (depth, phase, rate): 0 % copies the lead's, 50 % = the style. "
-             "Engine 0.2 only (GLOBAL page, Doubling).");
-    vibratoKnob = pageKnobs.back().get();
+             "Not with doubling engine 0.1 (GLOBAL page).");
+    dependents.push_back ({ Page::VoiceDoubler, pageKnobs.back().get(), [on] { return on (id::engine) || on (id::doublingEngine); } });
     addKnob (Page::VoiceDoubler, id::vocalTimbre, "Timbre", Role::Voice, "Per-voice spectral tilt variation.");
     addKnob (Page::VoiceDoubler, id::vocalConsonants, "Consonants", Role::Voice, "Doubled consonants tamed (up to -18 dB above 3 kHz): no flamming S and T.");
     addKnob (Page::VoiceDoubler, id::vocalBreaths, "Breaths", Role::Voice, "Breaths kept out of the doubles (up to -20 dB).");
     addKnob (Page::VoiceDoubler, id::vocalHpf, "HPF", Role::Voice, "High-pass of the doubles.");
     addKnob (Page::VoiceDoubler, id::vocalTone, "Tone", Role::Voice, "Darker (-) or brighter (+) doubles, on top of the style.");
+    addKnob (Page::VoiceDoubler, id::vocalVanish, "Vanish", Role::Voice,
+             "How far the doubles leave the mono fold-down. At 100 % only the lead is left in mono, without any comb filtering; "
+             "in stereo the doubles sit at the sides.");
     addKnob (Page::VoiceDoubler, id::vocalSeed, "Seed", Role::Voice, "Variation seed: the same seed renders the same doubles.");
 
     makePage (Page::Motion, id::motionOn, "MOTION", Role::Motion, "Spatial modulation: auto-pan, width LFO, rotation, stereo tremolo.", 7);
@@ -274,21 +291,75 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     addChoice (Page::Motion, id::motionShape, "Shape", "LFO shape (corners softened: no clicks).");
     addKnob (Page::Motion, id::motionPhase, "Phase", Role::Motion, "LFO phase offset; for Tremolo, the offset of the right channel.");
 
-    makePage (Page::Global, nullptr, "GLOBAL", Role::Integrity, "Input / output format, bass mono mode, output safety, ASCE, doubling engine.", 9);
-    addChoice (Page::Global, id::inputMode, "Input", "L/R, or M/S: the left channel carries M, the right S (M/S microphones). "
-                                                     "Decoded with L = (M+S)/sqrt2, R = (M-S)/sqrt2. Not saved in presets.");
-    addChoice (Page::Global, id::outputMode, "Output", "L/R, or M/S encoded (M on the left channel, S on the right). Not saved in presets.");
-    addToggle (Page::Global, id::swapChannels, "SWAP L/R", "Exchanges left and right at the input. Not saved in presets.");
-    addChoice (Page::Global, id::monoMode, "Bass Mono", "Cut: the side below Mono Below is removed (mono fold-down unchanged). "
-                                                       "Fold: the low band is folded into the centre keeping its energy; an "
-                                                       "out-of-phase bass, which Cut would delete, comes back.");
-    addToggle (Page::Global, id::ceilingOn, "SAFETY CLIP", "Soft clip towards the ceiling (zero latency). Not saved in presets.");
-    addKnob (Page::Global, id::ceiling, "Ceiling", Role::Integrity, "Highest output sample level of the safety clip.");
+    makePage (Page::Lookahead, nullptr, "LOOKAHEAD", Role::Integrity,
+              "Stages that need to see what comes next. They are the only ones that add latency, and only while they are on.", 9);
+    addToggle (Page::Lookahead, id::linearPhase, "LINEAR PHASE",
+               "Crossovers of the bands and of the bass mono without any phase rotation: at neutral settings the output is the "
+               "input. 48 ms each. Without it: zero latency, and an all-pass phase shared by all the bands. Not saved in presets.");
+    addToggle (Page::Lookahead, id::extractOn, "CENTER EXTRACT",
+               "Separates what both channels have in common from the rest, at every frequency, and sets the level of each. "
+               "21 ms (11 ms in Eco and Low Latency).");
+    addKnob (Page::Lookahead, id::extractCenter, "Center", Role::Imager, "Level of the extracted centre: 0 dB unchanged, Off removes the voice of a mix (what is panned to the centre with it goes too).");
+    dependents.push_back ({ Page::Lookahead, pageKnobs.back().get(), [on] { return on (id::extractOn); } });
+    addKnob (Page::Lookahead, id::extractSides, "Sides", Role::Imager, "Level of everything else: Off leaves the centre alone.");
+    dependents.push_back ({ Page::Lookahead, pageKnobs.back().get(), [on] { return on (id::extractOn); } });
+    addKnob (Page::Lookahead, id::extractFocus, "Focus", Role::Imager, "How strict the separation is: high removes more of the rest and sounds more processed. 50 % measured best.");
+    dependents.push_back ({ Page::Lookahead, pageKnobs.back().get(), [on] { return on (id::extractOn); } });
+    addToggle (Page::Lookahead, id::limiterOn, "LIMITER",
+               "True-peak limiter at the output: holds the peaks between the samples under the ceiling, one gain for both "
+               "channels. 2 ms. Not saved in presets.");
+    addKnob (Page::Lookahead, id::limiterCeiling, "Ceiling", Role::Integrity, "Highest true peak of the output.");
+    dependents.push_back ({ Page::Lookahead, pageKnobs.back().get(), [on] { return on (id::limiterOn); } });
+    addKnob (Page::Lookahead, id::limiterRelease, "Release", Role::Integrity, "How fast the limiter lets go.");
+    dependents.push_back ({ Page::Lookahead, pageKnobs.back().get(), [on] { return on (id::limiterOn); } });
+    cell (Page::Lookahead, latency);
+
+    makePage (Page::Global, nullptr, "GLOBAL", Role::Integrity, "Input / output format, bass mono, guard, output safety, ASCE, engine version.", 8);
+    auto newChoice = [&] (const char* pid, const juce::String& name, const juce::String& tip) -> ui::ChoiceBox& {
+        pageChoices.push_back (std::make_unique<ui::ChoiceBox> (s, pid, name, tip));
+        return *pageChoices.back();
+    };
+    auto newToggle = [&] (const char* pid, const juce::String& name, const juce::String& tip) -> ui::Toggle& {
+        pageToggles.push_back (std::make_unique<ui::Toggle> (s, pid, name, tip));
+        return *pageToggles.back();
+    };
+    auto stack = [&] (Page pg, juce::Component& top, juce::Component& bottom) {
+        stackCells.push_back (std::make_unique<ui::StackCell> (top, bottom));
+        cell (pg, *stackCells.back());
+    };
+    {
+        auto& in = newChoice (id::inputMode, "Input", "L/R, or M/S: the left channel carries M, the right S (M/S microphones). "
+                                                      "Decoded with L = (M+S)/sqrt2, R = (M-S)/sqrt2. Not saved in presets.");
+        stack (Page::Global, in, newChoice (id::outputMode, "Output", "L/R, or M/S encoded (M on the left channel, S on the right). Not saved in presets."));
+    }
+    {
+        auto& swap = newToggle (id::swapChannels, "SWAP L/R", "Exchanges left and right at the input. Not saved in presets.");
+        stack (Page::Global, swap, newToggle (id::matchedBypass, "MATCHED BYPASS", "The bypassed signal plays as loud as the processed one (LUFS over 3 s, up to 12 dB): "
+                                                                                   "what you compare is the sound, not the level. Not saved in presets."));
+    }
+    {
+        auto& mode = newChoice (id::monoMode, "Bass Mono", "Cut: the side below Mono Below is removed (mono fold-down unchanged). "
+                                                           "Fold: the low band is folded into the centre keeping its energy; an "
+                                                           "out-of-phase bass, which Cut would delete, comes back.");
+        stack (Page::Global, mode, newChoice (id::monoSlope, "Slope", "Steepness of the bass mono crossover."));
+    }
+    {
+        auto& bands = newToggle (id::guardPerBand, "GUARD PER BAND", "The integrity guard works in six bands: a loss of mono in one range lowers the side there "
+                                                                     "and nowhere else. The mono fold-down never changes.");
+        stack (Page::Global, bands, newToggle (id::ceilingOn, "SAFETY CLIP", "Soft clip towards the ceiling (zero latency). For true peaks: LIMITER, LOOKAHEAD page. Not saved in presets."));
+    }
+    addKnob (Page::Global, id::ceiling, "Clip Ceiling", Role::Integrity, "Highest output sample level of the safety clip.");
+    dependents.push_back ({ Page::Global, pageKnobs.back().get(), [on] { return on (id::ceilingOn); } });
     addChoice (Page::Global, id::asceMode, "ASCE", "Assist: suggestions you apply. Auto: the detected defects are corrected by "
                                                   "themselves while they last (bass mono, guard, polarity, rebalance, side ceiling).");
-    addChoice (Page::Global, id::doublingEngine, "Doubling", "Sound of the two doublers. Engine 0.2: splices in phase; voice doubles "
-                                                            "with their own notes and vibrato. Engine 0.1: sessions and presets saved "
-                                                            "with version 0.1 open with it and sound as they did.");
+    {
+        auto& version = newChoice (id::engine, "Engine", "Which version of the processing plays. What was saved with version 0.1 or 0.2 opens with "
+                                                         "engine 0.2 and sounds as it did; switch to 0.3 for its crossovers, decorrelation, doubles and shaper.");
+        auto& doubling = newChoice (id::doublingEngine, "Doubling", "Engine 0.2 only: the sound of its two doublers. Engine 0.2: splices in phase; voice doubles "
+                                                                    "with their own notes and vibrato. Engine 0.1: for what was saved with version 0.1.");
+        stack (Page::Global, version, doubling);
+        dependents.push_back ({ Page::Global, &doubling, [on] { return ! on (id::engine); } });
+    }
     resetLoudness.setTooltip ("Restarts the integrated loudness (input and output).");
     resetLoudness.onClick = [this] { processor.resetLoudness(); };
     cell (Page::Global, resetLoudness);
@@ -300,6 +371,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
         t.setClickingTogglesState (true);
         t.setRadioGroupId (0x57e0);
         t.setColour (juce::TextButton::buttonOnColourId, c::panelRaised.brighter (0.25f));
+        t.setColour (juce::TextButton::textColourOnId, c::textPrimary); // dark text is for the accent colour
         t.onClick = [this, i] { if (tabs[(size_t) i].getToggleState()) showPage ((Page) i); };
         addAndMakeVisible (t);
     }
@@ -413,9 +485,13 @@ void ZygoteStereoEditor::refreshSuggestions()
 
 void ZygoteStereoEditor::refreshFromProcessor()
 {
-    if (vibratoKnob != nullptr)
-        pages[(size_t) Page::VoiceDoubler]->setCellActive (
-            *vibratoKnob, processor.getValueTreeState().getRawParameterValue (id::doublingEngine)->load() > 0.5f);
+    for (const auto& d : dependents)
+        pages[(size_t) d.page]->setCellActive (*d.cell, d.active());
+    {
+        const int samples = processor.getLatencySamples();
+        latency.set (samples > 0 ? juce::String (1000.0 * samples / juce::jmax (1.0, processor.getEngineSampleRate()), 1) + " ms" : juce::String ("0"),
+                     samples > 0 ? juce::String (samples) + " samples" : juce::String ("no stage on"), samples > 0);
+    }
     if (processor.getEditHistory().getChangeCount() != historySeen)
         refreshHistoryButtons();
     const int n = processor.readScope (scopeL.data(), scopeR.data(), scopeInL.data(), scopeInR.data(), (int) scopeL.size());
@@ -433,7 +509,7 @@ void ZygoteStereoEditor::refreshFromProcessor()
         correlation.set (tele.output.correlation, tele.output.slowCorrelation, tele.output.balanceDb, tele.output.monoRatioDb);
         levels.set (tele);
         bandView.set (tele.input, tele.output);
-        report.set (tele);
+        report.set (tele, processor.getEngineSampleRate());
         if (++historyTick >= 3)
         {
             historyTick = 0;

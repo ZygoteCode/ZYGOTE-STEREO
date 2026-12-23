@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Violin Section",
   "category": "Instrument Imaging",
   "description": "Section strings, a touch of depth and width.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "width": 1.3,
     "widthMode": "Spectral",
     "shaperOn": true,

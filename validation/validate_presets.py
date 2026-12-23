@@ -90,6 +90,10 @@ def to_render_settings(params: dict) -> list[str]:
             v = ["Assist", "Auto"].index(v)
         elif k == "doublingEngine":
             v = ["Engine 0.1", "Engine 0.2"].index(v)
+        elif k == "engine":
+            v = ["Engine 0.2", "Engine 0.3"].index(v)
+        elif k == "monoSlope":
+            v = ["12 dB/oct", "24 dB/oct", "48 dB/oct"].index(v)
         elif k in ("inputMode", "outputMode"):
             v = ["L/R", "M/S"].index(v)
         elif k == "bands":

@@ -15,7 +15,7 @@ namespace zygote::stereo
     the frequency and Q of every section) that minimises the colour each channel gets, the largest sixth-of-an-octave
     deviation plus the ripple through ERB-wide filters, with the decay of the copy bounded in every band by that of
     version 0.2. A short pure delay does above 3 kHz what 12 sections did: its comb is finer than the ear's filters there.
-      Short (Eco to Balanced): 2.04 ms, 8 sections; dense (High, Ultra): 3.25 ms, 12 sections.
+      Short (Eco, Low Latency): 2.04 ms, 8 sections; dense (Balanced and up): 3.25 ms, 12 sections.
     Transient gate. The copy is late by 2 ms by construction, and that delay is look-ahead: the gate watches the mid as it
     comes in and closes on the way into the chain before the attack gets there. The attack is not smeared at all, while
     what already rings in the chain goes on ringing; it opens again after about 10 ms, for the body of the sound.
@@ -41,7 +41,7 @@ public:
         configure (false);
     }
 
-    /** dense: the design for the High and Ultra qualities. */
+    /** dense: the design for the qualities from Balanced up. */
     void configure (bool dense) noexcept
     {
         constexpr double kShort[][2] = { { 380, 0.36 }, { 756, 1.51 }, { 805, 1.26 }, { 1271, 1.90 }, { 1771, 1.36 }, { 3426, 1.50 }, { 7328, 0.74 }, { 8946, 0.44 } };

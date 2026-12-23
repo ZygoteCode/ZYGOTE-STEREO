@@ -1,6 +1,6 @@
 {
   "schema": "zygote-stereo-preset",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Same Vibrato Double",
   "category": "Voice Doubling",
   "description": "Tight doubles that keep the lead's vibrato exactly: a layer rather than another singer.",
@@ -18,6 +18,7 @@
     "repairs": ""
   },
   "parameters": {
+    "engine": "Engine 0.3",
     "vocalOn": true,
     "vocalStyle": "Tight Double",
     "vocalVoices": 2,
@@ -32,7 +33,6 @@
     "vocalTone": 0.0,
     "vocalSeed": 22,
     "vocalPhrase": true,
-    "vocalVibrato": 0.0,
-    "doublingEngine": "Engine 0.2"
+    "vocalVibrato": 0.0
   }
 }

@@ -1,0 +1,28 @@
+{
+  "schema": "zygote-stereo-preset",
+  "schemaVersion": 3,
+  "name": "Real Sides Up",
+  "category": "Mastering",
+  "description": "Raises everything that is not in the centre by 2 dB: panned instruments as well as ambience, not only the difference signal.",
+  "intendedSource": "Stereo master",
+  "expectedBehavior": "A wider mix whose centre has not moved",
+  "intensity": "moderate",
+  "processingMode": "",
+  "limitations": "Adds 21 ms of latency (11 ms in Eco and Low Latency). What shares the centre with the lead moves with it; separation is partial, not a stem.",
+  "gainMatching": "Adds about 1 dB: use AUTO GAIN.",
+  "author": "ZygoteCode",
+  "version": "1.0.0",
+  "validation": {
+    "monoSafe": true,
+    "wider": 1,
+    "repairs": ""
+  },
+  "parameters": {
+    "engine": "Engine 0.3",
+    "extractOn": true,
+    "extractSides": 2.0,
+    "integrity": 0.5,
+    "correlationFloor": 0.0,
+    "monoBelow": 100
+  }
+}
