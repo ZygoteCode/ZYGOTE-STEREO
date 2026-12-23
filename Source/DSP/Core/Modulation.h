@@ -157,6 +157,101 @@ private:
     double held = 0.0, from = 0.0, to = 0.0;
 };
 
+/** LFO as a function of a position counted in cycles (engine 0.3): the same shapes as Lfo, the random ones drawn per cycle
+    from (seed, cycle), corners at least 3 ms long, and jumps of the position faded out over 20 ms. */
+class TimelineLfo
+{
+public:
+    void prepare (double sampleRate, std::uint64_t streamSeed) noexcept
+    {
+        fs = sampleRate;
+        seed = streamSeed;
+        fadeStep = 1.0 / (0.020 * fs);
+        reset();
+    }
+    void reset() noexcept
+    {
+        position = 0.0;
+        jumpLeft = jumpRight = lastLeft = lastRight = 0.0;
+        fade = 1.0;
+        started = jumped = false;
+    }
+    void setRate (double hz) noexcept
+    {
+        increment = std::max (0.0, hz) / fs;
+        edge = std::clamp (0.003 * hz, 0.02, 0.24);
+    }
+    /** Position of the next sample. A move of more than the rounding of a host's clock is a jump. */
+    void moveTo (double cycles) noexcept
+    {
+        jumped = started && std::abs (cycles - position) > std::max (1.0e-3, 0.002 * fs * increment);
+        position = cycles;
+    }
+
+    /** Value for the left channel and, if wanted, for the right one, `offset` cycles further on. */
+    void next (LfoShape shape, double offset, bool wantRight, double& left, double& right) noexcept
+    {
+        left = valueAt (shape, position);
+        right = wantRight ? valueAt (shape, position + offset) : 0.0;
+        if (jumped)
+        {
+            jumpLeft = lastLeft - left;
+            jumpRight = lastRight - right;
+            fade = 0.0;
+            jumped = false;
+        }
+        if (fade < 1.0)
+        {
+            const double w = 1.0 - fade * fade * (3.0 - 2.0 * fade);
+            left += w * jumpLeft;
+            right += w * jumpRight;
+            fade = std::min (1.0, fade + fadeStep);
+        }
+        lastLeft = left;
+        lastRight = right;
+        started = true;
+        position += increment;
+    }
+
+    [[nodiscard]] double valueAt (LfoShape shape, double x) const noexcept
+    {
+        const double cycle = std::floor (x), p = x - cycle;
+        switch (shape)
+        {
+            case LfoShape::Sine: return std::sin (kTwoPi * p);
+            case LfoShape::Triangle: return p < 0.5 ? 4.0 * p - 1.0 : 3.0 - 4.0 * p;
+            case LfoShape::Saw: return p < 1.0 - edge ? -1.0 + 2.0 * p / (1.0 - edge) : 1.0 - 2.0 * (p - (1.0 - edge)) / edge;
+            case LfoShape::Square: return std::clamp (std::sin (kTwoPi * p) / std::sin (kTwoPi * edge), -1.0, 1.0);
+            case LfoShape::SmoothRandom:
+            {
+                const double a = drawn (cycle), w = 0.5 - 0.5 * std::cos (kPi * p);
+                return a + w * (drawn (cycle + 1.0) - a);
+            }
+            case LfoShape::SampleAndHold:
+            {
+                const double now = drawn (cycle);
+                if (p >= edge)
+                    return now;
+                const double before = drawn (cycle - 1.0);
+                return before + smoothstep (p, 0.0, edge) * (now - before);
+            }
+        }
+        return 0.0;
+    }
+
+private:
+    [[nodiscard]] double drawn (double cycle) const noexcept
+    {
+        Rng r (mixSeed (seed, (std::uint64_t) (long long) cycle, 3));
+        return r.bipolar();
+    }
+
+    std::uint64_t seed = 0;
+    double fs = 48000.0, position = 0.0, increment = 0.0, edge = 0.02;
+    double lastLeft = 0.0, lastRight = 0.0, jumpLeft = 0.0, jumpRight = 0.0, fade = 1.0, fadeStep = 0.001;
+    bool started = false, jumped = false;
+};
+
 /** Envelope follower on power with separate attack and release (one-pole each). */
 class EnvelopeFollower
 {

@@ -5,8 +5,8 @@
 
 namespace zygote::stereo
 {
-/** Quality modes (docs/dsp/engine.md): interpolation of the modulated delays and the number
-    of all-pass stages of the decorrelators. All modes are zero-latency in v0.1. */
+/** Quality modes (docs/dsp/engine.md): interpolation of the modulated delays and design of the decorrelators. None adds
+    latency; Eco and Low Latency shorten the centre extraction, which has one of its own. */
 enum class Quality
 {
     Eco = 0,
@@ -94,7 +94,35 @@ enum class AsceMode
 enum class DoublingEngine
 {
     V01 = 0,
-    V02
+    V02,
+    V03 // not a choice of its own: the doublers of EngineVersion::V03
+};
+
+/** Sound of the modules. V02: version 0.2, kept bit for bit (its sessions and presets open with it; the doublers follow
+    DoublingEngine). V03 (docs/dsp/engine.md, "Versions"): lighter decorrelator with look-ahead, crossovers that switch
+    without a notch, voice doubles with a steadier level and a vibrato of their own, phase-matched Shaper, continuous
+    Motion, loudness-matched auto gain, detections that do not depend on the host's block size. */
+enum class EngineVersion
+{
+    V02 = 0,
+    V03
+};
+
+/** Slope of the bass mono crossover (Linkwitz-Riley 2, 4, 8). */
+enum class BassSlope
+{
+    Db12 = 0,
+    Db24,
+    Db48
+};
+
+/** Loudspeaker simulated after the monitor selection (docs/dsp/monitoring.md): never in the exported sound by mistake,
+    because it is switched off with the monitor. */
+enum class Speaker
+{
+    Full = 0,
+    Phone, // one small loudspeaker: mono, no bass
+    Club   // mono subwoofer, stereo tops
 };
 
 /** Voice Doubler styles (docs/dsp/voice_doubler.md, table of style profiles). */
@@ -138,7 +166,19 @@ struct StereoParameters
     bool ceilingOn = false;                 // output safety: soft clip towards the ceiling
     double ceilingDb = -0.3;                // -12..0 dBFS
     AsceMode asce = AsceMode::Assist;
-    DoublingEngine doublingEngine = DoublingEngine::V02;
+    DoublingEngine doublingEngine = DoublingEngine::V02; // read by engine version 0.2 only
+    EngineVersion engine = EngineVersion::V03;
+    bool matchedBypass = false;             // the bypassed signal plays at the loudness of the processed one
+    Speaker speaker = Speaker::Full;
+
+    // Look-ahead (each adds latency while it is on; everything else has none)
+    bool linearPhase = false;               // crossovers of the imager's bands, of the bass mono and of the repair
+    bool centreOn = false;                  // centre extraction
+    double centreDb = 0.0, sidesDb = 0.0;   // -60 (silent) .. 12
+    double centreFocus = 0.5;               // 0..1
+    bool limiterOn = false;                 // true-peak limiter
+    double limiterCeilingDb = -1.0;         // -12..0 dBTP
+    double limiterReleaseMs = 120.0;        // 10..1000
 
     // Spatial Integrity (MIG)
     double integrity = 0.0;                 // 0..1, side limiting towards the correlation floor
@@ -146,6 +186,8 @@ struct StereoParameters
     double monoBelowHz = 0.0;               // 0 = off, else 20..500 Hz: side removed below
     double monoBelowAmount = 1.0;           // 0..1
     BassMonoMode monoMode = BassMonoMode::Cut;
+    BassSlope monoSlope = BassSlope::Db24;
+    bool guardPerBand = false;              // the correlation floor holds in every band, not only in the sum
 
     // Imager
     bool imagerOn = true;
@@ -175,6 +217,7 @@ struct StereoParameters
     double sideCeilingDb = -6.0;            // side-to-mid ratio where the reduction starts
     PolarityMode polarity = PolarityMode::Off;
     bool delayAlign = false;                // estimates and removes an interchannel delay (<= 5 ms)
+    bool phaseAlign = false;                // delay, polarity and phase aligned at every frequency
 
     // Shaper
     bool shaperOn = false;
@@ -195,6 +238,7 @@ struct StereoParameters
     double doublerTone = 0.0;               // -1..1 darker / brighter doubles
     double doublerHpfHz = 120.0;
     double doublerAttack = 0.5;             // 0..1, transient preservation (doubles ducked on attacks)
+    double doublerVanish = 0.0;             // 0..1: the doubles leave the mono fold-down (1 = entirely)
     std::uint32_t doublerSeed = 1;
     std::array<double, kMaxVoices> voiceLevelDb { 0, 0, -1, -1, -2, -2, -3, -3 };
     std::array<double, kMaxVoices> voicePan { -0.8, 0.8, -0.45, 0.45, -1.0, 1.0, -0.2, 0.2 };
@@ -215,6 +259,7 @@ struct StereoParameters
     bool vocalPhraseAware = true;           // new variation per phrase, changed in the pauses
     double vocalNotes = 0.5;                // 0..1 new pitch offset per sung syllable (note), on top of the phrase's
     double vocalVibrato = 0.5;              // 0..1 how independent the doubles' vibrato is (engine 0.2)
+    double vocalVanish = 0.0;               // 0..1, as doublerVanish
     double vocalHpfHz = 150.0;
     double vocalTone = 0.0;
     std::uint32_t vocalSeed = 1;
@@ -228,6 +273,14 @@ struct StereoParameters
     double motionDepth = 0.5;               // 0..1
     int motionShape = 0;                    // LfoShape
     double motionPhaseDeg = 0.0;            // offset (and right-channel offset for tremolo)
+
+    bool operator== (const StereoParameters&) const = default;
 };
+
+/** The doubling engine that plays with these settings. */
+[[nodiscard]] inline DoublingEngine doublingEngineOf (const StereoParameters& p) noexcept
+{
+    return p.engine == EngineVersion::V03 ? DoublingEngine::V03 : p.doublingEngine;
+}
 
 } // namespace zygote::stereo

@@ -12,7 +12,11 @@ namespace zygote::stereo
       Width LFO  S x max(0, 1 + d u)
       Rotation   L/R rotation by d u 45 degrees
       Tremolo    L x (1 - d (1 + u)/2), R the same with the LFO advanced by the phase offset.
-    Depth ramps over 30 ms; at depth 0 the stage is skipped (identity). */
+    Depth ramps over 30 ms; at depth 0 the stage is skipped (identity).
+    Engine 0.3 (TimelineLfo): the random shapes are a function of the position, value k drawn from (seed, k), so the right
+    channel of a tremolo reads the same line further on instead of jumping at every cycle, and a passage of the song always
+    moves the same way; corners last at least 3 ms at any rate, sample & hold included; and when the host jumps (a loop, a
+    new position, playback starting) the difference fades over 20 ms instead of being a step. */
 class Motion
 {
 public:
@@ -20,16 +24,22 @@ public:
     {
         fs = sampleRate;
         lfo.prepare (fs, seed);
+        timeline.prepare (fs, seed);
         depth.prepare (fs, 0.03);
         depth.reset (0.0);
     }
 
-    void reset() noexcept { lfo.setPhase (0.0); }
+    void reset() noexcept
+    {
+        lfo.setPhase (0.0);
+        timeline.reset();
+    }
 
-    void setTransport (double bpm, double ppqPosition, bool playing) noexcept
+    /** delaySamples: how late the signal is here, behind latency stages (the song position is that of the input). */
+    void setTransport (double bpm, double ppqPosition, bool playing, int delaySamples = 0) noexcept
     {
         hostBpm = bpm;
-        hostPpq = ppqPosition;
+        hostPpq = ppqPosition - (delaySamples > 0 ? delaySamples / fs * bpm / 60.0 : 0.0);
         hostPlaying = playing;
     }
 
@@ -48,6 +58,14 @@ public:
                 lfo.setPhase (hostPpq / beats + phaseOffset);
         }
         lfo.setRate (rate);
+        third = p.engine == EngineVersion::V03;
+        if (third)
+        {
+            const bool locked = p.motionSync && hostBpm > 1.0 && hostPlaying;
+            timeline.setRate (rate);
+            if (locked)
+                timeline.moveTo (hostPpq / std::clamp (p.motionBeats, 1.0 / 16.0, 64.0) + phaseOffset);
+        }
         active = depth.value() > 0.0 || depth.isSmoothing();
     }
 
@@ -57,7 +75,17 @@ public:
     {
         const double d = depth.next();
         const double phase = lfo.getPhase();
-        const double u = lfo.next (shape);
+        double u, ur = 0.0;
+        if (third)
+        {
+            timeline.next (shape, phaseOffset, mode == MotionMode::Tremolo, u, ur);
+        }
+        else
+        {
+            u = lfo.next (shape);
+            if (mode == MotionMode::Tremolo)
+                ur = lfo.valueAt (shape, phase + phaseOffset - std::floor (phase + phaseOffset));
+        }
         lastValue = u;
         switch (mode)
         {
@@ -86,7 +114,6 @@ public:
             }
             case MotionMode::Tremolo:
             {
-                const double ur = lfo.valueAt (shape, phase + phaseOffset - std::floor (phase + phaseOffset));
                 l *= 1.0 - d * 0.5 * (1.0 + u);
                 r *= 1.0 - d * 0.5 * (1.0 + ur);
                 break;
@@ -100,6 +127,8 @@ private:
     double fs = 48000.0;
     bool active = false;
     Lfo lfo;
+    TimelineLfo timeline;
+    bool third = false;
     LfoShape shape = LfoShape::Sine;
     MotionMode mode = MotionMode::AutoPan;
     LinearSmoother depth;

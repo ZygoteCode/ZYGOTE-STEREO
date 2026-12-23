@@ -134,7 +134,14 @@ int main (int argc, char** argv)
             os << (d ? "," : "") << "{\"active\":" << (x.active ? 1 : 0) << ",\"confidence\":" << x.confidence << ",\"intensity\":" << x.intensity
                << ",\"band\":" << x.band << "}";
         }
-        os << "],\"timeline\":" << timeline.str() << "}";
+        os << "],\"latency\":" << t.latencySamples << ",\"limiter\":" << t.limiterReductionDb << ",\"autoGain\":" << t.autoGainDb
+           << ",\"centreShare\":" << t.centreShare << ",\"guardBands\":[";
+        for (std::size_t b = 0; b < t.guardBandGainDb.size(); ++b)
+            os << (b ? "," : "") << t.guardBandGainDb[b];
+        const auto& a = t.phaseAlignment;
+        os << "],\"phaseAlign\":{\"on\":" << (a.engaged ? 1 : 0) << ",\"ms\":" << a.lagMs << ",\"inverted\":" << (a.inverted ? 1 : 0) << ",\"sections\":" << a.sections
+           << ",\"before\":" << a.fitBefore << ",\"after\":" << a.fitAfter << "}";
+        os << ",\"timeline\":" << timeline.str() << "}";
         std::ofstream (json) << os.str();
     }
     return 0;

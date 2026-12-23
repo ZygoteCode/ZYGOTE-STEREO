@@ -25,8 +25,9 @@ inline constexpr double kButterworthQ = 0.70710678118654752440;
     return t * t * (3.0 - 2.0 * t);
 }
 
-/** Replaces NaN and infinities with 0 (inputs from a host are not always finite). */
-[[nodiscard]] inline double sanitise (double x) noexcept { return std::isfinite (x) ? x : 0.0; }
+/** What a host sends is not always finite, nor always sane: NaN and infinities become 0, and nothing exceeds +120 dBFS (a
+    runaway feedback loop grows without end, and the squares of 1e19 no longer fit in the floats of the analyses). */
+[[nodiscard]] inline double sanitise (double x) noexcept { return std::isfinite (x) ? std::clamp (x, -1.0e6, 1.0e6) : 0.0; }
 
 /** Coefficient a of y += (1 - a)(x - y) for a time constant tau (63 % convention). */
 [[nodiscard]] inline double onePoleCoefficient (double tauSeconds, double sampleRate) noexcept
@@ -56,6 +57,21 @@ inline void equalPowerPan (double p, double& gl, double& gr) noexcept
     const double a = (std::clamp (p, -1.0, 1.0) + 1.0) * 0.25 * kPi;
     gl = std::cos (a);
     gr = std::sin (a);
+}
+
+/** Moves the pan gains of doubling voice v out of the mono fold-down, by amount 0..1: at 1 the voice is as loud, on both
+    channels with opposite polarity, and cancels in mono; the voices of a pair take opposite signs, so that each keeps its
+    positive side where it was panned. The power stays the same on the way. */
+inline void vanishInMono (int v, double amount, double& gl, double& gr) noexcept
+{
+    if (amount <= 0.0)
+        return;
+    const double before = gl * gl + gr * gr, side = (v % 2 == 0 ? 1.0 : -1.0) * std::sqrt (0.5 * before);
+    gl += amount * (side - gl);
+    gr += amount * (-side - gr);
+    const double k = std::sqrt (before / std::max (1.0e-12, gl * gl + gr * gr));
+    gl *= k;
+    gr *= k;
 }
 
 /** Flushes values that would become denormal in recursive filters. */

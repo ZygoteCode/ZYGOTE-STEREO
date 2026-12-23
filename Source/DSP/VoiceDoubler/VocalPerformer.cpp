@@ -35,6 +35,13 @@ namespace
     constexpr double kGuardAge = 0.008;     // consonant envelopes (5 ms) plus 3 ms of anticipation
     constexpr double kAttackSeconds = 0.10;
     constexpr double kSlackSeconds = 0.008; // how far a detuned voice may drift from its delay
+    // Engine 0.3 (tuned on the development voices of benchmarks/doublers.py, docs/benchmarks/DOUBLERS.md)
+    constexpr double kOwnShare = 1.1;       // of the lead's own movement replaced, in the Natural style at Vibrato 50 % (at most 1)
+    constexpr double kOwnPhase = 2.4;       // phase range of the voice's vibrato against the style's figure
+    constexpr double kOwnLimit = 85.0;      // cents, for the movement alone
+    constexpr double kMaxCents3 = 90.0;     // cents, for everything together (5 % on the formants, for instants)
+    constexpr double kFlutterHz = 5.0;
+    constexpr double kOwnMeanSeconds = 0.5;
 
     Interpolation interpolationFor (Quality q) noexcept
     {
@@ -103,6 +110,7 @@ void VocalPerformer::prepare (double sampleRate)
     shelfG = std::tan (kPi * std::min (3000.0, 0.45 * fs) / fs);
     aAttack = onePoleCoefficient (0.002, fs / kTick);
     aRelease = onePoleCoefficient (0.030, fs / kTick);
+    aLevel = onePoleCoefficient (0.012, fs);
     eq.prepare (fs);
     appliedStyle = VoiceStyle::Count;
     reset();
@@ -120,6 +128,9 @@ void VocalPerformer::reset() noexcept
     gapTime = 1.0;
     voicedNow = false;
     note = 0;
+    wholePower = sourcePower = 0.0;
+    makeup = 1.0;
+    makeupSlope = 0.0;
     track.fill ({});
     frames = now = 0;
     tick = 0;
@@ -130,6 +141,8 @@ void VocalPerformer::reset() noexcept
         x.tap.prepare (fs);
         x.drift.prepare (fs / kTick, mixSeed (params.vocalSeed, (std::uint64_t) v, 7));
         x.drift.setRate (1.3);
+        x.flutter.prepare (fs / kTick, mixSeed (params.vocalSeed, (std::uint64_t) v, 11));
+        x.flutter.setRate (kFlutterHz);
         startPhrase (v, 0);
         setTimbre (x, x.timbreTarget);
         startNote (v, 0);
@@ -149,16 +162,21 @@ void VocalPerformer::setParameters (const StereoParameters& p, bool midStream) n
     const bool redraw = reseed || p.vocalStyle != appliedStyle || p.vocalTiming != params.vocalTiming || p.vocalPitch != params.vocalPitch
                         || p.vocalNotes != params.vocalNotes || p.vocalTimbre != params.vocalTimbre || p.vocalVibrato != params.vocalVibrato
                         || p.vocalPhraseAware != params.vocalPhraseAware;
+    const bool wasThird = third;
+    third = doublingEngineOf (p) == DoublingEngine::V03;
     params = p;
     appliedStyle = p.vocalStyle;
     interp = interpolationFor (p.quality);
     numVoices = std::clamp (p.vocalVoices, 1, kMaxVoices);
-    if (redraw)
+    if (redraw || third != wasThird)
         for (int v = 0; v < kMaxVoices; ++v)
         {
             auto& x = voice[(std::size_t) v];
             if (reseed)
+            {
                 x.drift.prepare (fs / kTick, mixSeed (p.vocalSeed, (std::uint64_t) v, 7));
+                x.flutter.prepare (fs / kTick, mixSeed (p.vocalSeed, (std::uint64_t) v, 11));
+            }
             startPhrase (v, std::max (0, x.phrase));
             const double age = x.age;
             startNote (v, std::max (0, x.note));
@@ -169,7 +187,10 @@ void VocalPerformer::setParameters (const StereoParameters& p, bool midStream) n
     mixGain.setTarget (p.vocalOn ? clamp01 (p.vocalMix) : 0.0);
     const double spread = clamp01 (p.vocalSpread) * st.spread;
     for (int v = 0; v < kMaxVoices; ++v)
+    {
         equalPowerPan (kPans[v] * spread, panL[(std::size_t) v], panR[(std::size_t) v]);
+        vanishInMono (v, clamp01 (p.vocalVanish), panL[(std::size_t) v], panR[(std::size_t) v]);
+    }
     const bool on = p.vocalOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
     if (on && ! active)
     {
@@ -196,6 +217,7 @@ void VocalPerformer::analyseFrame() noexcept
                 noteAge = 0.0;
                 c.legato = gapTime < 0.030;
             }
+            slowCents = 0.0;
             reference = f.cents;
             vibratoBand.reset();
             vibratoQuadrature.reset();
@@ -218,9 +240,20 @@ void VocalPerformer::analyseFrame() noexcept
             c.legato = true;
             noteAge = 0.0;
             changeTime = 0.0;
+            slowCents = 0.0;
             reference = f.cents;
             vibratoBand.reset();
             vibratoQuadrature.reset();
+        }
+        if (third)
+        {
+            // The contour without what is slower than about 1 Hz: vibrato, jitter, everything a second take would do otherwise.
+            slowCents += frameSeconds / (0.16 + frameSeconds) * (deviation - slowCents);
+            const double fast = std::clamp (deviation - slowCents, -120.0, 120.0) * smoothstep (noteAge, 0.03, 0.10);
+            const double rest = fast - smoothstep (noteAge, 0.05, 0.16) * band;
+            unsteady += frameSeconds / (0.25 + frameSeconds) * (std::min (rest * rest, 900.0) - unsteady);
+            c.fluctuation = (float) fast;
+            c.unsteadiness = (float) std::sqrt (std::max (0.0, unsteady));
         }
         const double settled = smoothstep (noteAge, 0.05, 0.16); // the band-pass needs half a cycle to mean something
         c.vibrato = (float) (settled * std::clamp (band, -100.0, 100.0));
@@ -290,7 +323,8 @@ void VocalPerformer::startNote (int v, int index) noexcept
     const double notes = 2.0 * clamp01 (params.vocalNotes), vib = 2.0 * clamp01 (params.vocalVibrato);
     x.note = index;
     x.age = 0.0;
-    x.noteCents = st.noteCents * notes * paired (params.vocalSeed, v, 2, index, 0);
+    x.ownMean = 0.0;
+    x.noteCents = st.noteCents * (third ? 0.8 : 1.0) * notes * paired (params.vocalSeed, v, 2, index, 0);
     x.attackCents = st.attackCents * notes * paired (params.vocalSeed, v, 2, index, 1);
     x.noteLevel = st.noteLevelDb * notes * paired (params.vocalSeed, v, 2, index, 2);
     Rng rng (mixSeed (params.vocalSeed, (std::uint64_t) (v + 64), (std::uint64_t) index + 77));
@@ -300,6 +334,14 @@ void VocalPerformer::startNote (int v, int index) noexcept
     x.vibRate = 0.5 * std::min (vib, 1.0) * rng.bipolar(); // Hz: two takes never keep exactly the same rate
     if (st.vibratoPhaseDeg <= 0.0)
         x.vibRate = 0.0;
+    if (third)
+    {
+        // How much of the lead's own movement is taken out and replaced: nothing at Vibrato 0 %, most of it at 50 % in a
+        // natural style, less in a tight one, never in a machine's copy.
+        x.ownShare = std::min (1.0, kOwnShare * vib * std::pow ((1.0 - st.vibratoDepth) / 0.45, 0.7));
+        x.vibDepth = 0.51 + 0.425 * rng.uniform();
+        x.vibPhase = std::min (kPi, kOwnPhase * vib * st.vibratoPhaseDeg * kPi / 180.0) * rng.bipolar();
+    }
     // The delay the next onset will find: the voice moves there during this note, or in the gap after it.
     x.targetDelay = drawDelay (v, index);
     x.wantsMove = true;
@@ -363,11 +405,25 @@ void VocalPerformer::controlTick (int v) noexcept
     // A wide vibrato would need more than the shifter may do: the voice then goes part of the way towards its own
     // vibrato (a smaller difference in depth and phase, still a vibrato) instead of having its peaks cut.
     const double extent = std::sqrt (sq (c.vibrato) + sq (c.quadrature)) * std::sqrt (inPhase * inPhase + across * across);
-    if (extent > kMaxOwnVibrato)
+    if (third)
+    {
+        // The lead's movement is taken out and the voice moves by itself: the vibrato with its own depth, phase and rate,
+        // the rest (jitter, small slides) replaced by a random movement of the same size.
+        const double rotated = x.vibDepth * (std::cos (phase) * (double) c.vibrato + std::sin (phase) * (double) c.quadrature);
+        const double flutter = x.vibDepth * (double) c.unsteadiness * x.flutter.next();
+        const double largest = x.ownShare * (extent + 2.0 * (double) c.unsteadiness);
+        own = x.ownShare * (rotated + flutter - (double) c.fluctuation) * (largest > kOwnLimit ? kOwnLimit / largest : 1.0);
+        // Movement, not detune: what stays belongs to the held offset, which is drawn on purpose.
+        x.ownMean += dt / (kOwnMeanSeconds + dt) * (own - x.ownMean);
+        own -= x.ownMean;
+    }
+    else if (extent > kMaxOwnVibrato)
+    {
         own *= kMaxOwnVibrato / extent;
+    }
     const double drift = st.driftCents * pitchScale * x.drift.next();
     const double detune = (v % 2 == 0 ? -1.0 : 1.0) * st.detuneCents;
-    const double cents = softLimit (detune + x.held + x.attackCents * std::exp (-x.age / kAttackSeconds) + drift + own, kMaxCents) * x.voicing;
+    const double cents = softLimit (detune + x.held + x.attackCents * std::exp (-x.age / kAttackSeconds) + drift + own, third ? kMaxCents3 : kMaxCents) * x.voicing;
     const double step = 1.0 - centsToRatioFast (cents);
     x.stepSlope = (step - x.step) / kTick;
 
@@ -438,11 +494,28 @@ void VocalPerformer::process (double l, double r, double& outL, double& outR) no
     if (tracker.push (mono))
         analyseFrame();
 
-    source.push (entry.process (eq.process (mono)));
-
+    double src = eq.process (mono);
     const bool control = ++tick >= kTick;
     if (control)
         tick = 0;
+    if (third)
+    {
+        // A high-passed or darker double is as loud as the voice it doubles (up to 3 dB made up): a low note would
+        // otherwise lose its fundamental and drop back.
+        wholePower = mono * mono + aLevel * (wholePower - mono * mono);
+        sourcePower = src * src + aLevel * (sourcePower - src * src);
+        if (control)
+        {
+            const double wanted = sourcePower > 1.0e-10 ? std::clamp (std::sqrt (wholePower / sourcePower), 0.70794578, 1.41253754) : 1.0;
+            makeupSlope = (makeup + 0.2 * (wanted - makeup) - makeup) / kTick;
+            wholePower = flushTiny (wholePower);
+            sourcePower = flushTiny (sourcePower);
+        }
+        makeup += makeupSlope;
+        src *= makeup;
+    }
+    source.push (entry.process (src));
+
     const double mix = mixGain.next();
     double sumL = 0.0, sumR = 0.0;
     for (int v = 0; v < kMaxVoices; ++v)

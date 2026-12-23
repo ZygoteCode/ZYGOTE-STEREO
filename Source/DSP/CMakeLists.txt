@@ -3,7 +3,10 @@
 add_library(zygote_stereo_dsp STATIC
     Engine/StereoEngine.cpp
     Analysis/StereoAnalyzer.cpp
+    Centre/CentreExtractor.cpp
+    Limiter/TruePeakLimiter.cpp
     StereoImager/Imager.cpp
+    StereoRepair/PhaseAligner.cpp
     StereoRepair/Repair.cpp
     Doubler/Doubler.cpp
     VoiceDoubler/VoiceDoubler.cpp

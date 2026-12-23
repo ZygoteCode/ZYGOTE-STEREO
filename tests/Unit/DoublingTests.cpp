@@ -364,29 +364,36 @@ TEST_CASE ("Changing the voices, the spread or the engine, or switching on and o
         return out;
     };
     using Engine = DoublingEngine;
+    auto use = [] (StereoParameters& p, Engine which) { // 0.3 is chosen by the engine version
+        p.engine = which == Engine::V03 ? EngineVersion::V03 : EngineVersion::V02;
+        p.doublingEngine = which == Engine::V03 ? Engine::V02 : which;
+    };
+    const Engine before = GENERATE (Engine::V01, Engine::V02), after = GENERATE (Engine::V02, Engine::V03);
+    if (before == after)
+        return;
     const int half = (int) (1.5 * kFs) / 256;
     for (bool voice : { true, false })
     {
-        const auto first = run ([] (StereoParameters& p, int) { p.doublingEngine = Engine::V01; }, voice);
-        const auto second = run ([] (StereoParameters&, int) {}, voice);
+        const auto first = run ([&] (StereoParameters& p, int) { use (p, before); }, voice);
+        const auto second = run ([&] (StereoParameters& p, int) { use (p, after); }, voice);
         const double limit = 2.0 * std::max (first.roughest, second.roughest);
-        const auto voices = run ([] (StereoParameters& p, int b) { p.vocalVoices = p.doublerVoices = (b / 90) % 2 ? 6 : 2; }, voice);
-        const auto spread = run ([] (StereoParameters& p, int b) { p.vocalSpread = (b / 60) % 2 ? 1.0 : 0.0; }, voice);
-        const auto toFirst = run ([half] (StereoParameters& p, int b) { p.doublingEngine = b < half ? Engine::V02 : Engine::V01; }, voice);
-        const auto toSecond = run ([half] (StereoParameters& p, int b) { p.doublingEngine = b < half ? Engine::V01 : Engine::V02; }, voice);
+        const auto voices = run ([&] (StereoParameters& p, int b) { use (p, after); p.vocalVoices = p.doublerVoices = (b / 90) % 2 ? 6 : 2; }, voice);
+        const auto spread = run ([&] (StereoParameters& p, int b) { use (p, after); p.vocalSpread = (b / 60) % 2 ? 1.0 : 0.0; }, voice);
+        const auto toFirst = run ([&] (StereoParameters& p, int b) { use (p, b < half ? after : before); }, voice);
+        const auto toSecond = run ([&] (StereoParameters& p, int b) { use (p, b < half ? before : after); }, voice);
         INFO ((voice ? "voice doubler" : "doubler") << ": limit " << limit << ", voices " << voices.roughest << ", spread " << spread.roughest
-                                                    << ", engine 0.2 > 0.1 " << toFirst.roughest << ", 0.1 > 0.2 " << toSecond.roughest);
-        INFO ("levels: 0.1 " << first.level << " after the switch " << toFirst.level << ", 0.2 " << second.level << " after the switch " << toSecond.level);
+                                                    << ", engine 0." << 1 + (int) after << " > 0." << 1 + (int) before << ": " << toFirst.roughest << ", back " << toSecond.roughest);
+        INFO ("levels: before " << first.level << " after the switch " << toFirst.level << ", other " << second.level << " after the switch " << toSecond.level);
         CHECK (voices.roughest < 2.0 * limit); // six voices add up
         CHECK (spread.roughest < limit);
         CHECK (toFirst.roughest < limit);
         CHECK (toSecond.roughest < limit);
         CHECK_THAT (toFirst.level, WithinAbs (first.level, 3.0)); // the doubles are back
         CHECK_THAT (toSecond.level, WithinAbs (second.level, 3.0));
-        for (auto which : { Engine::V01, Engine::V02 })
+        for (auto which : { before, after })
         {
-            const auto onOff = run ([voice, which] (StereoParameters& p, int b) {
-                p.doublingEngine = which;
+            const auto onOff = run ([&, voice, which] (StereoParameters& p, int b) {
+                use (p, which);
                 (voice ? p.vocalOn : p.doublerOn) = (b / 45) % 2 == 0;
             }, voice);
             INFO ("off and on, engine 0." << 1 + (int) which << ": " << onOff.roughest);
@@ -395,11 +402,15 @@ TEST_CASE ("Changing the voices, the spread or the engine, or switching on and o
     }
 }
 
-TEST_CASE ("Switching a module or throwing a control from one end to the other does not click", "[doubling][switch]")
+namespace
+{
+/** Every module switched and every control thrown from one end to the other, in one engine version. */
+void switchEverything (EngineVersion version)
 {
     const auto x = sung (3.0, kFs, 220.0, [] (double) { return 0.0; });
-    auto roughest = [&x] (const std::function<void (StereoParameters&, bool)>& set, bool toggled) {
+    auto roughest = [&x, version] (const std::function<void (StereoParameters&, bool)>& set, bool toggled) {
         StereoParameters p;
+        p.engine = version;
         StereoEngine e;
         e.setParameters (p);
         e.prepare (kFs, 256);
@@ -483,6 +494,29 @@ TEST_CASE ("Switching a module or throwing a control from one end to the other d
         { "motion, auto-pan", [] (StereoParameters& p, bool on) { p.motionOn = on; p.motionDepth = 0.8; } },
         { "bass mono", [] (StereoParameters& p, bool on) { p.monoBelowHz = on ? 150.0 : 0.0; } },
         { "bypass", [] (StereoParameters& p, bool on) { p.width = 1.8; p.widthMode = WidthMode::Decorrelate; p.bypass = on; } },
+        { "engine version", [] (StereoParameters& p, bool on) { p.engine = on ? EngineVersion::V03 : EngineVersion::V02; p.width = 1.8; p.widthMode = WidthMode::Decorrelate; p.monoBelowHz = 150.0; p.bands = 4; p.bandWidth[1] = 0.4; } },
+        { "linear phase, bands", [] (StereoParameters& p, bool on) { p.linearPhase = on; p.bands = 4; p.bandWidth[1] = 0.4; } },
+        { "linear phase, band width", [] (StereoParameters& p, bool on) { p.linearPhase = true; p.bands = 4; p.bandWidth[1] = on ? 2.0 : 0.0; } },
+        { "linear phase, crossover", [] (StereoParameters& p, bool on) { p.linearPhase = true; p.bands = 3; p.bandWidth[0] = 0.0; p.crossoverHz[0] = on ? 100.0 : 380.0; } },
+        { "linear phase, number of bands", [] (StereoParameters& p, bool on) { p.linearPhase = true; p.bandWidth[0] = 0.3; p.bandWidth[1] = 1.8; p.bands = on ? 6 : 2; } },
+        { "linear phase, bass mono", [] (StereoParameters& p, bool on) { p.linearPhase = true; p.monoBelowHz = on ? 250.0 : 0.0; } },
+        { "centre extraction", [] (StereoParameters& p, bool on) { p.centreOn = on; p.sidesDb = -12.0; } },
+        { "centre level", [] (StereoParameters& p, bool on) { p.centreOn = true; p.centreDb = on ? 6.0 : -60.0; } },
+        { "centre extraction, with doubles", [] (StereoParameters& p, bool on) { p.vocalOn = p.doublerOn = true; p.centreOn = on; } },
+        { "linear phase, with doubles", [] (StereoParameters& p, bool on) { p.vocalOn = true; p.linearPhase = on; p.bands = 4; p.bandWidth[1] = 0.4; p.monoBelowHz = 150.0; } },
+        { "limiter, with doubles", [] (StereoParameters& p, bool on) { p.vocalOn = true; p.limiterOn = on; } },
+        { "routing, with Haas", [] (StereoParameters& p, bool on) { p.doublerOn = true; p.width = 1.8; p.widthMode = WidthMode::Haas; p.routing = on ? Routing::DoubleThenImage : Routing::Standard; } },
+        { "limiter", [] (StereoParameters& p, bool on) { p.limiterOn = on; p.limiterCeilingDb = -9.0; } },
+        { "limiter ceiling", [] (StereoParameters& p, bool on) { p.limiterOn = true; p.limiterCeilingDb = on ? -1.0 : -6.0; } },
+        { "bass slope", [] (StereoParameters& p, bool on) { p.monoBelowHz = 300.0; p.monoSlope = on ? BassSlope::Db48 : BassSlope::Db12; } },
+        { "guard per band", [] (StereoParameters& p, bool on) { p.integrity = 1.0; p.correlationFloor = 0.9; p.guardPerBand = on; } },
+        { "phase align", [] (StereoParameters& p, bool on) { p.repairOn = true; p.phaseAlign = on; } },
+        { "doubler vanish", [] (StereoParameters& p, bool on) { p.doublerOn = true; p.doublerVanish = on ? 1.0 : 0.0; } },
+        { "voice vanish", [] (StereoParameters& p, bool on) { p.vocalOn = true; p.vocalVanish = on ? 1.0 : 0.0; } },
+        { "speaker", [] (StereoParameters& p, bool on) { p.speaker = on ? Speaker::Phone : Speaker::Club; } },
+        { "auto gain", [] (StereoParameters& p, bool on) { p.width = 1.8; p.midGainDb = 4.0; p.autoGain = on; } },
+        { "matched bypass", [] (StereoParameters& p, bool on) { p.midGainDb = 6.0; p.matchedBypass = true; p.bypass = on; } },
+        { "mix with crossovers", [] (StereoParameters& p, bool on) { p.bands = 4; p.bandWidth[1] = 0.4; p.monoBelowHz = 120.0; p.mix = on ? 0.5 : 0.0; } },
     };
     for (const auto& c : cases)
     {
@@ -491,11 +525,16 @@ TEST_CASE ("Switching a module or throwing a control from one end to the other d
         CHECK (toggled < std::max (4.0 * steady, 0.02));
     }
 }
+} // namespace
 
-TEST_CASE ("Doubling engine 0.2 at every sample rate: finite, no allocation, deterministic", "[doubling][realtime]")
+TEST_CASE ("Switching a module or throwing a control from one end to the other does not click", "[switch][v02]") { switchEverything (EngineVersion::V02); }
+TEST_CASE ("Switching or throwing a control does not click with engine 0.3 either", "[switch][v03]") { switchEverything (EngineVersion::V03); }
+
+TEST_CASE ("The doubling engines at every sample rate: finite, no allocation, deterministic", "[doubling][realtime]")
 {
     const double fs = GENERATE (44100.0, 88200.0, 192000.0);
     StereoParameters p;
+    p.engine = GENERATE (EngineVersion::V02, EngineVersion::V03);
     p.vocalOn = p.doublerOn = true;
     p.vocalVoices = p.doublerVoices = 8;
     p.vocalStyle = VoiceStyle::ChoirLike;

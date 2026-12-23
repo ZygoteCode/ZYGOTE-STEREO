@@ -126,6 +126,8 @@ void Repair::prepare (double sampleRate)
         gainR[(std::size_t) b].reset (1.0);
         beta[(std::size_t) b].reset (0.0);
     }
+    aligner.prepare (fs);
+    tree.prepare (fs);
     aCorr = onePoleCoefficient (1.5, fs);
     polarityHpL.setParameters (250.0, kButterworthQ, fs);
     polarityHpR.setParameters (250.0, kButterworthQ, fs);
@@ -143,6 +145,8 @@ void Repair::reset() noexcept
     delayR.reset();
     for (auto* s : { &splitLowL, &splitLowR, &splitHighL, &splitHighR, &compLowL, &compLowR })
         s->reset();
+    aligner.reset();
+    tree.reset();
     cLL = cRR = cLR = 0.0;
     hLL = hRR = hLR = 0.0;
     balanceCount = kBalanceInterval - 1;
@@ -160,28 +164,44 @@ void Repair::reset() noexcept
     recentCount = 0;
 }
 
-void Repair::setParameters (const StereoParameters& p) noexcept
+void Repair::setParameters (const StereoParameters& p, bool glide) noexcept
 {
+    third = p.engine == EngineVersion::V03;
     on = p.repairOn;
     balanceAmount = on ? clamp01 (p.balanceCorrection) : 0.0;
     const double centre = on ? clamp01 (p.centerRecovery) : 0.0, side = on ? clamp01 (p.sideReduction) : 0.0;
-    glideTo (centerAmount, centre, bandFade.value() == 0.0 && ! bandFade.isSmoothing());
+    glideTo (centerAmount, centre, bandFade.value() == 0.0 && ! bandFade.isSmoothing() && tree.isIdle());
     glideTo (sideAmount, side, sideGrDb == 0.0 && ceilingGain == 1.0);
     sideCeilingDb = std::clamp (p.sideCeilingDb, -30.0, 6.0);
     polarity = on ? p.polarity : PolarityMode::Off;
-    alignOn = on && p.delayAlign;
+    aligner.setEnabled (on && p.phaseAlign, glide);
+    alignOn = on && p.delayAlign && ! p.phaseAlign;
 
     flipFadeL.setTarget (polarity == PolarityMode::InvertLeft ? 1.0 : 0.0);
     const bool flipR = polarity == PolarityMode::InvertRight || (polarity == PolarityMode::Auto && flipped);
     flipFadeR.setTarget (flipR ? 1.0 : 0.0);
     if (! alignOn)
         lagRamp.setTarget (0.0);
-    bandFade.setTarget ((balanceAmount > 0.0 || centre > 0.0) ? 1.0 : 0.0);
+    const bool wantsBands = balanceAmount > 0.0 || centre > 0.0;
+    bandFade.setTarget (wantsBands && ! third ? 1.0 : 0.0);
+    if (third)
+    {
+        constexpr double edges[] = { 250.0, 4000.0 };
+        if (wantsBands)
+            tree.setSplits (2, edges, glide);
+        else if (! glide)
+            tree.setSplits (0, nullptr, false);
+        leavingBands = ! wantsBands; // process() lets them go once the corrections are back at unity
+    }
+    else if (! tree.isIdle())
+    {
+        tree.setSplits (0, nullptr, false);
+    }
 
     active = balanceAmount > 0.0 || centre > 0.0 || side > 0.0 || sideAmount.value() > 0.0 || polarity != PolarityMode::Off || alignOn
              || flipFadeL.value() != 0.0 || flipFadeR.value() != 0.0 || flipFadeL.isSmoothing() || flipFadeR.isSmoothing()
              || lagRamp.value() != 0.0 || lagRamp.isSmoothing() || bandFade.value() != 0.0 || bandFade.isSmoothing()
-             || sideGrDb > 0.0 || ceilingGain != 1.0;
+             || sideGrDb > 0.0 || ceilingGain != 1.0 || aligner.isActive() || ! tree.isIdle();
     if (! active)
         flipped = false;
 }
@@ -247,7 +267,34 @@ void Repair::process (double& l, double& r) noexcept
             l = delayL.read (-appliedLag, Interpolation::Hermite);
     }
 
+    if (aligner.isActive())
+        aligner.process (l, r);
+
     // Band-wise re-centring and centre recovery.
+    if (! tree.isIdle())
+    {
+        const double centre = centerAmount.next();
+        const bool retarget = ++balanceCount >= kBalanceInterval;
+        if (retarget)
+            balanceCount = 0;
+        const Pair y = tree.process (Pair (l, r), [this, retarget, centre] (int b, Pair v) {
+            if (b >= kBands)
+                return v;
+            double x = v.first(), z = v.second();
+            repairBand ((std::size_t) b, x, z, retarget, centre);
+            return Pair (x, z);
+        });
+        l = y.first();
+        r = y.second();
+        if (leavingBands && tree.isSettled())
+        {
+            bool atRest = centre == 0.0;
+            for (int b = 0; b < kBands; ++b)
+                atRest = atRest && gainL[(std::size_t) b].value() == 1.0 && gainR[(std::size_t) b].value() == 1.0;
+            if (atRest)
+                tree.setSplits (0, nullptr, true);
+        }
+    }
     const double fade = bandFade.next();
     if (fade > 0.0)
     {
@@ -356,6 +403,39 @@ void Repair::process (double& l, double& r) noexcept
         l = (m + s) * kSqrtHalf;
         r = (m - s) * kSqrtHalf;
     }
+}
+
+/** One band of engine 0.3: the statistics and corrections of the loop above. */
+void Repair::repairBand (std::size_t i, double& x, double& y, bool retarget, double centre) noexcept
+{
+    bLL[i] = flushTiny (x * x + aSlow * (bLL[i] - x * x));
+    bRR[i] = flushTiny (y * y + aSlow * (bRR[i] - y * y));
+    bLR[i] = flushTiny (x * y + aSlow * (bLR[i] - x * y));
+    if (retarget)
+    {
+        const double d = std::sqrt (bLL[i] * bRR[i]);
+        const double coherence = d > 1.0e-12 ? smoothstep (bLR[i] / d, 0.3, 0.6) : 0.0;
+        double gl = 1.0;
+        if (balanceAmount > 0.0 && coherence > 0.0)
+        {
+            theta[i] = 0.5 * std::atan2 (2.0 * bLR[i], bLL[i] - bRR[i]);
+            const double t = std::clamp (std::tan (std::clamp (theta[i], 0.05, 0.5 * kPi - 0.05)), 0.25, 4.0);
+            gl = std::clamp (std::pow (t, 0.5 * balanceAmount * coherence), 0.5, 2.0);
+        }
+        gainL[i].setTarget (gl);
+        gainR[i].setTarget (1.0 / gl);
+        correctionDb[i] = gl == 1.0 ? 0.0 : gainToDb (gl);
+    }
+    x *= gainL[i].next();
+    y *= gainR[i].next();
+    const double m = (x + y) * kSqrtHalf;
+    double s = (x - y) * kSqrtHalf;
+    bMM[i] = flushTiny (m * m + aBeta * (bMM[i] - m * m));
+    bMS[i] = flushTiny (m * s + aBeta * (bMS[i] - m * s));
+    beta[i].setTarget (bMM[i] > 1.0e-14 ? std::clamp (bMS[i] / bMM[i], -1.0, 1.0) : 0.0);
+    s -= centre * beta[i].next() * m;
+    x = (m + s) * kSqrtHalf;
+    y = (m - s) * kSqrtHalf;
 }
 
 } // namespace zygote::stereo

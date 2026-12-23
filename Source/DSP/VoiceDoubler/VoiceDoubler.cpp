@@ -271,7 +271,10 @@ void VoiceDoubler::setParameters (const StereoParameters& p, bool midStream) noe
     mixGain.setTarget (p.vocalOn ? clamp01 (p.vocalMix) : 0.0);
     const double spread = clamp01 (p.vocalSpread) * st.spread; // the style's own pan width, scaled
     for (int v = 0; v < kMaxVoices; ++v)
+    {
         equalPowerPan (kPans[v] * spread, panL[(std::size_t) v], panR[(std::size_t) v]); // once per block
+        vanishInMono (v, clamp01 (p.vocalVanish), panL[(std::size_t) v], panR[(std::size_t) v]);
+    }
     const bool on = p.vocalOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
     if (on && ! active)
     {

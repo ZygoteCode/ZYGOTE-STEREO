@@ -28,6 +28,7 @@ void Doubler::prepare (double sampleRate)
     fs = sampleRate;
     line.prepare ((int) std::ceil (kMaxDelayMs * 1.0e-3 * fs) + 64);
     source.prepare (fs, kMaxDelayMs * 1.0e-3);
+    longSource.prepare (fs, 0.220);
     engineChosen = false;
     entry.prepare (fs);
     mixGain.prepare (fs, 0.03);
@@ -55,7 +56,7 @@ void Doubler::reseed (std::uint32_t seed) noexcept
 {
     appliedSeed = seed;
     Rng rng (mixSeed (seed, 0xD0B1));
-    const double rate = engine == DoublingEngine::V02 ? fs / kControl : fs; // engine 0.2 modulates at control rate
+    const double rate = engine != DoublingEngine::V01 ? fs / kControl : fs; // from engine 0.2 on, modulation at control rate
     for (int v = 0; v < kMaxVoices; ++v)
     {
         timingDrift[(std::size_t) v].prepare (rate, mixSeed (seed, (std::uint64_t) v, 1));
@@ -76,6 +77,7 @@ void Doubler::reset() noexcept
     for (auto& v : voice)
         v.reset();
     source.reset();
+    longSource.reset();
     for (auto& v : syncVoice)
         v.reset();
     envFast = envSlow = envPeak = attack = 0.0;
@@ -92,27 +94,32 @@ void Doubler::setParameters (const StereoParameters& p, bool midStream) noexcept
     if (p.doublerSeed != appliedSeed)
         reseed (p.doublerSeed);
     eq.set (p.doublerHpfHz, p.doublerTone, midStream && active);
-    if (! engineChosen || (p.doublingEngine != engine && mixGain.value() == 0.0 && ! mixGain.isSmoothing()))
+    const DoublingEngine wanted = doublingEngineOf (p);
+    if (! engineChosen || (wanted != engine && mixGain.value() == 0.0 && ! mixGain.isSmoothing()))
     {
-        engine = p.doublingEngine; // at the start, or once the doubles have faded out
+        engine = wanted; // at the start, or once the doubles have faded out
         engineChosen = true;
         reseed (appliedSeed);
+        for (auto& v : syncVoice)
+            v.setKeepLevel (engine == DoublingEngine::V03);
         active = false; // the new engine starts with an empty line
     }
     // Another engine wanted: the doubles fade out first (30 ms), then come back with it.
-    mixGain.setTarget (p.doublerOn && p.doublingEngine == engine ? clamp01 (p.doublerMix) : 0.0);
+    mixGain.setTarget (p.doublerOn && wanted == engine ? clamp01 (p.doublerMix) : 0.0);
     const double spread = clamp01 (p.doublerSpread);
     for (int v = 0; v < kMaxVoices; ++v)
     {
         const auto i = (std::size_t) v;
         voiceGain[i].setTarget (v < numVoices ? dbToGain (std::clamp (p.voiceLevelDb[i], -60.0, 6.0)) : 0.0);
         equalPowerPan (std::clamp (p.voicePan[i], -1.0, 1.0) * spread, panL[i], panR[i]); // once per block
+        vanishInMono (v, clamp01 (p.doublerVanish), panL[i], panR[i]);
     }
     const bool on = p.doublerOn || mixGain.value() > 0.0 || mixGain.isSmoothing();
     if (on && ! active)
     {
         line.reset(); // switched on again: what the line held when it was switched off must not play
         source.reset();
+        longSource.reset();
         for (auto& v : syncVoice)
             v.reset();
         outGainL.fill (0.0);
@@ -127,9 +134,9 @@ void Doubler::setParameters (const StereoParameters& p, bool midStream) noexcept
 void Doubler::process (double l, double r, double& outL, double& outR) noexcept
 {
     const double src = eq.process (0.5 * (l + r));
-    const bool second = engine == DoublingEngine::V02;
+    const bool second = engine != DoublingEngine::V01;
     if (second)
-        source.push (entry.process (src));
+        (engine == DoublingEngine::V03 ? longSource : source).push (entry.process (src));
     else
         line.push (entry.process (src));
 
@@ -230,13 +237,17 @@ void Doubler::secondEngine (bool tick, bool quiet, double& sumL, double& sumR) n
                 continue;
             }
             const double vibS = (modCents / 1731.2) / (kTwoPi * rate), driftS = drift * kTimingDriftMs * 1.0e-3;
-            const double modSamples = ((vibS > 0.0 ? vibS * std::sin (kTwoPi * vibPhase[i]) : 0.0) + driftS * tDrift) * fs;
-            const double modRange = (vibS + driftS) * fs;
+            // Engine 0.3: the vibrato is part of the pitch (minus the derivative of the delay it was), not of the delay.
+            const bool asPitch = engine == DoublingEngine::V03;
+            const double modSamples = ((vibS > 0.0 && ! asPitch ? vibS * std::sin (kTwoPi * vibPhase[i]) : 0.0) + driftS * tDrift) * fs;
+            const double modRange = ((asPitch ? 0.0 : vibS) + driftS) * fs;
             const double wanted = std::clamp (params.voiceDelayMs[i], 0.0, 80.0) * delayScale * 1.0e-3 * fs;
-            const double cents = std::clamp (params.voiceDetuneCents[i], -100.0, 100.0) * detuneScale + drift * kPitchDriftCents * pDrift;
+            double cents = std::clamp (params.voiceDetuneCents[i], -100.0, 100.0) * detuneScale + drift * kPitchDriftCents * pDrift;
+            if (asPitch && modCents > 0.0)
+                cents -= modCents * std::cos (kTwoPi * vibPhase[i]);
             const double window = std::clamp (2.0 * (wanted - modRange - 0.001 * fs), 0.004 * fs, 0.040 * fs);
             const double base = std::max (wanted, 0.5 * window + modRange + 0.001 * fs);
-            syncVoice[i].control (source, base + modSamples, centsToRatioFast (cents), window, quiet, kControl);
+            syncVoice[i].control (sourceInUse(), base + modSamples, centsToRatioFast (cents), window, quiet, kControl);
         }
     }
     for (int v = 0; v < kMaxVoices; ++v)
@@ -247,7 +258,7 @@ void Doubler::secondEngine (bool tick, bool quiet, double& sumL, double& sumR) n
             continue;
         outGainL[i] += slopeL[i];
         outGainR[i] += slopeR[i];
-        const double y = syncVoice[i].process (source, interp);
+        const double y = syncVoice[i].process (sourceInUse(), interp);
         sumL += y * outGainL[i];
         sumR += y * outGainR[i];
     }

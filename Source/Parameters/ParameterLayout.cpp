@@ -351,6 +351,7 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
 stereo::StereoParameters ParameterReader::read() const noexcept
 {
     StereoParameters p;
+    p.engine = stereo::EngineVersion::V02; // until the plug-in has the controls of version 0.3
     for (const auto& b : bindings)
         b.apply (p, b.value->load (std::memory_order_relaxed), b.index);
     return p;

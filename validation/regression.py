@@ -1,13 +1,14 @@
-"""Nothing of version 0.1 changed: every preset of v0.1.0 rendered by the v0.1.0 renderer and by the present one.
+"""Nothing of the earlier versions changed: every preset of v0.1.0 and of v0.2.0 rendered by the renderer of its version and
+by the present one.
 
-The presets are read from the git tag v0.1.0. Those without a doubler are rendered as they are; those with a doubler
-with doubling engine 0.1, which is what a session or preset saved by v0.1.0 opens with. The two files must be
+The presets are read from the git tags. The present renderer uses engine 0.2 (and doubling engine 0.1 for the presets of
+v0.1.0 with a doubler), which is what a session or preset saved by those versions opens with. The two files must be
 identical, sample for sample. Material: 4 s of voice and of stereo mix (validate_presets.py).
 
-The frozen renderer is kept out of the repository (benchmarks/private/baseline_v0.1.0); to rebuild it, build
-target zystereo_render at tag v0.1.0.
+The frozen renderers are kept out of the repository (benchmarks/private/baseline_<version>); to rebuild one, build target
+zystereo_render at the version's tag.
 
-Usage: python validation/regression.py [--old path/to/v0.1.0/zystereo_render.exe] [--new path/to/zystereo_render.exe]
+Usage: python validation/regression.py [v0.1.0] [v0.2.0] [--new path/to/zystereo_render.exe]     (default: both versions)
 """
 from __future__ import annotations
 
@@ -27,49 +28,56 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import validate_presets as vp  # noqa: E402
 
-
-def option(name: str, default: Path) -> Path:
-    return Path(sys.argv[sys.argv.index(name) + 1]).resolve() if name in sys.argv else default
-
-
-OLD = option("--old", ROOT / "benchmarks" / "private" / "baseline_v0.1.0" / "zystereo_render.exe")
-NEW = option("--new", ROOT / "build" / "release" / "Tools" / "zystereo_render.exe")
+VERSIONS = ("v0.1.0", "v0.2.0")
+NEW = Path(sys.argv[sys.argv.index("--new") + 1]).resolve() if "--new" in sys.argv else ROOT / "build" / "release" / "Tools" / "zystereo_render.exe"
 
 
-def old_presets() -> list[dict]:
-    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", "v0.1.0", "presets/factory"], capture_output=True, check=True).stdout
+def baseline(version: str) -> Path:
+    return ROOT / "benchmarks" / "private" / f"baseline_{version}"
+
+
+def old_presets(version: str = "v0.1.0") -> list[dict]:
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", version, "presets/factory"], capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         return [json.loads(tar.extractfile(m).read().decode("utf-8")) for m in tar.getmembers() if m.name.endswith(".json")]
 
 
+def doubles(p: dict) -> bool:
+    return bool(p["parameters"].get("doublerOn") or p["parameters"].get("vocalOn"))
+
+
 def main() -> int:
-    presets = old_presets()
+    versions = [v for v in VERSIONS if v in sys.argv] or list(VERSIONS)
+    failed = 0
     with tempfile.TemporaryDirectory(prefix="zreg_") as tmp:
         tmp = Path(tmp)
         for m in ("voice", "mix"):
             wavfile.write(tmp / f"{m}.wav", vp.FS, vp.MATERIALS[m][:, : 4 * vp.FS].T.astype(np.float32))
 
         def compare(job):
-            k, p, m = job
+            version, k, p, m = job
             settings = vp.to_render_settings(p["parameters"])
-            doubles = p["parameters"].get("doublerOn") or p["parameters"].get("vocalOn")
+            present = ["--set", "engine=0"] + (["--set", "doublingEngine=0"] if version == "v0.1.0" and doubles(p) else [])
             out = []
-            for tag, exe, extra in (("old", OLD, []), ("new", NEW, ["--set", "doublingEngine=0"] if doubles else [])):
-                w = tmp / f"{k}_{m}_{tag}.wav"
+            for tag, exe, extra in (("old", baseline(version) / "zystereo_render.exe", []), ("new", NEW, present)):
+                w = tmp / f"{version}_{k}_{m}_{tag}.wav"
                 subprocess.run([str(exe), "--in", str(tmp / f"{m}.wav"), "--out", str(w)] + settings + extra, check=True, capture_output=True)
                 out.append(wavfile.read(w)[1])
                 w.unlink()
             d = np.max(np.abs(out[0].astype(np.float64) - out[1])) if out[0].shape == out[1].shape else np.inf
-            return p["name"], m, bool(doubles), d
+            return p["name"], m, doubles(p), d
 
-        with ThreadPoolExecutor(11) as ex:
-            res = list(ex.map(compare, [(k, p, m) for k, p in enumerate(presets) for m in ("voice", "mix")]))
-    changed = [r for r in res if r[3] != 0.0]
-    for name, m, doubles, d in changed:
-        print(f"CHANGED  {name} ({m}{', doubler' if doubles else ''}): largest difference {d:.3g} ({20 * np.log10(d):.0f} dBFS)")
-    n = sum(1 for r in res if r[2]) // 2
-    print(f"{len(presets)} presets of v0.1.0 ({n} with a doubler, engine 0.1) on 2 materials: {len(res) - len(changed)} of {len(res)} renders identical, sample for sample")
-    return 1 if changed else 0
+        for version in versions:
+            presets = old_presets(version)
+            with ThreadPoolExecutor(11) as ex:
+                res = list(ex.map(compare, [(version, k, p, m) for k, p in enumerate(presets) for m in ("voice", "mix")]))
+            changed = [r for r in res if r[3] != 0.0]
+            for name, m, d2, d in changed[:20]:
+                print(f"CHANGED  {version} {name} ({m}{', doubler' if d2 else ''}): largest difference {d:.3g} ({20 * np.log10(d):.0f} dBFS)")
+            failed += len(changed)
+            n = sum(1 for r in res if r[2]) // 2
+            print(f"{len(presets)} presets of {version} ({n} with a doubler) on 2 materials: {len(res) - len(changed)} of {len(res)} renders identical, sample for sample", flush=True)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

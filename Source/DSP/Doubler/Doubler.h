@@ -26,7 +26,10 @@ namespace zygote::stereo
     same doubles. Transient preservation ducks every double by up to 100 % during an attack of the
     source (instant, 40 ms release): the original leads, the copies do not repeat the attack.
     Engine 0.2 reads the same source through SyncVoice (splices in phase, power-true crossfades); everything
-    else, and engine 0.1 as a whole, is unchanged. Switching engines fades the doubles out and in (30 ms). */
+    else, and engine 0.1 as a whole, is unchanged. Switching engines fades the doubles out and in (30 ms).
+    Engine 0.3 makes the vibrato a pitch change of the voice instead of a movement of its delay: the delay stays within the
+    splice window however slow and deep the modulation (30 cents at 0.01 Hz used to need 345 ms of line, and was cut), on
+    a line long enough for 160 ms of delay with everything on top. Its splices carry the level across. */
 class Doubler
 {
 public:
@@ -46,6 +49,7 @@ private:
     void reseed (std::uint32_t seed) noexcept;
     void firstEngine (double mix, bool quiet, double& sumL, double& sumR) noexcept;
     void secondEngine (bool tick, bool quiet, double& sumL, double& sumR) noexcept;
+    [[nodiscard]] const SpliceSource& sourceInUse() const noexcept { return engine == DoublingEngine::V03 ? longSource : source; }
 
     double fs = 48000.0;
     bool active = false;
@@ -62,7 +66,7 @@ private:
     std::array<DoubleVoice, kMaxVoices> voice {};
     DoublingEngine engine = DoublingEngine::V02;
     bool engineChosen = false;
-    SpliceSource source;
+    SpliceSource source, longSource; // engine 0.2, engine 0.3
     std::array<SyncVoice, kMaxVoices> syncVoice {};
     std::array<double, kMaxVoices> outGainL {}, outGainR {}, slopeL {}, slopeR {};
     std::array<SmoothRandom, kMaxVoices> timingDrift {}, pitchDrift {}, levelDrift {};

@@ -117,7 +117,7 @@ private:
             int peaks = 0;
             while (k < maxLag && peaks < kPeaks)
             {
-                while (k < maxLag && nsdf[(std::size_t) k] <= 0.0f)
+                while (k < maxLag && ! (nsdf[(std::size_t) k] > 0.0f)) // also past a NaN: this loop must always end
                     ++k;
                 int top = k;
                 while (k < maxLag && nsdf[(std::size_t) k] > 0.0f)

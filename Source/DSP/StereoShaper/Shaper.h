@@ -3,7 +3,9 @@
 #include "DSP/Core/DelayLine.h"
 #include "DSP/Core/Filters.h"
 #include "DSP/Core/Modulation.h"
+#include "DSP/Core/Pair.h"
 #include "DSP/Engine/Parameters.h"
+#include "DSP/StereoShaper/PhaseMatchedShelving.h"
 
 #include <array>
 
@@ -19,7 +21,10 @@ namespace zygote::stereo
                     claim of a three-dimensional scene). Side only, so the mono fold-down is unchanged.
       position      moves the centre: the mid is panned (equal power, unity at centre) while the side
                     stays, so the width around the new centre is kept.
-    Neutral controls: the stage is skipped (exact identity). */
+    Neutral controls: the stage is skipped (exact identity).
+    Engine 0.3 draws focus and tilt with PhaseMatchedShelving: the same curves, but the mid and the side keep the same phase
+    at every frequency, where two minimum-phase equalisers turn them apart (up to 30 degrees at full focus) and blur the
+    image they are meant to shape. */
 class Shaper
 {
 public:
@@ -36,6 +41,10 @@ public:
         depth.reset (0.0);
         position.reset (0.0);
         appliedFocus = appliedTilt = 1.0e9;
+        matched.prepare (fs);
+        entry.prepare (fs);
+        entry.open (false);
+        third = false;
         reset();
     }
 
@@ -48,18 +57,30 @@ public:
         early.reset();
         depthHp.reset();
         depthLp.reset();
+        matched.reset();
     }
 
-    void setParameters (const StereoParameters& p) noexcept
+    /** glide: the signal is being heard. */
+    void setParameters (const StereoParameters& p, bool glide = false) noexcept
     {
-        const bool on = p.shaperOn;
+        third = p.engine == EngineVersion::V03;
+        const bool on = p.shaperOn, wasActive = active;
+        matched.setWanted (third && on && (p.centerFocus != 0.0 || p.sideTiltDb != 0.0), glide);
         focus.setTarget (on ? std::clamp (p.centerFocus, -1.0, 1.0) : 0.0);
         tilt.setTarget (on ? std::clamp (p.sideTiltDb, -12.0, 12.0) : 0.0);
         depth.setTarget (on ? clamp01 (p.depth) : 0.0);
         position.setTarget (on ? std::clamp (p.position, -1.0, 1.0) : 0.0);
         active = focus.value() != 0.0 || tilt.value() != 0.0 || depth.value() != 0.0 || position.value() != 0.0
-                 || focus.isSmoothing() || tilt.isSmoothing() || depth.isSmoothing() || position.isSmoothing();
+                 || focus.isSmoothing() || tilt.isSmoothing() || depth.isSmoothing() || position.isSmoothing() || ! matched.isIdle();
+        if (third && active && ! wasActive)
+        {
+            early.reset(); // not what it held when it was last heard
+            entry.open (glide);
+        }
     }
+
+    /** The phase that mid and side share, for the dry signal of the mix (engine 0.3). */
+    [[nodiscard]] Pair matchPhase (Pair x) noexcept { return matched.matchPhase (x); }
 
     [[nodiscard]] bool isActive() const noexcept { return active; }
 
@@ -69,7 +90,12 @@ public:
 
         const double f = focus.next(), t = tilt.next(), d = depth.next(), p = position.next();
         // Coefficients follow the ramps at a reduced rate (every 32 samples): cheap and smooth.
-        if (++coefCounter >= 32 || f != appliedFocus || t != appliedTilt)
+        if (third)
+        {
+            if (! matched.isIdle())
+                matched.process (m, s, f, t);
+        }
+        else if (++coefCounter >= 32 || f != appliedFocus || t != appliedTilt)
         {
             if (coefCounter >= 32 || std::abs (f - appliedFocus) > 0.01 || std::abs (t - appliedTilt) > 0.05)
             {
@@ -82,15 +108,15 @@ public:
                 highShelf.setHighShelf (1000.0, 0.5 * t, fs, 0.5);
             }
         }
-        if (f != 0.0)
+        if (f != 0.0 && ! third)
         {
             m = midBell.process (m);
             s = sideBell.process (s);
         }
-        if (t != 0.0)
+        if (t != 0.0 && ! third)
             s = highShelf.process (lowShelf.process (s));
 
-        early.push (depthHp.process (m).hp);
+        early.push (entry.process (depthHp.process (m).hp));
         if (d > 0.0)
         {
             const double taps = early.read (0.0071 * fs, Interpolation::Linear) - early.read (0.0113 * fs, Interpolation::Linear)
@@ -115,9 +141,12 @@ private:
     LinearSmoother focus, tilt, depth, position;
     Biquad midBell, sideBell, lowShelf, highShelf;
     DelayLine early;
+    LineEntry entry;
     Svf depthHp, depthLp;
     double appliedFocus = 1.0e9, appliedTilt = 1.0e9;
     int coefCounter = 0;
+    bool third = false;
+    PhaseMatchedShelving matched;
 };
 
 } // namespace zygote::stereo

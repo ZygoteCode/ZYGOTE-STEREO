@@ -1,10 +1,13 @@
 #pragma once
 
+#include "DSP/Core/BandTree.h"
 #include "DSP/Core/DelayLine.h"
 #include "DSP/Core/Filters.h"
+#include "DSP/Core/LinearCrossover.h"
 #include "DSP/Core/Modulation.h"
 #include "DSP/Engine/Parameters.h"
 #include "DSP/StereoImager/Decorrelator.h"
+#include "DSP/StereoImager/Diffuser.h"
 
 #include <array>
 
@@ -32,22 +35,45 @@ namespace zygote::stereo
                   (research/user_complaints, gap 10), so the width goes to the sustained part.
       gains       M x g_mid, S x g_side; L/R rotation by phi; balance (linear, unity at centre).
     Every gain is ramped over 20 ms (50 ms for the Haas delay): no zipper noise, no clicks. With all
-    controls neutral the stage is skipped and its output is the input, bit for bit. */
+    controls neutral the stage is skipped and its output is the input, bit for bit.
+
+    Engine 0.3 changes two parts of it. The bands come from a BandTree, which enters and leaves without the notch of a
+    crossfade, or, in linear phase, from a LinearCrossover (linearLatency() samples late). The decorrelated copy comes from
+    a Diffuser: half the colour or less at the same width, a shorter tail, attacks kept out of it, a third of the cost. */
 class Imager
 {
 public:
     void prepare (double sampleRate, Quality quality);
     void reset() noexcept;
-    void setParameters (const StereoParameters& p) noexcept;
+    /** glide: the signal is being heard; crossovers slide into place instead of jumping there. linearBands: number of bands
+        with linear-phase crossovers, 0 for none; the engine decides when that changes (-1: what p asks for). background: a
+        new set of them is computed over the next blocks instead of now (see isReady()). */
+    void setParameters (const StereoParameters& p, bool glide = false, int linearBands = -1, bool background = false) noexcept;
     [[nodiscard]] bool isActive() const noexcept { return active; }
+    /** Latency of the linear-phase crossovers. */
+    [[nodiscard]] int linearLatency() const noexcept { return bank.latency(); }
+    /** Number of bands with linear-phase crossovers these settings ask for, 0 if there are none. */
+    [[nodiscard]] static int linearBandsIn (const StereoParameters& p) noexcept
+    {
+        const int n = p.linearPhase && p.imagerOn ? std::clamp (p.bands, 1, kMaxBands) : 0;
+        return n > 1 ? n : 0;
+    }
 
     void process (double& l, double& r) noexcept;
+    /** False while the responses of a new set of linear-phase bands are being computed. */
+    [[nodiscard]] bool isReady() const noexcept { return ! linear || bank.isReady(); }
+    /** The phase of the crossovers alone, for the dry signal of the mix (engine 0.3). */
+    [[nodiscard]] Pair matchPhase (Pair x) noexcept { return tree.allPass (x); }
 
     /** Side gain of the dynamic stage (1 = none), for the meters. */
     [[nodiscard]] double dynamicSideGain() const noexcept { return lastDynGain; }
 
 private:
     void configureQuality (Quality q);
+    void setBands (const double* hz, bool glide, bool background) noexcept;
+    void refreshBandGains() noexcept;
+    [[nodiscard]] Pair applyBand (int b, Pair x) const noexcept;
+    void bandsOfEngine3 (double& m, double& s) noexcept;
 
     double fs = 48000.0;
     Quality appliedQuality = Quality::Balanced;
@@ -90,6 +116,29 @@ private:
     std::array<TrigCache, kMaxBands> panCache {};
     TrigCache rotationCache {};
     double haasMaxMs = 12.0;
+
+    // engine 0.3
+    enum class Bands
+    {
+        Off,
+        Entering, // the crossovers slide in, the band gains still neutral
+        On,
+        Leaving   // the band gains return to neutral, then the crossovers slide out
+    };
+    struct BandGain
+    {
+        Pair own { 1.0, 1.0 }, other; // M' = own.M m + other.M s, S' = own.S s + other.S m
+    };
+    bool third = false, linear = false, gainsMoving = true, anyCrossed = false;
+    Bands bandState = Bands::Off;
+    BandTree tree;
+    LinearCrossover bank;
+    LinearSmoother bandDepth;
+    std::array<BandGain, kMaxBands> bandGain {};
+    Diffuser diffuser;
+    bool diffuserRunning = false;
+    Svf spectralHp1, spectralHp2;
+    double spectralLowState = 0.0, spectralLowA = 0.0;
 };
 
 } // namespace zygote::stereo

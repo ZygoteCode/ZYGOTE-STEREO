@@ -7,6 +7,8 @@ namespace
     constexpr double kRampS = 0.020;
     constexpr double kDecorrelationGain = 0.7;
     constexpr double kSpectralLowHz = 300.0, kSpectralHighHz = 2500.0;
+    constexpr double kSpectralGain3 = 0.92; // the width of engine 0.2 at the same setting (measured on pink noise)
+    constexpr double kLinearHalfSeconds = 2048.0 / 48000.0;
 
     int sectionsFor (Quality q) noexcept
     {
@@ -63,6 +65,17 @@ void Imager::prepare (double sampleRate, Quality quality)
     aSlowDown = onePoleCoefficient (0.150, fs);
     aDynRelease = onePoleCoefficient (0.080, fs);
     aGuardRelease = onePoleCoefficient (0.060, fs);
+    tree.prepare (fs);
+    bank.prepare (fs, kLinearHalfSeconds, kMaxBands - 1);
+    bandDepth.prepare (fs, kRampS);
+    bandDepth.reset (0.0);
+    bandState = Bands::Off;
+    linear = false;
+    gainsMoving = true;
+    diffuser.prepare (fs);
+    spectralHp1.setParameters (kSpectralLowHz, kButterworthQ, fs);
+    spectralHp2.setParameters (kSpectralLowHz, kButterworthQ, fs);
+    spectralLowA = onePoleCoefficient (1.0 / (kTwoPi * kSpectralHighHz), fs);
     appliedQuality = quality;
     configureQuality (quality);
     width.reset (1.0);
@@ -83,6 +96,7 @@ void Imager::configureQuality (Quality q)
     const int n = sectionsFor (q);
     decorrelatorA.prepare (fs, n, 200.0, 14000.0, 0.0);
     decorrelatorB.prepare (fs, n, 300.0, 16000.0, 0.5);
+    diffuser.configure (q == Quality::High || q == Quality::Ultra);
 }
 
 void Imager::reset() noexcept
@@ -98,10 +112,133 @@ void Imager::reset() noexcept
     envFast = envSlow = power1ms = attackHold = detectedAttack = detectedDecay = 0.0;
     detectorCount = 0;
     dynGain = lastDynGain = 1.0;
+    tree.reset();
+    bank.reset();
+    diffuser.reset();
+    spectralHp1.reset();
+    spectralHp2.reset();
+    spectralLowState = 0.0;
 }
 
-void Imager::setParameters (const StereoParameters& p) noexcept
+//==================================================================================================
+void Imager::setBands (const double* hz, bool glide, bool background) noexcept
 {
+    if (linear)
+    {
+        LinearCrossover::Spec spec;
+        spec.splits = bands - 1;
+        for (int j = 0; j < bands - 1; ++j)
+            spec.hz[(std::size_t) j] = hz[j];
+        bank.setSpec (spec, ! glide && ! background);
+        tree.setSplits (0, nullptr, false);
+        bandState = Bands::On;
+        bandDepth.reset (1.0);
+        gainsMoving = true;
+        return;
+    }
+    if (multibandWanted)
+    {
+        tree.setSplits (bands - 1, hz, glide);
+        if (! glide)
+        {
+            bandState = Bands::On;
+            bandDepth.reset (1.0);
+        }
+        else if (bandState != Bands::On)
+        {
+            bandState = Bands::Entering; // process() raises the band gains once the crossovers are in place
+        }
+    }
+    else if (! glide)
+    {
+        tree.setSplits (0, nullptr, false);
+        bandState = Bands::Off;
+        bandDepth.reset (0.0);
+    }
+    else if (bandState == Bands::On || bandState == Bands::Entering)
+    {
+        bandState = Bands::Leaving;
+        bandDepth.setTarget (0.0);
+    }
+    gainsMoving = true;
+}
+
+void Imager::refreshBandGains() noexcept
+{
+    const double depth = bandDepth.next();
+    gainsMoving = bandDepth.isSmoothing();
+    anyCrossed = false;
+    for (int b = 0; b < kMaxBands; ++b)
+    {
+        const auto i = (std::size_t) b;
+        const double gm = 1.0 + depth * (bandMidGain[i].next() - 1.0), gs = 1.0 + depth * (bandSideGain[i].next() - 1.0), pan = depth * bandPan[i].next();
+        gainsMoving = gainsMoving || bandMidGain[i].isSmoothing() || bandSideGain[i].isSmoothing() || bandPan[i].isSmoothing();
+        // The band's own constant-power pan (sqrt2 cos, sqrt2 sin of (pan + 1) pi / 4 on its left and right) in mid / side.
+        auto& cache = panCache[i];
+        if (pan != cache.pan)
+            cache = { pan, kSqrt2 * std::cos ((pan + 1.0) * 0.25 * kPi), kSqrt2 * std::sin ((pan + 1.0) * 0.25 * kPi) };
+        const double even = pan == 0.0 ? 1.0 : 0.5 * (cache.gl + cache.gr), odd = pan == 0.0 ? 0.0 : 0.5 * (cache.gl - cache.gr);
+        bandGain[i] = { Pair (even * gm, even * gs), Pair (odd * gs, odd * gm) };
+        anyCrossed = anyCrossed || pan != 0.0;
+    }
+}
+
+Pair Imager::applyBand (int b, Pair x) const noexcept
+{
+    const auto& g = bandGain[(std::size_t) b];
+    const Pair y = g.own * x;
+    return anyCrossed ? y + g.other * Pair (x.second(), x.first()) : y;
+}
+
+void Imager::bandsOfEngine3 (double& m, double& s) noexcept
+{
+    if (gainsMoving)
+        refreshBandGains();
+    if (linear)
+    {
+        std::array<double, kMaxBands> mb, sb;
+        bank.process (m, s, mb.data(), sb.data());
+        // out = G_N x + sum (G_b - G_N) band_b, with x the delayed input: exactly x when the gains are alike.
+        const int last = bank.bands() - 1;
+        double wholeM = mb[(std::size_t) last], wholeS = sb[(std::size_t) last];
+        Pair sum;
+        for (int b = 0; b < last; ++b)
+        {
+            const Pair x (mb[(std::size_t) b], sb[(std::size_t) b]);
+            sum += applyBand (b, x) - applyBand (last, x);
+            wholeM += mb[(std::size_t) b];
+            wholeS += sb[(std::size_t) b];
+        }
+        const Pair y = applyBand (last, Pair (wholeM, wholeS)) + sum;
+        m = y.first();
+        s = y.second();
+        return;
+    }
+    if (bandState == Bands::Off)
+        return;
+    const Pair y = tree.process (Pair (m, s), [this] (int b, Pair x) { return applyBand (b, x); });
+    m = y.first();
+    s = y.second();
+    if (bandState == Bands::Entering && tree.isSettled())
+    {
+        bandState = Bands::On;
+        bandDepth.setTarget (1.0);
+        gainsMoving = true;
+    }
+    else if (bandState == Bands::Leaving && bandDepth.value() == 0.0 && ! bandDepth.isSmoothing())
+    {
+        if (tree.isIdle())
+            bandState = Bands::Off;
+        else
+            tree.setSplits (0, nullptr, true);
+    }
+}
+
+void Imager::setParameters (const StereoParameters& p, bool glide, int linearBands, bool background) noexcept
+{
+    if (linearBands < 0)
+        linearBands = linearBandsIn (p);
+    third = p.engine == EngineVersion::V03;
     if (p.quality != appliedQuality)
     {
         appliedQuality = p.quality;
@@ -143,7 +280,7 @@ void Imager::setParameters (const StereoParameters& p) noexcept
 
     // Multiband: only when some band setting differs from neutral (otherwise the all-pass phase of
     // the crossover would be the only effect).
-    bands = on ? std::clamp (p.bands, 1, kMaxBands) : 1;
+    bands = linearBands > 1 ? linearBands : (on ? std::clamp (p.bands, 1, kMaxBands) : 1);
     bool anySolo = false;
     for (int b = 0; b < bands; ++b)
         anySolo = anySolo || p.bandSolo[(std::size_t) b];
@@ -151,7 +288,7 @@ void Imager::setParameters (const StereoParameters& p) noexcept
     for (int b = 0; b < kMaxBands; ++b)
     {
         double gm = 1.0, gs = 1.0, pan = 0.0;
-        if (b < bands)
+        if (b < bands && on)
         {
             const bool audible = ! p.bandMute[(std::size_t) b] && (! anySolo || p.bandSolo[(std::size_t) b]);
             gm = audible ? dbToGain (std::clamp (p.bandMidDb[(std::size_t) b], -24.0, 12.0)) : 0.0;
@@ -164,20 +301,32 @@ void Imager::setParameters (const StereoParameters& p) noexcept
         bandPan[(std::size_t) b].setTarget (pan);
     }
     multibandWanted = bands > 1 && ! neutralBands;
-    if (multibandWanted)
+    std::array<double, kMaxBands - 1> f {};
+    if (multibandWanted || linearBands > 1)
     {
-        std::array<double, kMaxBands - 1> f {};
         double last = 20.0;
         for (int j = 0; j < bands - 1; ++j)
         {
             last = std::clamp (p.crossoverHz[(std::size_t) j], last * 1.05, 0.45 * fs);
             f[(std::size_t) j] = last;
         }
-        xM.setBands (bands, f.data());
-        xS.setBands (bands, f.data());
+        if (! third)
+        {
+            xM.setBands (bands, f.data());
+            xS.setBands (bands, f.data());
+        }
     }
-    multibandFade.setTarget (multibandWanted ? 1.0 : 0.0);
-    if (! multibandWanted && multibandFade.value() == 0.0 && ! multibandFade.isSmoothing())
+    const bool wasLinear = linear;
+    linear = linearBands > 1;
+    if (linear && ! wasLinear)
+        bank.reset();
+    if (third || linear)
+        setBands (f.data(), glide && linear == wasLinear, background);
+    else if (bandState != Bands::Off)
+        setBands (f.data(), false, false); // back to engine 0.2 (behind the engine's fade)
+    const bool ownBands = third || linear;
+    multibandFade.setTarget (multibandWanted && ! ownBands ? 1.0 : 0.0);
+    if (! multibandWanted && multibandFade.value() == 0.0 && ! multibandFade.isSmoothing() && bandState == Bands::Off)
     {
         // The multiband path is silent: its gains snap to their targets and are not advanced per sample.
         for (int b = 0; b < kMaxBands; ++b)
@@ -194,7 +343,7 @@ void Imager::setParameters (const StereoParameters& p) noexcept
     const bool settling = width.isSmoothing() || midGain.isSmoothing() || sideGain.isSmoothing() || balance.isSmoothing()
                           || rotation.isSmoothing() || multibandFade.isSmoothing() || multibandFade.value() > 0.0
                           || modeFade.isSmoothing() || haasMs.isSmoothing() || width.value() != 1.0
-                          || midGain.value() != 1.0 || sideGain.value() != 1.0 || dynGain != 1.0;
+                          || midGain.value() != 1.0 || sideGain.value() != 1.0 || dynGain != 1.0 || bandState != Bands::Off;
     active = ! neutral || settling;
 }
 
@@ -244,6 +393,8 @@ void Imager::process (double& l, double& r) noexcept
         m += mbFade * (m2 - m);
         s += mbFade * (s2 - s);
     }
+    if (bandState != Bands::Off)
+        bandsOfEngine3 (m, s);
 
     // Width strategy.
     const double w = width.next();
@@ -261,7 +412,7 @@ void Imager::process (double& l, double& r) noexcept
     // Mid transient detector (shared by the dynamic width and the decorrelation guard): power
     // smoothed over 1 ms, then a fast (1 / 15 ms) and a slow (40 / 150 ms) follower.
     const bool decorrelating = mode == WidthMode::Decorrelate || mode == WidthMode::Spectral;
-    const bool guardOn = decorrelationGuard > 0.0 && extra > 0.0 && decorrelating;
+    const bool guardOn = decorrelationGuard > 0.0 && extra > 0.0 && decorrelating && ! third; // 0.3: the Diffuser's own
     const bool dynamicOn = transientCenter > 0.0 || tailWidth != 0.0 || dynGain != 1.0;
     double attack = 0.0, decay = 0.0;
     if (guardOn || dynamicOn)
@@ -291,7 +442,30 @@ void Imager::process (double& l, double& r) noexcept
     else
     {
         s *= std::min (w, 1.0);
-        if (mode == WidthMode::Decorrelate)
+        if (third && decorrelating && extra <= 0.0)
+        {
+            if (diffuserRunning)
+                diffuser.reset(); // nothing to add: not computed, and it starts afresh
+            diffuserRunning = false;
+        }
+        else if (third && decorrelating)
+        {
+            diffuserRunning = true;
+            double x;
+            if (mode == WidthMode::Decorrelate)
+            {
+                x = decorrelationHp.process (m).hp;
+            }
+            else
+            {
+                // Spectral: nothing below 300 Hz (24 dB/octave), half the amount up to 2.5 kHz, all of it above.
+                x = spectralHp2.process (spectralHp1.process (m).hp).hp;
+                spectralLowState = flushTiny (x + spectralLowA * (spectralLowState - x));
+                x = kSpectralGain3 * (x - 0.5 * spectralLowState);
+            }
+            s += extra * diffuser.process (x, m, decorrelationGuard);
+        }
+        else if (mode == WidthMode::Decorrelate)
         {
             const double d = decorrelatorA.process (decorrelationHp.process (m).hp);
             s += extra * kDecorrelationGain * guardGain * d;

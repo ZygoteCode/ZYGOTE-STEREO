@@ -45,8 +45,9 @@ public:
         below = {};
     }
 
-    /** dt: time since the last update (s). in: input analysis; out: output analysis. */
-    void update (const FieldStats& in, const FieldStats& out, double dt) noexcept
+    /** dt: time since the last update (s). in: input analysis; out: output analysis. smoothing: how much of the previous
+        confidence is kept. Engine 0.3 updates every 10 ms of audio with exp (-dt / 48 ms); 0.2 kept 0.8 per host block. */
+    void update (const FieldStats& in, const FieldStats& out, double dt, double smoothing = 0.8) noexcept
     {
         const bool signal = in.slowLevelDb > -60.0f;
         std::array<double, kNumDefects> c {};
@@ -115,7 +116,7 @@ public:
         for (int i = 0; i < kNumDefects; ++i)
         {
             auto& d = defects[(std::size_t) i];
-            d.confidence = (float) (c[(std::size_t) i] + 0.8 * ((double) d.confidence - c[(std::size_t) i]));
+            d.confidence = (float) (c[(std::size_t) i] + smoothing * ((double) d.confidence - c[(std::size_t) i]));
             d.intensity = (float) intensity[(std::size_t) i];
             d.band = band[(std::size_t) i];
             if (d.confidence >= 0.6f)

@@ -67,6 +67,7 @@ private:
     struct Control
     {
         float vibrato = 0.0f, quadrature = 0.0f; // cents
+        float fluctuation = 0.0f, unsteadiness = 0.0f; // engine 0.3: everything faster than 1 Hz; what of it is not vibrato (RMS)
         float hz = 0.0f;
         float consonant = 0.0f, breath = 0.0f;
         bool voiced = false;
@@ -77,12 +78,12 @@ private:
     struct Voice
     {
         SyncTap tap;
-        SmoothRandom drift;
+        SmoothRandom drift, flutter;
         Biquad timbre;
         // what the present phrase and note drew
         int note = -1, phrase = -1;
         double phraseTiming = 0.0, phraseCents = 0.0, phraseLevel = 0.0, timbreDb = 0.0, timbreTarget = 0.0;
-        double noteCents = 0.0, attackCents = 0.0, noteLevel = 0.0, vibDepth = 1.0, vibPhase = 0.0, vibRate = 0.0;
+        double noteCents = 0.0, attackCents = 0.0, noteLevel = 0.0, vibDepth = 1.0, vibPhase = 0.0, vibRate = 0.0, ownShare = 0.0, ownMean = 0.0;
         double targetDelay = 0.0;   // samples
         double age = 0.0;           // seconds since the voice reached the note
         bool wantsMove = false;
@@ -112,6 +113,7 @@ private:
     Interpolation interp = Interpolation::Hermite;
     StereoParameters params {};
     VoiceStyle appliedStyle = VoiceStyle::Count;
+    bool third = true;                           // engine 0.3
 
     VocalAnalyzer analyzer;
     PitchTracker tracker;
@@ -122,12 +124,14 @@ private:
     std::array<Voice, kMaxVoices> voice {};
     std::array<double, kMaxVoices> panL {}, panR {};
     double shelfG = 0.0, aAttack = 0.0, aRelease = 0.0;
+    // engine 0.3: level of the voice before and after the doubles' high-pass and tone
+    double wholePower = 0.0, sourcePower = 0.0, aLevel = 0.0, makeup = 1.0, makeupSlope = 0.0;
 
     // contour analysis (at the tracker's frame rate)
     Svf vibratoBand;
     AllPass1 vibratoQuadrature;
     double reference = 0.0, noteAge = 0.0, changeTime = 0.0, gapTime = 1.0, frameSeconds = 0.0025;
-    double steadyCents = 0.0;
+    double steadyCents = 0.0, slowCents = 0.0, unsteady = 0.0;
     bool voicedNow = false;
     int note = 0;
     std::array<Control, kTrack> track {};

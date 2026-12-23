@@ -1,10 +1,12 @@
 #pragma once
 
+#include "DSP/Core/BandTree.h"
 #include "DSP/Core/DelayLine.h"
 #include "DSP/Core/Fft.h"
 #include "DSP/Core/Filters.h"
 #include "DSP/Core/Modulation.h"
 #include "DSP/Engine/Parameters.h"
+#include "DSP/StereoRepair/PhaseAligner.h"
 
 #include <array>
 #include <vector>
@@ -45,6 +47,8 @@ private:
                    than 0.1 % of the power: an out-of-phase bass alone never flips the whole channel;
                    every change is a 30 ms crossfade.
       delay align  GCC-PHAT estimate (above), applied to the leading channel with a 200 ms ramp.
+      phase align  delay, polarity and phase at every frequency (PhaseAligner); while it is on it does the work of delay
+                   align.
       bands        3 bands (Linkwitz-Riley at 250 Hz and 4 kHz), so every correction can differ with
                    frequency (an image can lean left in the bass and right in the treble).
       re-centring  per band, the principal axis theta of the coherent component (slow covariance) is
@@ -60,27 +64,37 @@ private:
                    uncorrelated side (ambience, stereo reverb) is untouched.
       side ceiling side compressor on S / M above the ceiling, ratio 1 + 3 amount, 3 dB knee,
                    30 ms attack, 300 ms release.
-    The stage is skipped (exact identity) while every repair is off. */
+    The stage is skipped (exact identity) while every repair is off. Engine 0.3 takes the three bands from a BandTree: the
+    same bands, entered and left without the notch of a crossfade. */
 class Repair
 {
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void setParameters (const StereoParameters& p) noexcept;
+    /** glide: the signal is being heard; crossovers slide into place instead of jumping there. */
+    void setParameters (const StereoParameters& p, bool glide = false) noexcept;
     [[nodiscard]] bool isActive() const noexcept { return active; }
     void process (double& l, double& r) noexcept;
+    /** The phase of the crossovers alone, for the dry signal of the mix (engine 0.3). */
+    [[nodiscard]] Pair matchPhase (Pair x) noexcept { return tree.allPass (x); }
 
     // Telemetry
     [[nodiscard]] bool polarityFlipped() const noexcept { return flipped; }
     [[nodiscard]] double alignmentMs() const noexcept { return appliedLag / fs * 1000.0; }
     [[nodiscard]] double sideReductionDb() const noexcept { return sideGrDb; }
+    [[nodiscard]] const PhaseAligner::Report& phaseAlignment() const noexcept { return aligner.report(); }
     [[nodiscard]] double balanceCorrectionDb (int band) const noexcept { return correctionDb[(std::size_t) band]; }
 
     static constexpr int kBands = 3;
 
 private:
+    void repairBand (std::size_t i, double& x, double& y, bool retarget, double centre) noexcept;
+
     double fs = 48000.0;
     bool active = false, on = false;
+    bool third = false, leavingBands = false;
+    PhaseAligner aligner;
+    BandTree tree;
     double balanceAmount = 0.0, sideCeilingDb = -6.0;
     LinearSmoother centerAmount, sideAmount; // 30 ms ramps (glideTo)
     PolarityMode polarity = PolarityMode::Off;
