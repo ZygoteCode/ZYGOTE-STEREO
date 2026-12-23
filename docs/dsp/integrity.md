@@ -1,6 +1,7 @@
 # Integrità spaziale (SIE / MIG, Mono Integrity Guardian)
 
-Codice: [`Source/DSP/Spatial/IntegrityGuard.h`](../../Source/DSP/Spatial/IntegrityGuard.h); inserimento nel motore
+Codice: [`Source/DSP/Spatial/IntegrityStage.h`](../../Source/DSP/Spatial/IntegrityStage.h) (motore 0.3, sezione 3) e
+[`IntegrityGuard.h`](../../Source/DSP/Spatial/IntegrityGuard.h) (motore 0.2); inserimento nel motore
 in [`Source/DSP/Engine/StereoEngine.cpp`](../../Source/DSP/Engine/StereoEngine.cpp). Convenzioni matematiche:
 [`docs/mathematics/CONVENTIONS.md`](../mathematics/CONVENTIONS.md).
 
@@ -107,6 +108,27 @@ Con un'immagine sbilanciata (`E[M·S] ≠ 0`) la correlazione reale vale
 `(E[M²] − E[S²])/√((E[M²] + E[S²])² − 4·E[M·S]²)`, con modulo maggiore della stima (derivazione): per pavimenti
 ≥ 0 il pavimento è comunque rispettato; per pavimenti negativi la correlazione reale può scendere sotto il pavimento.
 
+## 3. Motore 0.3: pendenze, fase lineare, guardia per banda
+
+Le stesse leggi, con tre possibilità in più (`IntegrityStage`). Servono anche al motore 0.2, se una di loro è accesa.
+
+- **Pendenza del bass mono** (`Bass Mono Slope`): 12, 24 (default, come prima) o 48 dB per ottava, cioè Linkwitz-Riley 2, 4 e 8. Il
+  mid resta piatto entro 0,02 dB con tutte e tre, a −6 dB esatti sulla frequenza scelta. Acceso o spento durante l'ascolto, il
+  crossover entra e esce da sotto la banda audio: nessun buco.
+- **Fase lineare** ([`linear_phase.md`](linear_phase.md)): con *Cut* il fold-down mono è l'ingresso, campione per campione, solo
+  ritardato.
+- **Guardia per banda** (`Guard Per Band`). Le potenze di mid e side nelle sei bande dell'analisi (50 ms) danno sei guadagni con la
+  legge della sezione 2, e una catena di cinque *high shelf* sul solo side, uno per confine, disegna quella curva. A riposo gli
+  scaffali sono piatti e la catena è trasparente, senza fase; il mid non è mai toccato, quindi il fold-down mono non cambia.
+  - Gli scaffali sono dolci, e quanto lasciano in una banda dipende da dove sta l'energia. Il side viene perciò rimisurato
+    dopo di loro e i guadagni corretti (0,2 s) finché ogni banda sta dove deve: il pavimento è rispettato entro 0,02 di
+    correlazione nelle sei bande (senza correzione mancava fino a 0,17).
+  - Una banda il cui side sta 45 dB sotto tutto il segnale è lasciata stare. Nessuna banda scende di più di 24 dB, 12 sotto
+    150 Hz: ciò che vive solo nel side, un basso in antifase prima di tutto, verrebbe cancellato, ed è un lavoro per *Fold*.
+
+  Esempio (voce al centro, aria in controfase sopra 4,5 kHz, pavimento 0,2): correlazione 4–10 kHz da −0,46 a −0,43 con la guardia
+  a banda larga, a +0,20 per banda; sotto 1,5 kHz non cambia nulla.
+
 ## Parametri
 
 | Parametro (ID) | Intervallo | Default | Note |
@@ -116,13 +138,15 @@ Con un'immagine sbilanciata (`E[M·S] ≠ 0`) la correlazione reale vale
 | Mono Below (`monoBelow`) | 0–500 Hz, sotto 20 Hz = Off | Off | frequenza del bass mono |
 | Mono Amount (`monoAmount`) | 0–100 % | 100 % | `a` |
 | Bass Mono Mode (`monoMode`) | Cut, Fold | Cut | |
+| Bass Mono Slope (`monoSlope`) | 12, 24, 48 dB/oct | 24 | dalla 0.3 |
+| Guard Per Band (`guardPerBand`) | on/off | off | dalla 0.3; ASCE *Auto* la usa per una perdita di mono localizzata |
 
 Il commento di `Parameters.h` indica per `monoBelowHz` l'intervallo 40–500 Hz; interfaccia e DSP accettano valori da
 20 Hz.
 
 ## Latenza e CPU
 
-- Latenza: zero.
+- Latenza: zero, salvo la fase lineare (48 ms).
 - Per campione con bass mono attivo: due split LR4 (8 sezioni SVF); in *Fold* anche due medie, una radice, la logica
   di scelta e una rampa. Pavimento: due medie, una radice, una divisione.
 
@@ -135,14 +159,16 @@ Il commento di `Parameters.h` indica per `monoBelowHz` l'intervallo 40–500 Hz;
 - `Bass mono Fold keeps an out-of-phase bass that Cut deletes` (`tests/Unit/AnalysisTests.cpp`): seno a 50 Hz in
   antifase, bass mono a 150 Hz; con *Cut* il livello del canale sinistro deve scendere di oltre 30 dB; con *Fold*
   restare entro ±1 dB, con correlazione L/R maggiore di 0,99.
+- `Guard per band: a narrow problem is held to the floor, the rest is left alone, mono does not change` e `Bass mono slopes: 12, 24 and
+  48 dB per octave, the mid stays flat, in minimum and in linear phase` (`tests/Unit/Engine3Tests.cpp`).
 
 ## Limiti noti
 
 - *Cut* elimina un basso in antifase; *Fold* lo recupera ma cambia il fold-down e, quando sceglie il side, sostituisce
   la forma d'onda del mid basso con quella del side.
-- La scelta di *Fold* è a banda unica sotto `f` e a soglia fissa (3 dB, 0,4 s); la pendenza del crossover è fissa a
-  24 dB/ottava.
-- Il pavimento usa potenze a banda larga a 50 ms: non limita la correlazione per banda.
+- La scelta di *Fold* è a banda unica sotto `f` e a soglia fissa (3 dB, 0,4 s).
+- La guardia per banda lavora sulle bande dell'analisi, con pendenze di 12 dB per ottava: dentro una banda, una striscia più
+  stretta può restare sotto il pavimento.
 
 ## Riferimenti alla ricerca
 
@@ -166,7 +192,8 @@ Differenze tra ricerca e codice:
 
 - la ricerca propone frequenza del bass mono nell'ordine 40–300 Hz con pendenza regolabile
   (`decorrelation_ms_fractional_delay.md` 4.5; ST-07 propone 40–300 Hz, default 100–120 Hz); il codice accetta
-  20–500 Hz, pendenza fissa, default spento;
+  20–500 Hz, tre pendenze, default spento;
 - per il "fold" consapevole della fase la ricerca propone di stimare ritardo e polarità (GCC-PHAT) e allineare prima
   di sommare (P9; ST-07); *Fold* sceglie tra mid e side in base all'energia, senza stima del ritardo;
-- il "Mono Loss Budget" di ST-03 è per banda; il pavimento del codice è a banda larga.
+- il "Mono Loss Budget" di ST-03 è espresso in dB di perdita; il codice chiede una correlazione minima, a banda larga o per
+  banda.

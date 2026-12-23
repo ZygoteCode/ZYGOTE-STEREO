@@ -193,4 +193,4 @@ Nessuna affermazione su qualità percepita o superiorità deriva da questa pagin
 | Effetto valido in ogni posizione d'ascolto o per ogni ascoltatore (R6; Zotter & Frank 2013: ±30–40 cm; Whitmer et al. 2012) | nessuna dichiarazione in questo senso |
 | Doppio "indistinguibile" da un double-tracking reale, "nuova interpretazione", superiorità senza test d'ascolto (VOC §5) | il README dichiara che test d'ascolto e confronti misurati non sono stati fatti |
 | "Preserva le formanti" con un motore a Doppler (VOC §5 punto 5) | il codice non lo dichiara; il commento di `VoiceDoubler.h` afferma però che lo spostamento resta sotto la soglia differenziale |
-| "Zero latenza" con offset negativi o modi HQ (VOC §5 punto 6) | il codice non ha offset negativi né modi con latenza: la latenza zero vale per tutti i modi |
+| "Zero latenza" con offset negativi o modi HQ (VOC §5 punto 6) | il codice non ha offset negativi; la latenza è zero salvo i tre stadi della pagina LOOKAHEAD, che la dichiarano e la mostrano |

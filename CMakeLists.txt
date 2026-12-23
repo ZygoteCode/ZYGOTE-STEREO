@@ -13,7 +13,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(ZygoteStereo
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "ZYGOTE STEREO - Spatial Intelligence for stereo imaging, repair and doubling"
     LANGUAGES C CXX)
 

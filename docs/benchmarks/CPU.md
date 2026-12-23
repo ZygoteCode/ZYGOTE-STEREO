@@ -1,8 +1,47 @@
 # Costo di CPU
 
-> **Misure della versione 0.1.0**, non ancora ripetute per la 0.2.0. Della 0.2.0 è misurato solo il costo di un doppio
-> vocale, nel [confronto con gli altri doubler](DOUBLERS.md): 9–10 ms di CPU per secondo di audio contro gli 11–12 della
-> 0.1.0.
+> **Le tabelle "Modulo per modulo" e "Configurazioni" sono della versione 0.1.0** e non sono state ripetute. Della 0.3.0 è misurato,
+> con una prova breve, ciò che è cambiato o nuovo: la tabella qui sotto. Il costo di un doppio vocale è nel [confronto con gli
+> altri doubler](DOUBLERS.md).
+
+## Versione 0.3.0: motore 0.2 contro motore 0.3, e gli stadi nuovi
+
+Solo il motore DSP, senza analisi (interfaccia chiusa), 48 kHz, blocchi da 512, miglior risultato di quattordici prove alternate,
+sulla stessa macchina e nella stessa sessione: valgono i rapporti, non i valori assoluti. Millisecondi per secondo di
+audio (10 ms/s = 1 % di un core).
+
+| Che cosa lavora | Motore 0.2 | Motore 0.3 |
+|---|---|---|
+| niente (a riposo) | 0,6 | 0,6 |
+| *Decorrelate* su una sorgente mono | 6,4 | **3,8** |
+| 8 bande | 51,7 | **9,4** |
+| 8 bande, fase lineare | – | 24,4 |
+| bass mono | 4,5 | 3,1 |
+| bass mono, fase lineare | – | 8,2 |
+| ribilanciamento | 14,6 | 9,9 |
+| Shaper (focus e inclinazione) | 3,7 | 3,2 |
+| larghezza *Classic* con auto gain | 4,6 | 3,4 |
+| doubler, 2 voci | 9,5 | 10,2 |
+| voice doubler, 2 voci | 12,4 | 11,9 |
+| guardia a banda larga / per banda | – | 2,7 / 7,1 |
+| allineamento del ritardo / di fase | – | 12,8 / 14,1 |
+| estrazione del centro | – | 22,4 |
+| limitatore, a riposo / in riduzione | – | 4,7 / 12,1 |
+
+**Tutto acceso insieme, blocco per blocco.** Ogni modulo, *Ultra*, 8 bande e bass mono a fase lineare, estrazione del centro,
+limitatore, 16 doppi, ASCE *Auto*, blocchi da 256 campioni; cicli del solo thread:
+
+| Frequenza | Carico medio | 99 % dei blocchi sotto | Blocco peggiore |
+|---|---|---|---|
+| 44,1 kHz | 14 % | 19 % | 21 % |
+| 88,2 kHz | 27 % | 54 % | 71 % |
+| 192 kHz | 61 % | 178 % | 227 % |
+
+Il lavoro degli stadi a blocchi (fase lineare, centro) arriva a scatti: a 192 kHz ogni 1024 campioni. Con quella configurazione estrema
+serve un buffer di almeno 1024 campioni; a 44,1–96 kHz bastano 256.
+
+Il costo a riposo della 0.2.0 pubblicata era circa quattro volte tanto: il motore interrogava ogni stadio d'uscita campione per campione.
+Ora un ciclo diretto li salta quando sono fermi, con la stessa aritmetica, e ne beneficia anche il motore 0.2.
 
 Generato con `Tools/PerfTool` (`zystereo_perf modules 10` e `zystereo_perf 6`) sulla build Release, Windows x64. Il
 carico è il **tempo di CPU del thread** che elabora diviso per la durata dell'audio (miglior risultato di tre prove):

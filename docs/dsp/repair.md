@@ -172,6 +172,43 @@ GR     = excess·(1 − 1/ratio)  dB    S ← S·10^(−GR/20)
 È un compressore del rapporto S/M che agisce solo sul side: il fold-down mono non cambia. Con `Side Reduction = 0`
 la riduzione vale 0 dal campione successivo. Telemetria: `repairSideReductionDb`.
 
+## 7. Allineamento di fase (`Phase Align`, dalla 0.3)
+
+Codice: [`PhaseAligner.h`](../../Source/DSP/StereoRepair/PhaseAligner.h). Un ritardo non basta quando a separare i canali sono due
+microfoni diversi, una presa diretta e il suo amplificatore, un crossover collegato al contrario: la differenza di fase cambia
+con la frequenza. Latenza zero.
+
+**Perché non banda per banda.** È stata la prima versione, ed è stata scartata dalle misure: con un ritardo e una fase propri per
+ogni banda i canali sono allineati *dentro* le bande e si cancellano ai confini, dove si incontrano due correzioni diverse (un
+canale perdeva 29 dB a 250 Hz, e il mono peggiorava). Ciò che separa due canali reali è liscio e, in buona approssimazione,
+passa-tutto. Quindi anche la correzione lo è: **un ritardo, una polarità e fino a quattro sezioni passa-tutto** del primo o
+secondo ordine, ognuna sul canale da riportare indietro. Il modulo di ciascun canale non cambia e niente viene diviso.
+
+1. *Misura.* Spettri di 85 ms mediati su 1,2 s. Si toglie il ritardo del picco più forte, di entrambi i segni, della
+   correlazione generalizzata (±5 ms). Ciò che resta è ridotto a 48 punti da 40 Hz a 16 kHz: a ognuno la fase relativa e, come
+   peso, la coerenza.
+2. *Ricerca* (matching pursuit). `J = |Σ W·Re(u·F)|/Σ W`, con `F` la fase della correzione. Si aggiunge, una alla volta, la sezione di
+   un dizionario (24 frequenze, una forma del primo ordine e quattro del secondo, su uno o sull'altro canale) che con il
+   ritardo alza di più `J`, finché il guadagno scende sotto 0,004; poi ogni sezione viene scelta di nuovo con le altre al loro
+   posto, e frequenze e Q vengono rifiniti. Il lavoro è sparso su circa un secondo, pochi microsecondi alla volta.
+3. *Applicazione.* Solo se `J > 0,6` con metà dei punti coerenti, e solo se fa meglio della correzione in uso su ciò che si sente
+   adesso. Le sezioni scivolano dentro e fuori dalla cima dello spettro. Canali senza nulla in comune non vengono toccati.
+
+| Difetto (rumore rosa, dopo 6 s) | Correlazione | Fold-down mono |
+|---|---|---|
+| destro in ritardo di 0,8 ms | 0,37 → 1,00 | 0,0 dB |
+| sinistro in ritardo di 2,3 ms e invertito | −0,25 → 1,00 | 0,0 dB |
+| passa-tutto a 300 Hz su un canale | 0,62 → 1,00 | 0,0 dB |
+| passa-tutto a 500 Hz su un canale, ritardo di 1 ms sull'altro | 0,59 → 1,00 | 0,0 dB |
+| passa-tutto a 150 e a 2000 Hz | 0,38 → 1,00 | 0,0 dB |
+| canali senza relazione | invariata | intatti, bit per bit |
+
+`Phase Align` sostituisce `Delay Align` finché è acceso. Il report mostra ritardo, polarità e numero di rotazioni trovati. Test
+`Phase align: delay, polarity and all-pass differences are undone without touching the magnitude`.
+
+**Motore 0.3, bande.** Ri-centratura e recupero del centro usano l'albero di crossover che entra scivolando
+([`imager.md`](imager.md) §0): nessun buco a 250 Hz e 4 kHz quando si accendono, e un costo minore di circa un quarto.
+
 ## Parametri
 
 Intervalli dell'interfaccia (`Source/Parameters/ParameterLayout.cpp`) e limiti applicati dal DSP.
@@ -185,6 +222,7 @@ Intervalli dell'interfaccia (`Source/Parameters/ParameterLayout.cpp`) e limiti a
 | Side Ceiling (`sideCeiling`) | −30…+6 dB | −6 dB | soglia S/M del soffitto |
 | Polarity (`polarity`) | Off, Auto, Invert Left, Invert Right | Off | |
 | Delay Align (`delayAlign`) | on/off | off | ritardo stimato entro ±5 ms |
+| Phase Align (`phaseAlign`) | on/off | off | dalla 0.3: ritardo, polarità e rotazioni di fase (sezione 7) |
 
 ## Latenza e CPU
 
@@ -211,13 +249,15 @@ Intervalli dell'interfaccia (`Source/Parameters/ParameterLayout.cpp`) e limiti a
 ## Limiti noti
 
 - La ri-centratura risponde anche a energia non correlata sbilanciata (sezione 4).
-- Polarità automatica e stima del ritardo sono a banda larga: un'inversione limitata ai bassi o ritardi diversi per
-  banda non vengono distinti.
+- Polarità automatica e `Delay Align` sono a banda larga: un'inversione limitata ai bassi o una rotazione di fase sono un
+  lavoro per `Phase Align`.
+- `Phase Align` vuole qualche secondo di suono per decidere, corregge differenze passa-tutto (non un riverbero diverso nei due
+  canali) e segue lentamente una distanza che cambia. Nel percorso di `Mix` il segnale secco non riceve la stessa correzione.
 - La stima del ritardo richiede contenuto coerente tra i canali (picco ≥ 0,25) ed è limitata a ±5 ms.
 - La rampa di 200 ms dell'allineamento è un ritardo variabile, quindi produce un breve scarto d'altezza sul canale
   ritardato (relazione di [`CONVENTIONS.md`](../mathematics/CONVENTIONS.md) §6): circa 4,3 cents per 24 campioni a
   48 kHz, fino a circa 43 cents per un salto di 5 ms.
-- Durante le dissolvenze di 30 ms (attivazione delle bande) la somma del percorso diretto e di quello diviso ha un
+- Motore 0.2: durante le dissolvenze di 30 ms (attivazione delle bande) la somma del percorso diretto e di quello diviso ha un
   minimo vicino a 250 Hz e 4 kHz ([`CONVENTIONS.md`](../mathematics/CONVENTIONS.md) §7.5).
 - La polarità manuale passa per guadagno zero a metà della rampa di 30 ms.
 - Il ritardo frazionario usa Hermite a latenza zero.
@@ -242,8 +282,9 @@ Differenze tra ricerca e codice:
 - la ricerca propone l'avviso di polarità sulle bande sotto circa 150 Hz (`mono_foldown.md` 6.5 punto 5;
   `decorrelation_ms_fractional_delay.md` 4.5); il codice decide sulla correlazione a banda larga confermata da quella
   sopra 250 Hz, così un basso in antifase da solo non fa invertire il canale;
-- la ricerca propone stime per banda del ritardo e della fase (`stereo_imagers.md`, sezione 22, riga 4); il codice
-  stima un solo ritardo a banda larga e non corregge rotazioni di fase;
+- la ricerca propone stime per banda del ritardo e della fase (`stereo_imagers.md`, sezione 22, riga 4); il codice misura la fase
+  per banda ma la corregge con un passa-tutto unico, perché correzioni indipendenti per banda si cancellano ai confini
+  (sezione 7);
 - per i ritardi statici fini la ricerca indica un FIR a sinc finestrata con latenza dichiarata e una lisciatura di
   20–50 ms (regole FD2 e FD3); il codice usa Hermite a latenza zero e una rampa di 200 ms;
 - le soglie di prova di ST-09 (guadagno ±0,1 dB, ritardo ±10 µs) non sono quelle dei test automatici, che verificano

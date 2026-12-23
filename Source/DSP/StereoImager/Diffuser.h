@@ -106,15 +106,11 @@ public:
         for (int i = sections - 2; i >= 0; i -= 2)
         {
             const auto k = (std::size_t) i;
-            const Pair in (input[k], input[k + 1]), c1Pair (a1[k], a1[k + 1]), c2Pair (a2[k], a2[k + 1]);
-            const Pair y = c2Pair * in + Pair (s1[k], s1[k + 1]);
-            const Pair n1 = c1Pair * (in - y) + Pair (s2[k], s2[k + 1]), n2 = in - c2Pair * y;
-            s1[k] = n1.first();
-            s1[k + 1] = n1.second();
-            s2[k] = n2.first();
-            s2[k + 1] = n2.second();
-            input[k + 1] = y.first();
-            input[k + 2] = y.second();
+            const Pair in = Pair::load (&input[k]), c2 = Pair::load (&a2[k]);
+            const Pair y = c2 * in + Pair::load (&s1[k]);
+            (Pair::load (&a1[k]) * (in - y) + Pair::load (&s2[k])).store (&s1[k]);
+            (in - c2 * y).store (&s2[k]);
+            y.store (&input[k + 1]);
         }
         if (++count >= 64)
         {

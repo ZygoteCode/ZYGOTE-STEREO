@@ -1,19 +1,22 @@
 # ZYGOTE STEREO — Manuale d'uso
 
-Versione 0.1. Plug-in VST3 per Windows x64: imaging stereo, riparazione dell'immagine, modellazione del campo,
-doppi strumentali e vocali, movimento, analisi. **Latenza zero** in ogni modalità. Con tutti i controlli a riposo
-l'uscita è identica bit per bit all'ingresso.
+Versione 0.3. Plug-in VST3 per Windows x64: imaging stereo, riparazione dell'immagine, modellazione del campo,
+doppi strumentali e vocali, movimento, analisi. **Latenza zero**, salvo che tu accenda uno dei tre stadi della pagina
+LOOKAHEAD. Con tutti i controlli a riposo l'uscita è identica bit per bit all'ingresso.
 
 > Il principio: non allargare per allargare. Prima si misura il campo stereo, poi si interviene, e il risultato
 > (ingresso contro uscita) resta sempre visibile.
 
 ## 1. Installazione
 
-1. Scarica `ZYGOTE-STEREO-v0.2.0-windows-x64-VST3.zip` dalla pagina delle release.
+1. Scarica `ZYGOTE-STEREO-v0.3.0-windows-x64-VST3.zip` dalla pagina delle release.
 2. Copia la cartella `ZYGOTE STEREO.vst3` in `C:\Program Files\Common Files\VST3\` (servono i diritti di
    amministratore).
 3. Fai rileggere i plug-in all'host. Configurazioni: stereo → stereo, mono → stereo (una sorgente mono allargata o
    raddoppiata), mono → mono (elaborata come coppia stereo e ripiegata in mono).
+
+**Sessioni e preset delle versioni precedenti** suonano come prima, campione per campione: si aprono con il motore della versione
+che li ha salvati (GLOBAL > *Engine*). Per portarli alla 0.3 scegli *Engine 0.3*.
 
 ## 2. Panoramica dell'interfaccia
 
@@ -28,8 +31,8 @@ La finestra si ridimensiona dall'angolo in basso a destra (da 1000×680 a 2000×
 | UNDO / REDO | Annulla e ripristina (Ctrl+Z, Ctrl+Shift+Z o Ctrl+Y). Un preset, uno scambio A/B o un suggerimento applicato sono un solo passo. |
 | A / B / A>B | Due impostazioni complete da confrontare; A>B (o B>A) copia quella attiva nell'altra. Salvate con la sessione. |
 | Quality | Eco, Low Latency, Balanced, High, Ultra: interpolazione dei ritardi modulati e numero di sezioni dei decorrelatori. Tutte a latenza zero. Costi in `docs/benchmarks/CPU.md`. Non salvata nei preset. |
-| Monitor | Ascolto: Stereo, Mono (fold-down), Mid, Side, Left, Right, Delta (quello che il plug-in aggiunge o toglie), Mono Delta. Non salvato nei preset. |
-| BYPASS | Esclusione senza click (20 ms). |
+| Monitor | Ascolto: Stereo, Mono (fold-down), Mid, Side, Left, Right, Delta (quello che il plug-in aggiunge o toglie), Mono Delta. In fondo due altoparlanti: **Phone** (mono, niente bassi) e **Club** (un solo segnale ai subwoofer sotto 100 Hz, stereo sopra). Non salvato nei preset. |
+| BYPASS | Esclusione senza click (20 ms). Con GLOBAL > MATCHED BYPASS il segnale escluso suona alto quanto quello elaborato. |
 
 ### Area di analisi
 
@@ -47,8 +50,8 @@ La finestra si ridimensiona dall'angolo in basso a destra (da 1000×680 a 2000×
 - **SPATIAL INTEGRITY REPORT**: ogni riga è una misura, ingresso > uscita. Larghezza, correlazione, rapporto mono,
   bilanciamento, variazione di livello; loudness short-term stereo / mono; **mono gap** (quanto il fold-down mono è
   più piano dello stereo, all'ingresso e all'uscita: BS.1770 da solo non lo vede); loudness integrata stereo / mono;
-  true peak d'uscita; cosa stanno facendo guardiano, bass mono (anche *fold*), riparazione, clip di sicurezza e
-  ASCE Auto; rilevazioni attive con la loro confidenza. Nessun "punteggio" inventato.
+  true peak d'uscita; latenza, auto gain, limiter; cosa stanno facendo guardiano (banda per banda se è acceso GUARD PER
+  BAND), bass mono (anche *fold*), riparazione e allineamento di fase, clip di sicurezza e ASCE Auto; rilevazioni attive con la loro confidenza. Nessun "punteggio" inventato.
 - **ASSIST**: in modalità Assist, fino a tre suggerimenti, ciascuno con la misura che lo motiva e un pulsante APPLY
   (un passo di undo). In modalità Auto mostra le correzioni in corso.
 
@@ -65,7 +68,7 @@ La finestra si ridimensiona dall'angolo in basso a destra (da 1000×680 a 2000×
 | Output / Input | Guadagni d'uscita e d'ingresso. |
 | Width Mode | Strategia dell'allargamento (vedi IMAGER). |
 | Routing | Ordine dei moduli: doppi dopo l'imaging, prima, per primi o in parallelo dal secco. |
-| AUTO GAIN | Pareggia lentamente il livello (fold-down mono, 3 s) per confrontare a parità di volume. |
+| AUTO GAIN | Tiene l'uscita forte quanto l'ingresso (loudness come nei meter LUFS, 3 s), per confrontare a parità di volume. |
 
 ## 3. Le pagine
 
@@ -82,13 +85,13 @@ Ogni pagina ha il suo interruttore nel titolo; spento, il modulo non elabora e n
 | Tail Width | Allarga (+) o restringe (−) il side mentre il suono decade. |
 | Decor Low | Decorrelate: l'allargamento decorrelato parte sopra questa frequenza. |
 | Haas Max | Haas: ritardo tra i canali al 200 %. |
-| Trans Guard | Decorrelate e Spectral: abbassa la copia decorrelata sugli attacchi, dove il decorrelatore li sbaverebbe; la larghezza va al suono sostenuto. Default 50 %. |
+| Trans Guard | Decorrelate e Spectral: chiude la copia decorrelata un attimo prima di ogni attacco, che così resta secco e al centro; la larghezza va al suono sostenuto. Default 50 %. |
 | Bands | Numero di bande dell'imager multibanda (pagina BANDS). |
 
 ### BANDS e PAN / SOLO
 
 Fino a 8 bande, divise da crossover Linkwitz-Riley con compensazione di fase (le bande sommano piatte entro
-0,02 dB). Per banda: **W** larghezza, **M** guadagno del mid, **S** guadagno del side, **Pan** posizione della banda
+0,02 dB), oppure a fase lineare (pagina LOOKAHEAD). Per banda: **W** larghezza, **M** guadagno del mid, **S** guadagno del side, **Pan** posizione della banda
 (legge a potenza costante: la banda spostata conserva la potenza stereo; in mono perde fino a 3 dB quando va tutta
 da un lato), **SOLO** e **MUTE**. Il multibanda entra solo se qualche banda non è neutra; altrimenti non tocca il
 segnale.
@@ -102,6 +105,7 @@ segnale.
 | Side Reduce / Side Ceiling | Compressione del side sopra il rapporto S/M scelto. |
 | Polarity | Inverte un canale, oppure **Auto**: inverte il destro mentre la correlazione d'ingresso resta sotto −0,5 e la parte sopra 250 Hz lo conferma (un basso in antifase da solo non fa invertire il canale). |
 | DELAY ALIGN | Stima il ritardo tra i canali (fino a 5 ms, GCC-PHAT) e lo toglie. |
+| PHASE ALIGN | Per due microfoni, o una presa diretta e il suo amplificatore: trova ritardo, polarità e rotazioni di fase tra i canali e le annulla, senza cambiare il timbro di nessuno dei due. Vuole qualche secondo di suono. Se i canali non hanno nulla in comune non fa niente. Sostituisce DELAY ALIGN. |
 
 ### SHAPER
 
@@ -116,8 +120,9 @@ naturale casuale ma ripetibile (Drift) di tempo, micro-intonazione e livello. Mi
 valori delle voci. Mod Rate / Mod Depth aggiungono un vibrato periodico (spento di default: un LFO periodico suona da
 chorus). HPF lascia il basso all'originale; Attack Keep abbassa i doppi sugli attacchi così l'originale guida; Seed
 cambia la variazione (stesso seme, stessi doppi). Ritardi di default ≥ 10 ms: sotto, una copia suona come pettine o
-flanger. Il detune ogni tanto deve saltare indietro nel tempo: il motore 0.2 lo fa dove la forma d'onda continua, anche
-sugli accordi, e con quel motore tutti i controlli si possono muovere durante l'ascolto senza click.
+flanger. **Vanish** toglie i doppi dal fold-down mono: al 100 % in mono resta solo l'originale, senza filtro a pettine, e in stereo i
+doppi stanno ai lati qualunque sia il loro pan. Il detune ogni tanto deve saltare indietro nel tempo: dal motore 0.2 lo fa dove
+la forma d'onda continua, anche sugli accordi, e tutti i controlli si possono muovere durante l'ascolto senza click.
 
 ### VOICE DOUBLER (ZVPI)
 
@@ -127,15 +132,17 @@ note sbagliandole a modo suo. **Style** sceglie un profilo (15).
 | Controllo | Che cosa varia (50 % = la quantità dello stile) |
 |---|---|
 | Notes | Da una nota cantata alla successiva: intonazione, attacco, tempo, livello. A 0 % ogni frase ha un solo scarto. |
-| Vibrato | Quanto il vibrato di ogni doppio è suo: profondità, fase, velocità. A 0 % è quello della voce guida (un raddoppio più "chorus"), a 100 % sono altri cantanti. Solo motore 0.2. |
+| Vibrato | Quanto il vibrato di ogni doppio è suo: profondità, fase, velocità. A 0 % è quello della voce guida (un raddoppio più "chorus"), a 100 % sono altri cantanti. Non con il motore dei doppi 0.1. |
 | Pitch | Lo scarto per frase e la deriva lenta sulle vocali tenute. |
 | Timing | Quanto i doppi arrivano in momenti diversi, per frase e per nota. |
 | Timbre | Differenza di timbro tra le voci. |
 | Consonants | Abbassa le consonanti nei doppi, in anticipo: niente "s" e "t" doppie. |
 | Breaths | Tiene i respiri fuori dai doppi. |
 | PHRASE AWARE | Nuova variazione a ogni frase, cambiata nella pausa. |
+| Vanish | Quanto i doppi escono dal mono: al 100 % in mono si sente solo la voce guida, intatta. |
 
-Intonazione delle copie entro ±50 cents, e su una nota tenuta mai più di pochi battimenti al secondo con la guida;
+Intonazione delle copie entro pochi cents dalla nota, con movimenti propri (vibrato, tremolio) fino a 90 cents per istanti; su una
+nota tenuta mai più di pochi battimenti al secondo con la guida;
 ritardi ≥ 10 ms. Spread al 100 % = larghezza propria dello stile. Sono variazioni simulate, non una seconda ripresa
 vera.
 
@@ -143,6 +150,19 @@ vera.
 
 Auto-pan, LFO di larghezza, rotazione, tremolo stereo. Libero (Rate) o a tempo (SYNC + Division). Forme con angoli
 ammorbiditi (niente click). Tremolo e auto-pan abbassano il livello medio, anche in mono.
+
+### LOOKAHEAD
+
+Gli unici stadi che hanno bisogno di sentire in anticipo, e quindi gli unici con **latenza**: a destra quanto costa in tutto ciò che
+hai acceso. L'host lo sa e riallinea le tracce. Meglio accenderli e spegnerli a riproduzione ferma.
+
+| Controllo | Funzione | Latenza a 48 kHz |
+|---|---|---|
+| LINEAR PHASE | Crossover delle bande e del bass mono senza rotazione di fase. Più trasparente su un mix; su attacchi secchi molto elaborati può sentirsi un'anticipazione. | 48 ms ciascuno |
+| CENTER EXTRACT | Separa ciò che i due canali hanno in comune da tutto il resto: **Center** e **Sides** ne regolano i livelli (tutto a sinistra: spento), **Focus** quanto è severa la separazione (50 % è il valore misurato migliore). Alza o abbassa la voce di un mix finito, o la toglie. | 21 ms (11 in Eco e Low Latency) |
+| LIMITER | Tiene il true peak d'uscita sotto **Ceiling**, con un guadagno solo per i due canali; **Release** è il tempo di ritorno. | 2 ms |
+
+LINEAR PHASE e LIMITER non sono salvati nei preset; l'estrazione del centro sì.
 
 ### GLOBAL
 
@@ -152,13 +172,17 @@ ammorbiditi (niente click). Tremolo e auto-pan abbassano il livello medio, anche
 | Output | L/R, oppure M/S codificato (M a sinistra, S a destra). |
 | SWAP L/R | Scambia i canali all'ingresso. |
 | Bass Mono | **Cut**: toglie il side sotto Mono Below; il fold-down mono resta identico. **Fold**: ripiega la banda bassa nel centro conservando l'energia; se il basso è in antifase (side più forte del mid di 3 dB per 0,4 s) prende il side: un basso che Cut cancellerebbe torna nel mono. |
-| SAFETY CLIP / Ceiling | Clip morbido verso il ceiling (lineare fino a 1,5 dB sotto), latenza zero. Protezione, non un limiter da mastering. |
+| Slope | Pendenza del crossover del bass mono: 12, 24 o 48 dB per ottava. |
+| GUARD PER BAND | Il guardiano d'integrità lavora in sei bande: dove una banda si perderebbe in mono il side scende lì e solo lì. |
+| MATCHED BYPASS | In BYPASS il segnale originale suona alto quanto quello elaborato: si confronta il suono, non il volume. |
+| SAFETY CLIP / Clip Ceiling | Clip morbido verso il ceiling (lineare fino a 1,5 dB sotto), latenza zero. Per i true peak c'è il LIMITER (pagina LOOKAHEAD). |
 | ASCE | **Assist**: suggerimenti da applicare. **Auto**: i difetti rilevati si correggono da soli finché durano (Fold dei bassi, guardiano, polarità, ribilanciamento, soffitto del side) e si sommano alle tue impostazioni senza indebolirle. |
-| Doubling | Motore dei due doubler. **Engine 0.2**: giunzioni in fase, doppi vocali con note e vibrato propri. **Engine 0.1**: il suono della prima versione. Le sessioni e i preset salvati con la 0.1 si aprono con il motore 0.1 e suonano identici; scegli 0.2 per aggiornarli. Cambiarlo durante l'ascolto dissolve i doppi in 30 ms. |
+| Engine | Quale versione dell'elaborazione suona. **0.3**: allargamento meno colorato e con attacchi secchi, crossover che si accendono senza buchi, doppi vocali con un movimento proprio, Shaper senza sfasamento. **0.2**: per ciò che è stato salvato con la 0.1 o la 0.2, che si apre così e suona identico. |
+| Doubling | Solo con Engine 0.2: il suono dei suoi due doubler. **Engine 0.1** per ciò che è stato salvato con la prima versione. |
 | RESET LUFS | Riparte con la loudness integrata (ingresso e uscita). |
 
-Input, Output, SWAP, SAFETY CLIP e Ceiling non sono salvati nei preset (dipendono dal collegamento e dalla
-protezione della sessione); undo e A/B non toccano Input, Output e SWAP.
+Input, Output, SWAP, MATCHED BYPASS, SAFETY CLIP e Clip Ceiling non sono salvati nei preset (dipendono dal collegamento,
+dall'ascolto e dalla protezione della sessione); undo e A/B non toccano Input, Output, SWAP e MATCHED BYPASS.
 
 ## 4. Flussi di lavoro
 
@@ -166,17 +190,18 @@ protezione della sessione); undo e A/B non toccano Input, Output e SWAP.
   Guard 50–100 %. Controlla MONITOR > Mono: deve suonare come il bypass.
 - **Raddoppiare una voce.** VOICE DOUBLER acceso, stile *Natural Double*, Mix 40–50 %, Consonants ≥ 60 %. Usa AUTO
   GAIN per confrontare. Se i doppi suonano "chorus", alza Vibrato e Notes; se scappano troppo, passa a *Tight Double* o
-  abbassa Timing.
-- **Mastering.** Mono Below 80–120 Hz, Width 105–120 % Spectral, Integrity 50 % con Corr Floor 0,1–0,2. Guarda il
-  *mono gap* nel report: non deve peggiorare rispetto all'ingresso.
+  abbassa Timing. Per radio, telefoni e club: Vanish al 100 %, e in mono resta la voce da sola.
+- **La voce di un mix finito è troppo bassa.** LOOKAHEAD > CENTER EXTRACT, Center +2 o +3 dB. Preset *Lead Lift*.
+- **Mastering.** Mono Below 80–120 Hz, Width 105–120 % Spectral, Integrity 50 % con Corr Floor 0,1–0,2 e GUARD PER BAND. Guarda il
+  *mono gap* nel report: non deve peggiorare rispetto all'ingresso. Ascolta MONITOR > Phone e Club. LIMITER a −1 dBTP in fondo.
 - **Riparare una registrazione.** ASCE *Auto*, oppure guarda le rilevazioni nel report e applica i suggerimenti.
-  Canale invertito: Polarity Auto; due microfoni sfasati: DELAY ALIGN; immagine storta: Rebalance; basso largo o in
+  Canale invertito: Polarity Auto; due microfoni sfasati: PHASE ALIGN; immagine storta: Rebalance; basso largo o in
   antifase: Mono Below 120 Hz con *Fold*.
 - **Microfono M/S.** GLOBAL > Input *M/S*, poi Width per la larghezza della ripresa.
 
 ## 5. Preset
 
-215 preset di fabbrica in 10 categorie (Vocal Imaging, Voice Doubling, Backing Vocals, Instrument Imaging, Stereo
+229 preset di fabbrica in 10 categorie (Vocal Imaging, Voice Doubling, Backing Vocals, Instrument Imaging, Stereo
 Repair, Mastering, Creative Stereo, Doubling & Ensemble, Utility, Genre). Ognuno dichiara sorgente, risultato
 atteso, intensità, limiti e come confrontarlo a parità di livello; ognuno è stato verificato in modo oggettivo
 (`docs/validation/PRESETS.md`), e i preset di riparazione anche sul difetto che correggono. I preset utente sono file
@@ -184,8 +209,9 @@ JSON leggibili; il menu `...` importa ed esporta anche pacchetti `.zgbundle`.
 
 ## 6. Latenza e CPU
 
-Latenza zero in ogni modalità e configurazione: il plug-in non dichiara ritardo all'host. Il costo di CPU dipende dai
-moduli accesi e dalla qualità: tabella in `docs/benchmarks/CPU.md`.
+Latenza zero, salvo gli stadi della pagina LOOKAHEAD: allora il plug-in dichiara all'host esattamente quanto ritarda, e anche il
+segnale in bypass e il secco del Mix restano allineati. Il costo di CPU dipende dai moduli accesi e dalla qualità: tabelle in
+`docs/benchmarks/CPU.md`.
 
 ## 7. Limiti noti
 
@@ -197,4 +223,6 @@ moduli accesi e dalla qualità: tabella in `docs/benchmarks/CPU.md`.
 - Rebalance non distingue un elemento non correlato forte su un solo lato da un'immagine spostata.
 - I doppi sono simulati: passaggi molto veloci si impastano. Il Voice Doubler segue una voce sola (da 65 Hz a 1 kHz di
   fondamentale): su un coro o un accordo usa il DOUBLER.
-- Crossover a fase minima (compensati); nessuna fase lineare, nessun lookahead: è il prezzo della latenza zero.
+- L'estrazione del centro è una separazione parziale, non uno stem: con impostazioni estreme si sente il lavoro, e ciò che sta al
+  centro con la voce la segue.
+- Phone e Club sono semplificazioni utili a decidere, non modelli di un apparecchio.

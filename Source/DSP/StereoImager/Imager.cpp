@@ -345,10 +345,66 @@ void Imager::setParameters (const StereoParameters& p, bool glide, int linearBan
                           || modeFade.isSmoothing() || haasMs.isSmoothing() || width.value() != 1.0
                           || midGain.value() != 1.0 || sideGain.value() != 1.0 || dynGain != 1.0 || bandState != Bands::Off;
     active = ! neutral || settling;
+    settled = third && isSettled();
+}
+
+bool Imager::isSettled() const noexcept
+{
+    for (const auto* s : { &width, &midGain, &sideGain, &modeFade, &multibandFade, &balance, &rotation, &haasMs })
+        if (s->isSmoothing())
+            return false;
+    return bandState == Bands::Off && multibandFade.value() == 0.0 && mode == pendingMode && mode != WidthMode::Haas && modeFade.value() == 1.0
+           && haasMs.value() == 0.0 && balance.value() == 0.0 && rotation.value() == 0.0 && transientCenter == 0.0 && tailWidth == 0.0 && dynGain == 1.0;
+}
+
+/** Engine 0.3: the decorrelated copy that the extra width asks for. */
+double Imager::diffused (double m, double extra) noexcept
+{
+    if (extra <= 0.0)
+    {
+        if (diffuserRunning)
+            diffuser.reset(); // nothing to add: not computed, and it starts afresh
+        diffuserRunning = false;
+        return 0.0;
+    }
+    diffuserRunning = true;
+    double x;
+    if (mode == WidthMode::Decorrelate)
+    {
+        x = decorrelationHp.process (m).hp;
+    }
+    else
+    {
+        // Spectral: nothing below 300 Hz (24 dB/octave), half the amount up to 2.5 kHz, all of it above.
+        x = spectralHp2.process (spectralHp1.process (m).hp).hp;
+        spectralLowState = flushTiny (x + spectralLowA * (spectralLowState - x));
+        x = kSpectralGain3 * (x - 0.5 * spectralLowState);
+    }
+    return extra * diffuser.process (x, m, decorrelationGuard);
+}
+
+/** The arithmetic of process(), sample for sample, without the stages that are at rest. */
+void Imager::processSettled (double& l, double& r) noexcept
+{
+    double m = (l + r) * kSqrtHalf, s = (l - r) * kSqrtHalf;
+    const double w = width.value(), extra = std::max (0.0, w - 1.0);
+    if (mode == WidthMode::Classic)
+        s *= std::min (w, 1.0) + extra;
+    else
+        s = s * std::min (w, 1.0) + diffused (m, extra);
+    m *= midGain.value();
+    s *= sideGain.value();
+    l = (m + s) * kSqrtHalf;
+    r = (m - s) * kSqrtHalf;
 }
 
 void Imager::process (double& l, double& r) noexcept
 {
+    if (settled)
+    {
+        processSettled (l, r);
+        return;
+    }
     double m = (l + r) * kSqrtHalf;
     double s = (l - r) * kSqrtHalf;
 
@@ -442,28 +498,9 @@ void Imager::process (double& l, double& r) noexcept
     else
     {
         s *= std::min (w, 1.0);
-        if (third && decorrelating && extra <= 0.0)
+        if (third && decorrelating)
         {
-            if (diffuserRunning)
-                diffuser.reset(); // nothing to add: not computed, and it starts afresh
-            diffuserRunning = false;
-        }
-        else if (third && decorrelating)
-        {
-            diffuserRunning = true;
-            double x;
-            if (mode == WidthMode::Decorrelate)
-            {
-                x = decorrelationHp.process (m).hp;
-            }
-            else
-            {
-                // Spectral: nothing below 300 Hz (24 dB/octave), half the amount up to 2.5 kHz, all of it above.
-                x = spectralHp2.process (spectralHp1.process (m).hp).hp;
-                spectralLowState = flushTiny (x + spectralLowA * (spectralLowState - x));
-                x = kSpectralGain3 * (x - 0.5 * spectralLowState);
-            }
-            s += extra * diffuser.process (x, m, decorrelationGuard);
+            s += diffused (m, extra);
         }
         else if (mode == WidthMode::Decorrelate)
         {

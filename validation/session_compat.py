@@ -1,15 +1,15 @@
-"""Sessions saved by the released version 0.1.0 plug-in, opened by the present one: the audio must be identical.
+"""Sessions saved by the released plug-ins, 0.1.0 and 0.2.0, opened by the present one: the audio must be identical.
 
-For every v0.1.0 preset with a doubler, and a sample of the others: the released VST3 is set up through its own
+For every preset of that version with a doubler, and a sample of the others: the released VST3 is set up through its own
 parameters in the offline host and saves its state, as a DAW does. Then a fresh instance of the released VST3 and one of
 the present VST3 each load that state and render 3 s of the same material. The two files must match sample for sample.
 (Not compared: the instance whose controls were just turned. The voice doubler of 0.1 glides to new settings, so even
 0.1 itself renders that one differently from the session it saves.)
 
-The released bundle is kept out of the repository (benchmarks/private/baseline_v0.1.0); it can be downloaded from the
-v0.1.0 release page.
+The released bundles are kept out of the repository (benchmarks/private/baseline_<version>); they can be downloaded from the
+release pages.
 
-Usage: python validation/session_compat.py [--all]
+Usage: python validation/session_compat.py [v0.1.0] [v0.2.0] [--all]     (default: both versions)
 """
 from __future__ import annotations
 
@@ -29,21 +29,24 @@ import hostlib as h  # noqa: E402
 import regression as reg  # noqa: E402
 import validate_presets as vp  # noqa: E402
 
-OLD = ROOT / "benchmarks" / "private" / "baseline_v0.1.0" / "ZYGOTE STEREO.vst3"
 NEW = ROOT / "build" / "release" / "Source" / "ZygoteStereo_artefacts" / "Release" / "VST3" / "ZYGOTE STEREO.vst3"
 WORKERS = 8
 
 
-def parameter_names() -> dict[str, dict]:
+def released(version: str) -> Path:
+    return ROOT / "benchmarks" / "private" / f"baseline_{version}" / "ZYGOTE STEREO.vst3"
+
+
+def parameter_names(version: str) -> dict[str, dict]:
     """Preset id -> the parameter as the host sees it. The VST3 gives names, the preset files ids: both lists are in
     the order of the layout, which the source defines."""
-    out = subprocess.run([str(h.HOST), "--plugin", str(OLD), "--params"], capture_output=True, text=True, encoding="utf-8").stdout
+    out = subprocess.run([str(h.HOST), "--plugin", str(released(version)), "--params"], capture_output=True, text=True, encoding="utf-8").stdout
     return {p["name"]: p for p in json.loads(out)["parameters"]}
 
 
-def names_by_id() -> dict[str, str]:
+def names_by_id(version: str) -> dict[str, str]:
     import re
-    src = subprocess.run(["git", "-C", str(ROOT), "show", "v0.1.0:Source/Parameters/ParameterLayout.cpp"], capture_output=True, text=True, encoding="utf-8").stdout
+    src = subprocess.run(["git", "-C", str(ROOT), "show", f"{version}:Source/Parameters/ParameterLayout.cpp"], capture_output=True, text=True, encoding="utf-8").stdout
     ids = dict(re.findall(r'add(?:Float|Bool|Choice|Int) \(layout, id::(\w+), "([^"]+)"', src))
     for k in range(1, 9):
         ids.update({f"crossover{k}": f"Crossover {k}", f"bandWidth{k}": f"Band {k} Width", f"bandMid{k}": f"Band {k} Mid", f"bandSide{k}": f"Band {k} Side",
@@ -66,12 +69,13 @@ def job_settings(params: dict, ids: dict[str, str], shown: dict[str, dict]) -> t
     return values, texts
 
 
-def main() -> int:
-    presets = reg.old_presets()
+def check(version: str) -> int:
+    OLD = released(version)
+    presets = reg.old_presets(version)
     doubles = [p for p in presets if p["parameters"].get("doublerOn") or p["parameters"].get("vocalOn")]
     others = [p for p in presets if p not in doubles]
     chosen = presets if "--all" in sys.argv else doubles + others[::6]
-    ids, shown = names_by_id(), parameter_names()
+    ids, shown = names_by_id(version), parameter_names(version)
     with tempfile.TemporaryDirectory(prefix="zses_") as tmp:
         tmp = Path(tmp)
         x = vp.MATERIALS["mix"][:, : 3 * vp.FS]
@@ -94,7 +98,7 @@ def main() -> int:
                     res.append((p["name"], np.inf, ja["error"] + jb["error"], 0.0))
                     continue
                 ya, yb = h.read(tmp / f"{i}_old.wav"), h.read(tmp / f"{i}_new.wav")
-                engine = next((q["text"] for q in jb["parameters"] if q["name"] == "Doubling Engine"), "?")
+                engine = " / ".join(next((q["text"] for q in jb["parameters"] if q["name"] == n), "?") for n in ("Engine", "Doubling Engine"))
                 res.append((p["name"], float(np.max(np.abs(ya - yb))), engine, float(np.max(np.abs(ya - x)))))
             return res
 
@@ -108,9 +112,14 @@ def main() -> int:
     if idle:
         print(f"note: {len(idle)} presets leave this material untouched: {idle[:5]}")
     engines = {r[2] for r in res if r[1] == 0.0}
-    print(f"{len(res)} sessions saved by v0.1.0 ({len(doubles)} with a doubler): {len(res) - len(bad)} open identical, sample for sample; "
-          f"doubling engine after loading: {sorted(engines)}")
-    return 1 if bad else 0
+    print(f"{len(res)} sessions saved by {version} ({len(doubles)} with a doubler): {len(res) - len(bad)} open identical, sample for sample; "
+          f"engine / doubling engine after loading: {sorted(engines)}", flush=True)
+    return len(bad)
+
+
+def main() -> int:
+    versions = [v for v in reg.VERSIONS if v in sys.argv] or list(reg.VERSIONS)
+    return 1 if sum(check(v) for v in versions) else 0
 
 
 if __name__ == "__main__":

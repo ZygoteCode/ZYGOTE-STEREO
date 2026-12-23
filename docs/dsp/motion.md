@@ -48,6 +48,17 @@ una preparazione all'altra.
 **Offset di fase.** `offset = Motion Phase/360°`. In modo libero sposta solo il canale destro del tremolo; in modo
 agganciato sposta anche la fase dell'LFO.
 
+**Motore 0.3: una linea del tempo.** Le forme sono funzioni della posizione, contata in cicli (`TimelineLfo`):
+
+- il valore casuale del ciclo `k` è estratto da `(seme, k)`. Il canale destro di un tremolo legge la stessa linea più avanti,
+  invece di saltare a ogni ciclo, e un passaggio del brano si muove sempre allo stesso modo;
+- gli spigoli durano almeno 3 ms a ogni velocità, *Sample & Hold* compreso;
+- quando l'host salta (un loop, un riposizionamento, l'inizio della riproduzione) la differenza si dissolve in 20 ms;
+- dietro uno stadio con latenza la posizione del brano è corretta di quel ritardo.
+
+Massima variazione del guadagno da un campione al successivo, tremolo al 100 % a 2 Hz: *Smooth Random* con offset di fase da 0,85 a
+0,00005; loop che non chiude il ciclo da 0,46 a 0,002.
+
 ## Modi
 
 Con `d` = profondità (rampa lineare di 30 ms) e `u` = valore dell'LFO:
@@ -87,6 +98,8 @@ valutazioni della forma (tremolo).
 essere identica all'ingresso.
 
 ## Limiti noti
+
+I primi tre punti riguardano il motore 0.2 e sono risolti nel motore 0.3.
 
 - **Tremolo con forme casuali e offset di fase.** Il canale destro legge lo stesso segmento casuale del sinistro a
   una fase spostata: con *Smooth Random* il valore del canale destro salta quando la fase spostata si riavvolge

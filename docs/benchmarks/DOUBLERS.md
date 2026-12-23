@@ -9,61 +9,64 @@
 Ogni prodotto riceve la stessa voce mono dallo stesso host VST3 offline (48 kHz, blocchi da 512) e produce **un solo
 doppio**, isolato: le misure confrontano quel doppio con la voce guida, nota per nota. Impostazioni: *default* (quelle
 del prodotto, un doppio) e *naturale* (i suoi controlli di variazione a metà corsa); per ZYGOTE STEREO gli stili *Natural
-Double* e *Tight Double*. Voci reali cantate, 12 s ciascuna: 16 usate per mettere a punto il motore (*sviluppo*) e 8 di altri
-cantanti, misurate una volta sola a lavoro finito (*verifica*). Un primo gruppo di verifica (8 voci) aveva mostrato un
-difetto, i respiri confusi con le code delle note; corretto quello, il gruppo è passato allo sviluppo e la verifica è
-stata rifatta su cantanti nuovi.
+Double* e *Tight Double*. Voci reali cantate, 12 s ciascuna. *Verifica*: 16 cantanti mai usati prima, misurati una volta sola a
+lavoro finito. *Altre voci*: 24, di cui 16 usate per mettere a punto i motori 0.2 e 0.3 e 8 che erano state la verifica
+della 0.2.0. Nessun cantante sta in due gruppi.
 
 | Misura | Che cosa dice |
 |---|---|
 | tempo nota→nota, scarto per nota, nota→nota, attacco | quanto il doppio è un'esecuzione: una copia ritardata ha zero ovunque |
 | vibrato uguale | correlazione tra il vibrato del doppio e quello della guida (1 = clonato: suona come chorus) |
 | frame ruvidi, HNR 5 % peggiore | rumore aggiunto dal motore dentro le note: giunzioni fuori fase, granularità. Periodicità del doppio contro la più bassa della guida entro ±20 ms; ruvido = oltre 10 dB persi (meno è meglio; più vicino a 0 è meglio) |
-| buchi | quota di tempo con il livello oltre 2 dB sotto tutto ciò che la guida copre entro ±20 ms |
+| livello, DS; buchi | quanto il livello del doppio esce da tutto ciò che la guida copre entro ±20 ms: deviazione standard, e quota di tempo oltre 2 dB sotto |
 | consonanti | livello delle consonanti nel doppio rispetto alle vocali (più basso: meno "s" e "t" doppie) |
 | colore in mono | scarto massimo per terzi d'ottava nel mix mono, doppio 6 dB sotto la guida |
 
-## Voci di verifica (8)
+## Voci di verifica (16)
 
-| | latenza (camp.) | CPU (ms/s) | tempo nota→nota (ms) | scarto per nota, DS (cents) | nota→nota (cents) | attacco (cents) | vibrato uguale | frame ruvidi (%) | HNR, 5 % peggiore (dB) | buchi (%) | consonanti (dB) | colore in mono (dB) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **ZYGOTE STEREO 0.2.0**, naturale | 0 | 9,1 | 6,0 | 8,9 | 10,2 | 8,9 | 0,84 | 0,01 | −0,6 | 0,26 | −4,1 | 1,1 |
-| **ZYGOTE STEREO 0.2.0**, stretto | 0 | 10,4 | 2,6 | 5,4 | 5,2 | 5,4 | 0,92 | 0,00 | −0,5 | 0,13 | −4,6 | 1,4 |
-| ZYGOTE STEREO 0.1.0, naturale | 0 | 11,1 | 2,5 | 5,4 | 2,4 | 1,3 | 0,98 | 0,60 | −1,6 | 0,22 | −2,5 | 1,7 |
-| ZYGOTE STEREO 0.1.0, stretto | 0 | 11,1 | 2,2 | 3,3 | 1,6 | 0,8 | 0,99 | 0,90 | −2,5 | 0,40 | −3,4 | 1,3 |
-| Prodotto A (doubler vocale), default | 3200 | 24,9 | 3,1 | 3,7 | 3,4 | 2,7 | 0,98 | 0,55 | −0,2 | 0,00 | −0,1 | 2,2 |
-| Prodotto A (doubler vocale), naturale | 3200 | 23,8 | 17,8 | 17,3 | 18,1 | 15,9 | 0,66 | 1,40 | −2,8 | 0,84 | 2,8 | 1,4 |
-| Prodotto B (modulo voci di una suite), default | 0 | 36,0 | 0,0 | 0,0 | 0,0 | 0,0 | 1,00 | 0,00 | 0,0 | 0,00 | 0,0 | 0,0 |
-| Prodotto B (modulo voci di una suite), naturale | 0 | 38,2 | 12,5 | 31,0 | 39,8 | 24,7 | 0,87 | 2,26 | −4,3 | 0,29 | 1,1 | 2,3 |
-| Prodotto C (generatore di armonie), default | 1280 | 65,3 | 11,1 | 8,3 | 9,1 | 20,9 | 0,70 | 0,41 | −0,2 | 0,78 | 1,4 | 1,9 |
-| Prodotto C (generatore di armonie), naturale | 1280 | 64,6 | 10,9 | 9,9 | 9,5 | 18,2 | 0,76 | 0,22 | 0,0 | 0,69 | 1,2 | 2,0 |
+| | latenza (camp.) | CPU (ms/s) | tempo nota→nota (ms) | scarto per nota, DS (cents) | nota→nota (cents) | attacco (cents) | vibrato uguale | frame ruvidi (%) | HNR, 5 % peggiore (dB) | livello, DS (dB) | buchi (%) | consonanti (dB) | colore in mono (dB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **ZYGOTE STEREO 0.3.0**, naturale | 0 | 10,0 | 6,3 | 12,8 | 13,6 | 22,3 | 0,70 | 0,35 | −0,8 | 0,25 | 0,18 | −6,0 | 0,8 |
+| **ZYGOTE STEREO 0.3.0**, stretto | 0 | 9,0 | 2,6 | 8,1 | 8,5 | 14,7 | 0,91 | 0,21 | −0,3 | 0,14 | 0,05 | −6,1 | 1,0 |
+| ZYGOTE STEREO 0.2.0, naturale | 0 | 9,8 | 6,3 | 8,0 | 8,7 | 9,1 | 0,87 | 0,20 | −0,9 | 0,31 | 0,38 | −6,2 | 1,0 |
+| ZYGOTE STEREO 0.2.0, stretto | 0 | 8,9 | 2,4 | 4,6 | 5,0 | 5,6 | 0,94 | 0,11 | −0,6 | 0,19 | 0,11 | −6,4 | 1,2 |
+| ZYGOTE STEREO 0.1.0, naturale | 0 | 11,4 | 1,9 | 4,8 | 2,2 | 1,3 | 0,98 | 0,99 | −1,3 | 0,17 | 0,11 | −4,6 | 1,3 |
+| ZYGOTE STEREO 0.1.0, stretto | 0 | 11,5 | 1,4 | 3,3 | 2,3 | 1,1 | 0,99 | 1,52 | −2,9 | 0,21 | 0,19 | −5,1 | 1,3 |
+| Prodotto A (doubler vocale), default | 3200 | 24,9 | 3,7 | 3,1 | 3,2 | 2,5 | 0,98 | 0,06 | −0,1 | 0,05 | 0,00 | −0,1 | 1,9 |
+| Prodotto A (doubler vocale), naturale | 3200 | 24,7 | 21,0 | 16,9 | 15,6 | 14,8 | 0,66 | 1,00 | −3,4 | 0,67 | 1,49 | 1,2 | 1,2 |
+| Prodotto B (modulo voci di una suite), default | 0 | 40,1 | 0,0 | 0,0 | 0,0 | 0,0 | 1,00 | 0,00 | 0,0 | 0,00 | 0,00 | 0,0 | 0,0 |
+| Prodotto B (modulo voci di una suite), naturale | 0 | 43,9 | 14,0 | 36,4 | 38,7 | 24,9 | 0,89 | 1,10 | −3,4 | 0,37 | 0,32 | 0,3 | 1,4 |
+| Prodotto C (generatore di armonie), default | 1280 | 70,5 | 13,2 | 8,1 | 9,6 | 23,7 | 0,69 | 0,58 | −0,2 | 0,53 | 0,84 | 1,3 | 1,3 |
+| Prodotto C (generatore di armonie), naturale | 1280 | 67,9 | 13,9 | 7,8 | 7,6 | 19,6 | 0,73 | 0,51 | −0,3 | 0,53 | 0,86 | 1,1 | 1,2 |
 
-## Voci di sviluppo (16)
+## Altre voci (24)
 
-| | latenza (camp.) | CPU (ms/s) | tempo nota→nota (ms) | scarto per nota, DS (cents) | nota→nota (cents) | attacco (cents) | vibrato uguale | frame ruvidi (%) | HNR, 5 % peggiore (dB) | buchi (%) | consonanti (dB) | colore in mono (dB) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **ZYGOTE STEREO 0.2.0**, naturale | 0 | 9,0 | 5,8 | 8,7 | 8,3 | 9,3 | 0,85 | 0,13 | −0,6 | 0,15 | −6,5 | 1,3 |
-| **ZYGOTE STEREO 0.2.0**, stretto | 0 | 9,3 | 2,5 | 5,1 | 5,1 | 4,8 | 0,93 | 0,02 | −0,4 | 0,09 | −7,2 | 1,8 |
-| ZYGOTE STEREO 0.1.0, naturale | 0 | 12,2 | 1,7 | 5,6 | 2,2 | 1,2 | 0,96 | 0,40 | −1,0 | 0,38 | −4,7 | 1,4 |
-| ZYGOTE STEREO 0.1.0, stretto | 0 | 11,5 | 1,8 | 4,1 | 1,7 | 1,2 | 0,98 | 0,68 | −2,6 | 0,26 | −5,8 | 1,7 |
-| Prodotto A (doubler vocale), default | 3200 | 24,6 | 3,5 | 3,5 | 3,4 | 2,6 | 0,97 | 0,03 | −0,1 | 0,01 | −0,1 | 2,4 |
-| Prodotto A (doubler vocale), naturale | 3200 | 25,3 | 20,6 | 19,8 | 16,4 | 14,1 | 0,63 | 0,65 | −2,0 | 1,40 | 0,5 | 2,1 |
-| Prodotto B (modulo voci di una suite), default | 0 | 38,3 | 0,0 | 0,0 | 0,0 | 0,0 | 1,00 | 0,00 | 0,0 | 0,00 | 0,0 | 0,0 |
-| Prodotto B (modulo voci di una suite), naturale | 0 | 41,1 | 13,9 | 34,2 | 41,8 | 22,0 | 0,84 | 2,10 | −4,9 | 0,37 | 0,1 | 2,5 |
-| Prodotto C (generatore di armonie), default | 1280 | 66,1 | 11,7 | 9,3 | 11,0 | 24,6 | 0,61 | 0,12 | 0,0 | 0,65 | 0,2 | 1,9 |
-| Prodotto C (generatore di armonie), naturale | 1280 | 62,4 | 12,8 | 9,1 | 9,9 | 20,5 | 0,67 | 0,12 | −0,1 | 0,65 | 0,2 | 1,9 |
+| | latenza (camp.) | CPU (ms/s) | tempo nota→nota (ms) | scarto per nota, DS (cents) | nota→nota (cents) | attacco (cents) | vibrato uguale | frame ruvidi (%) | HNR, 5 % peggiore (dB) | livello, DS (dB) | buchi (%) | consonanti (dB) | colore in mono (dB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **ZYGOTE STEREO 0.3.0**, naturale | 0 | 8,8 | 5,9 | 11,9 | 13,1 | 20,7 | 0,65 | 0,13 | −0,5 | 0,23 | 0,10 | −5,6 | 0,9 |
+| **ZYGOTE STEREO 0.3.0**, stretto | 0 | 9,2 | 2,6 | 7,3 | 8,3 | 12,0 | 0,89 | 0,04 | −0,2 | 0,13 | 0,01 | −6,2 | 1,4 |
+| ZYGOTE STEREO 0.2.0, naturale | 0 | 9,0 | 5,8 | 8,8 | 8,9 | 9,1 | 0,84 | 0,09 | −0,6 | 0,27 | 0,19 | −5,7 | 1,2 |
+| ZYGOTE STEREO 0.2.0, stretto | 0 | 9,7 | 2,5 | 5,2 | 5,1 | 5,0 | 0,93 | 0,01 | −0,4 | 0,18 | 0,10 | −6,2 | 1,6 |
+| ZYGOTE STEREO 0.1.0, naturale | 0 | 11,8 | 2,0 | 5,5 | 2,2 | 1,2 | 0,97 | 0,47 | −1,2 | 0,25 | 0,33 | −3,9 | 1,5 |
+| ZYGOTE STEREO 0.1.0, stretto | 0 | 11,4 | 1,9 | 3,8 | 1,6 | 1,1 | 0,98 | 0,75 | −2,5 | 0,24 | 0,30 | −4,9 | 1,5 |
+| Prodotto A (doubler vocale), default | 3200 | 24,7 | 3,3 | 3,6 | 3,4 | 2,7 | 0,97 | 0,20 | −0,1 | 0,06 | 0,00 | −0,1 | 2,4 |
+| Prodotto A (doubler vocale), naturale | 3200 | 24,8 | 19,6 | 19,0 | 16,9 | 14,7 | 0,64 | 0,90 | −2,2 | 0,74 | 1,21 | 1,3 | 1,9 |
+| Prodotto B (modulo voci di una suite), default | 0 | 37,5 | 0,0 | 0,0 | 0,0 | 0,0 | 1,00 | 0,00 | 0,0 | 0,00 | 0,00 | 0,0 | 0,0 |
+| Prodotto B (modulo voci di una suite), naturale | 0 | 40,2 | 13,4 | 33,1 | 41,1 | 22,9 | 0,85 | 2,16 | −4,7 | 0,32 | 0,34 | 0,5 | 2,4 |
+| Prodotto C (generatore di armonie), default | 1280 | 65,8 | 11,5 | 9,0 | 10,4 | 23,3 | 0,64 | 0,22 | −0,1 | 0,54 | 0,69 | 0,7 | 1,9 |
+| Prodotto C (generatore di armonie), naturale | 1280 | 63,1 | 12,2 | 9,4 | 9,7 | 19,7 | 0,70 | 0,15 | −0,1 | 0,54 | 0,66 | 0,6 | 2,0 |
 
 Il prodotto B di default produce una copia identica alla guida. Il prodotto D è un ensemble (4 voci insieme, non separabili):
-latenza 52 campioni, CPU 16,6 ms/s, frame ruvidi 24 %; non è confrontabile sulle altre misure.
+latenza 52 campioni, CPU 18,8 ms/s, frame ruvidi 27 %; non è confrontabile sulle altre misure.
 
-## Dalla 0.1.0 alla 0.2.0 (stile naturale)
+## Dalla 0.2.0 alla 0.3.0 (stile naturale), voce per voce
 
-- scarto d'altezza nota→nota: 8 voci su 8 (verifica), 16 su 16 (sviluppo);
-- attacco proprio: 8 voci su 8 (verifica), 16 su 16 (sviluppo);
-- tempo nota→nota: 7 voci su 8 (verifica), 15 su 16 (sviluppo);
-- vibrato meno uguale alla guida: 8 voci su 8 (verifica), 15 su 16 (sviluppo);
-- meno frame ruvidi: 7 voci su 8 (verifica), 15 su 16 (sviluppo);
-- consonanti più basse: 8 voci su 8 (verifica), 12 su 14 (sviluppo);
+- vibrato meno uguale alla guida: 16 voci su 16 (verifica), 24 su 24 (le altre);
+- livello più uniforme: 13 voci su 16 (verifica), 17 su 24 (le altre);
+- meno buchi: 14 voci su 16 (verifica), 22 su 24 (le altre);
+- scarto d'altezza nota→nota più grande: 15 voci su 16 (verifica), 18 su 24 (le altre);
+- attacco più proprio: 16 voci su 16 (verifica), 23 su 24 (le altre);
+- meno frame ruvidi: 6 voci su 16 (verifica), 17 su 24 (le altre);
 
 ## Take vere, per riferimento
 
@@ -79,17 +82,27 @@ piccoli e tollerati fino a circa 14 cents
 - **Latenza.** Zero per ZYGOTE STEREO e per il prodotto B; A e C ritardano tutta la traccia (67 e 27 ms a 48 kHz).
 - **CPU.** La più bassa del gruppo: da 2,5 a 7 volte meno degli altri tre. È tempo di CPU del thread, misurato con la
   macchina occupata da altri lavori: vale il confronto tra le righe, non il valore assoluto.
-- **Pulizia.** Sulle voci di verifica il motore 0.2 è quello con meno frame ruvidi, insieme alla copia identica di B. L'HNR
-  peggiore è migliore di quello di A e B in posizione *naturale*; C e A di default fanno un po' meglio.
-- **Esecuzione.** Ogni nota ha altezza, attacco, tempo e vibrato propri, con zero latenza. A e B, in posizione *naturale*,
-  variano di più (17–31 cents di scarto) e pagano con più ruvidità; A di default è quasi una copia.
+- **Vibrato.** Era il punto debole della 0.2: il doppio restava legato a quello della guida. Il motore 0.3 toglie dal doppio
+  quasi tutto il movimento della guida (vibrato, tremolio, piccoli scivolamenti) e ne mette uno suo della stessa ampiezza. Ora
+  sta dove stanno A e C in posizione *naturale*, e più lontano di B.
+- **Livello.** Più uniforme di prima e, tra i doppi con la variazione accesa, il più uniforme di tutti, con meno buchi. Il
+  passa-alto dei doppi toglieva la fondamentale alle note basse, e con lei fino a 3 dB: ora vengono recuperati.
+- **Esecuzione.** Ogni nota ha altezza, attacco, tempo e vibrato propri. A e B, in posizione *naturale*, spostano le note di più
+  (A 17, B 36 cents di scarto) e pagano con più ruvidità; A di default è quasi una copia.
+- **Pulizia.** I frame ruvidi sono un poco più della 0.2 (il doppio si muove di più dentro le note) e restano meno di quelli
+  di A, B e C in posizione *naturale* sulle voci di verifica.
 - **Consonanti.** Nessun altro prodotto le abbassa nel doppio.
-- **Dove gli altri fanno meglio.** A di default ha il livello più uniforme e nessun buco (0,1–0,3 % per ZYGOTE STEREO, in parte
-  voluti: sono le consonanti abbassate); in posizione *naturale* A e C staccano di più il vibrato dalla guida. ZYGOTE
-  STEREO limita la differenza di vibrato a 40 cents, perché oltre lo spostatore muoverebbe le formanti in modo udibile.
+- **Dove gli altri fanno meglio.** A di default ha il livello più uniforme di tutti e nessun buco: è quasi una copia. A in
+  posizione *naturale* stacca il vibrato quanto noi e varia di più il tempo.
 
 ## Strumenti (ZVDA)
 
-`benchmarks/instrument_doubles.py`: il doubler per strumenti, motore 0.1 contro 0.2, su chitarra, piano elettrico, archi
-e voce, detune −7 e +14 cents. Frame che non somigliano più alla sorgente (correlazione sotto 0,9): da 2,9 a 1,3 %;
-frame con un buco oltre 1,5 dB: da 0,53 a 0,21 %. Nessun materiale peggiora.
+`benchmarks/instrument_doubles.py`: il doubler per strumenti su chitarra, piano elettrico, archi e voce, detune −7 e
++14 cents. Frame che non somigliano più alla sorgente (correlazione sotto 0,9): 2,9 % con il motore 0.1, 1,3 % con 0.2 e
+0.3; frame con un buco oltre 1,5 dB: 0,53 e 0,21 %. Il motore 0.3 usa le stesse giunzioni dello 0.2; cambia la modulazione, che
+ora raggiunge la profondità scelta a ogni velocità ([`doubler.md`](../dsp/doubler.md)).
+
+## Doppi che spariscono in mono
+
+*Vanish* al 100 %: ogni voce suona in polarità opposta a sinistra e a destra. Il fold-down è la guida da sola (errore sotto
+2·10⁻⁸ con 1, 2 e 5 voci, in entrambi i doubler), senza filtro a pettine; il livello stereo dei doppi resta entro 0,2 dB.

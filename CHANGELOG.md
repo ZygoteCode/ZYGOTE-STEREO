@@ -2,6 +2,73 @@
 
 All notable changes to ZYGOTE STEREO. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-23
+
+A second engine beside the first. What changes the sound of an existing control belongs to *Engine 0.3*; sessions and presets
+saved by 0.1.0 and 0.2.0 open with the engine they were made with and render identically, sample for sample. Everything new is off
+or neutral until you use it. Latency is still zero, unless one of three look-ahead stages is switched on.
+
+### Added
+- **LOOKAHEAD page**, with the latency of what is on. The host is told, and the dry signal, the bypassed signal and parallel doubles
+  stay aligned.
+  - **Linear Phase** crossovers for the bands and for the bass mono: the same bands without any phase rotation (48 ms each).
+  - **Center Extract**: what both channels have in common, against everything else, each with its own level (21 ms; 11 ms in Eco and
+    Low Latency). Signal to error 6.6 dB on test mixes, against 1.7 dB for the plain mid. With equal levels the output is the input.
+  - **Limiter**: true peak held under the ceiling, one gain for both channels (2 ms). Bit-transparent below the ceiling.
+- **Vanish**, on both doublers: at 100 % the doubles leave the mono fold-down entirely. In mono only the lead is left, with no comb
+  filtering.
+- **Phase Align** (REPAIR): the delay, the polarity and up to four all-pass rotations between two microphones, or a DI and its
+  amplifier, found by matching pursuit and undone. The spectrum of each channel does not change; unrelated channels are left alone.
+- **Guard per Band**: the integrity guard in six bands. A loss of mono in one range narrows that range and nothing else.
+- **Bass Mono Slope**: 12, 24 or 48 dB per octave.
+- **Phone** and **Club** in the MONITOR list: a small mono loudspeaker without bass, and a system with one subwoofer signal.
+- **Matched Bypass**: the bypassed signal plays as loud as the processed one.
+- 14 factory presets (229 in all): vanishing doubles, *Lead Lift*, *Lead Tuck*, *Center Removed*, *Two Microphones Aligned*, *Club Low
+  End* and others.
+
+### Changed (Engine 0.3)
+- **Decorrelate and Spectral** use a new decorrelator, found by numerical search. Its own delay is look-ahead for a gate that shuts
+  before an attack gets in: the attack is not smeared at all. Less colour, same width, exact mono fold-down as before.
+- **Crossovers slide into place** instead of being crossfaded: switching the multiband on, or moving a crossover, no longer leaves a
+  notch. Eight bands cost a fifth of the CPU.
+- **Voice Doubler**: each double leaves the lead's own movement (vibrato, jitter, small slides) behind and moves by itself, and it no
+  longer drops back on low notes, where its high-pass removes the fundamental.
+- **Doubler**: the modulation reaches its depth at any rate (30 cents at 0.01 Hz used to be cut).
+- **Shaper**: focus and tilt draw the same curves with no phase shift between mid and side (up to 39 degrees before).
+- **Mix**: the dry signal gets the phase of the crossovers in the path. At 50 % the sum had notches of up to 22 dB; now it is flat
+  within 0.1 dB.
+- **Auto Gain** matches loudness (BS.1770 weighting, both channels) instead of the power of the mono fold-down.
+- **Motion**: random shapes with a phase offset, loops and jumps of the song position move the gain without steps; a passage always
+  moves the same way.
+- **ASCE** and the detections work at fixed times: their result no longer depends on the host's buffer size.
+
+### Fixed (every engine)
+- **The audio thread could stop for ever** when the input grew without end, as in a runaway feedback loop (0.2.0).
+- Changing Routing, Quality or the engine while audio plays let a step into the delay lines, heard 2 to 90 ms later.
+- The label of the selected page was hard to read.
+
+### Performance
+- The engine at rest costs a quarter of what it did, with the same samples; eight bands a fifth (Engine 0.3).
+
+### Measured
+- 428 sessions saved by the released plug-ins (213 of 0.1.0, 215 of 0.2.0) open in 0.3.0 and render the same audio, sample for sample.
+- Against the installed imagers (`docs/benchmarks/COMPETITIVE.md`, names kept private), a mono source widened to the same width:
+  the side is out of the way of an attack at once (7 ms for the only other product that can do it; 5 ms in 0.2.0), each channel is
+  coloured less (3.5 dB at most, against 6.6; 5.0 in 0.2.0), and it takes less CPU (3.9 ms per second of audio, against 5.6; 6.9 with
+  Engine 0.2).
+- Against four installed vocal doublers, on 16 singers never used before (`docs/benchmarks/DOUBLERS.md`): the double's vibrato follows
+  the lead's less (correlation 0.87 before, 0.70 now; 0.66 to 0.89 for the others with their variation on), with half the level dips
+  of 0.2.0 and the steadiest level among the doubles that vary; zero latency and the lowest CPU, as before.
+
+### Known limitations
+- No blind listening tests yet. Not tried in a DAW or with a VST3 validator for this release: the checks run in the project's own
+  offline host.
+- Centre extraction is a partial separation, not a stem separator.
+- The look-ahead stages work in bursts. With everything on at 192 kHz use a buffer of 1024 samples or more; up to 96 kHz, 256 is
+  enough (`docs/benchmarks/CPU.md`).
+- Rough frames of a natural voice double: 0.35 % (0.20 % in 0.2.0), still fewer than the other products with their variation on.
+- A preset saved by 0.3.0 is refused by earlier versions.
+
 ## [0.2.0] - 2026-12-22
 
 The doublers, compared with the vocal doublers installed on the development machine and with real second takes, and

@@ -38,7 +38,8 @@ VST3 installation (Windows 10/11 x64)
    category Fx | Spatial. Layouts: stereo -> stereo, mono -> stereo, mono -> mono.
 
 Notes
-- Zero latency in every mode of this version.
+- Zero latency, unless a look-ahead stage is switched on (LOOKAHEAD page); the host is told how much.
+- Sessions and presets saved by earlier versions open with the engine they were made with.
 - The binaries are not code-signed. No Visual C++ redistributable is required.
 - Licence: GNU Affero General Public License v3.0 (LICENSE). The complete corresponding source code
   is available at https://github.com/ZygoteCode/ZYGOTE-STEREO (tag v$version).

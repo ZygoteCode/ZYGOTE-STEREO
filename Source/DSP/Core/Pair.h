@@ -20,6 +20,9 @@ struct Pair
     explicit Pair (double both) noexcept : v (_mm_set1_pd (both)) {}
     [[nodiscard]] double first() const noexcept { return _mm_cvtsd_f64 (v); }
     [[nodiscard]] double second() const noexcept { return _mm_cvtsd_f64 (_mm_unpackhi_pd (v, v)); }
+    /** Two neighbours in memory, at any address. */
+    [[nodiscard]] static Pair load (const double* p) noexcept { return _mm_loadu_pd (p); }
+    void store (double* p) const noexcept { _mm_storeu_pd (p, v); }
     friend Pair operator+ (Pair a, Pair b) noexcept { return _mm_add_pd (a.v, b.v); }
     friend Pair operator- (Pair a, Pair b) noexcept { return _mm_sub_pd (a.v, b.v); }
     friend Pair operator* (Pair a, Pair b) noexcept { return _mm_mul_pd (a.v, b.v); }
@@ -30,6 +33,12 @@ struct Pair
     explicit Pair (double both) noexcept : a (both), b (both) {}
     [[nodiscard]] double first() const noexcept { return a; }
     [[nodiscard]] double second() const noexcept { return b; }
+    [[nodiscard]] static Pair load (const double* p) noexcept { return { p[0], p[1] }; }
+    void store (double* p) const noexcept
+    {
+        p[0] = a;
+        p[1] = b;
+    }
     friend Pair operator+ (Pair x, Pair y) noexcept { return { x.a + y.a, x.b + y.b }; }
     friend Pair operator- (Pair x, Pair y) noexcept { return { x.a - y.a, x.b - y.b }; }
     friend Pair operator* (Pair x, Pair y) noexcept { return { x.a * y.a, x.b * y.b }; }

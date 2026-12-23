@@ -30,6 +30,48 @@ L, R → M = (L+R)/√2, S = (L−R)/√2
 
 Ogni guadagno segue una rampa lineare di 20 ms; il ritardo Haas una rampa di 50 ms.
 
+## 0. Motore 0.3 e motore 0.2
+
+Il parametro `Engine` (pagina GLOBAL) sceglie quale versione suona. Ciò che è stato salvato con la 0.1 o la 0.2 si apre con il
+motore 0.2, descritto nelle sezioni seguenti, e suona campione per campione come allora. Il motore 0.3 cambia due parti.
+
+**Crossover che entrano scivolando** ([`BandTree.h`](../../Source/DSP/Core/BandTree.h)). Stesse bande, stesse pendenze. Il motore 0.2
+accendeva il multibanda con una dissolvenza tra il segnale diretto e la somma delle bande: a ogni crossover i due sono in
+controfase, e a metà strada la frequenza di taglio spariva. Qui uno split nuovo entra in cima allo spettro, dove il suo
+passa-tutto è trasparente, e scende al suo posto (90 ottave al secondo: 20 kHz → 100 Hz in 85 ms); chi esce fa la strada
+inversa; un crossover spostato scivola. Durante tutto il percorso il livello di una sinusoide su un crossover resta entro
+±0,7 dB. Un solo passa-tutto per split, invece di uno per split e per banda, e mid e side calcolati insieme (SSE2): con 8 bande
+costa un quinto. In alternativa le bande possono essere a fase lineare: [`linear_phase.md`](linear_phase.md).
+
+**Un altro decorrelatore** ([`Diffuser.h`](../../Source/DSP/StereoImager/Diffuser.h)) per *Decorrelate* e *Spectral*:
+
+```
+x → low shelf → cancello → ritardo puro → 8 o 12 passa-tutto del secondo ordine → × guadagno
+```
+
+- Le costanti (ritardo, shelf, frequenza e Q di ogni sezione) vengono da una ricerca numerica che minimizza il colore di ogni
+  canale: scarto massimo su un sesto d'ottava più increspatura attraverso filtri larghi un ERB, con il decadimento di ogni
+  banda non più lungo di quello della 0.2. Un breve ritardo puro fa sopra 3 kHz ciò che facevano 12 sezioni: il suo pettine è
+  più fine dei filtri dell'orecchio.
+- **Il ritardo è look-ahead.** La copia è comunque in ritardo di 2–3 ms: il cancello guarda il mid mentre entra e si chiude
+  all'ingresso della catena prima che l'attacco ci arrivi. L'attacco non viene sbavato affatto; ciò che già risuona continua.
+  `Transient Guard` è la profondità: 30 dB al 50 %, 60 dB al 100 %. Si riapre dopo circa 10 ms, per il corpo del suono.
+- Due disegni: corto (*Eco*, *Low Latency*: 2,0 ms, 8 sezioni) e denso (*Balanced* e oltre: 3,3 ms, 12 sezioni). Le sezioni
+  lavorano in catena di montaggio, due alla volta: quello denso costa quasi quanto quello corto, e l'allargamento intero il 40 %
+  in meno del motore 0.2.
+- A parità di `Width` la larghezza è quella della 0.2 (entro 1 dB), e il fold-down mono resta esatto.
+
+| Sorgente mono allargata a S/M −6 dB | Motore 0.2 | **Motore 0.3** | 0.3, *Low Latency* |
+|---|---|---|---|
+| colorazione massima di un canale (1/6 d'ottava) | 5,0 dB | **3,5 dB** | 4,9 dB |
+| colorazione attraverso filtri larghi come l'orecchio, efficace | 1,4 dB | **0,6 dB** | 1,3 dB |
+| la stessa, sopra 1 kHz | 1,0 dB | **0,1 dB** | 0,2 dB |
+| il side resta entro 30 dB da un attacco per (guardia 50 %) | 5 ms | **0 ms** | 0 ms |
+| energia del side nei 30 ms dopo un attacco, contro il centro | −9,3 dB | **−32,8 dB** | −32,5 dB |
+
+Con la guardia a zero la copia densa resta vicina all'attacco per 10 ms, quella corta per 6: è il caso in cui conviene *Low
+Latency*. Confronto con altri prodotti: [`COMPETITIVE.md`](../benchmarks/COMPETITIVE.md).
+
 ## 1. Multibanda
 
 - **Bande.** L'interfaccia offre 1, 2, 3, 4, 6 o 8 bande. Mid e side passano per lo stesso albero di crossover
@@ -163,6 +205,8 @@ Il parametro `Quality` (escluso dai preset) agisce su imager e doubler; tutti i 
 | High | 28 | Lagrange 5 |
 | Ultra | 32 | Lagrange 7 |
 
+Con il motore 0.3 le sezioni sono 8 in *Eco* e *Low Latency* e 12 negli altri modi.
+
 *Low Latency* e *Balanced* hanno le stesse impostazioni. Il cambio di qualità riprogetta i decorrelatori nel thread
 audio, senza allocazioni, e ne azzera lo stato.
 
@@ -228,9 +272,9 @@ usano −24…+12 e −30…+12 (DSP fino a −60) dB.
   canale destro; il ritorno vale circa +372 cents.
 - **Haas e mono.** Il fold-down ha un filtro a pettine; il modo non è compatibile con il mono e il codice lo dichiara.
 - **Colorazione per canale.** Nelle strategie decorrelanti ogni canale vale `M ± D`: la somma mono è esatta, i singoli
-  canali hanno una risposta che dipende dalla fase del decorrelatore; questa colorazione non è misurata né
-  dichiarata.
-- **Commutazioni.** La dissolvenza di attivazione del multibanda (20 ms) somma percorso diretto e percorso diviso: a
+  canali hanno una risposta che dipende dalla fase del decorrelatore. È misurata nella sezione 0 e in
+  [`COMPETITIVE.md`](../benchmarks/COMPETITIVE.md): ridotta, non eliminata.
+- **Commutazioni (motore 0.2).** La dissolvenza di attivazione del multibanda (20 ms) somma percorso diretto e percorso diviso: a
   metà dissolvenza c'è un minimo alle frequenze di crossover ([`CONVENTIONS.md`](../mathematics/CONVENTIONS.md) §7.5).
   Il cambio di qualità azzera lo stato dei decorrelatori.
 - **Controlli lineari.** `Width` è lineare da 0 a 200 % e il bilanciamento è lineare, non a potenza costante.
@@ -267,7 +311,8 @@ Differenze tra ricerca e codice:
   increspatura mono misurata (regola D1), e decorrelatori con durata effettiva di 10–30 ms e inviluppo decrescente
   (regola D5); il codice ha solo la forma "M ± D" con sezioni passa-tutto brevi, senza linee di ritardo;
 - la ricerca chiede di pubblicare per ogni impostazione ICC per banda, increspatura mono, colorazione per canale e
-  sbavatura dei transienti (regola D6; `stereo_imagers.md`, sezione 22, riga 2): non sono misurate;
+  sbavatura dei transienti (regola D6; `stereo_imagers.md`, sezione 22, riga 2): colorazione e sbavatura sono pubblicate per i
+  modi principali, non per ogni impostazione;
 - la ricerca suggerisce una mappatura del controllo fine vicino a ICC = 1 (regola R5); `Width` è lineare;
 - la ricerca colloca l'uso "doubling/Haas" tra 10 e 40 ms e segnala l'eco possibile sui transitori (R8): il ritardo
   Haas del codice arriva a 30 ms;

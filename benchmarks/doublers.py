@@ -6,7 +6,7 @@ measured against the lead; then both are mixed at the same level for every produ
 measures and their reasons: docs/benchmarks/DOUBLERS.md. Product definitions and results with names stay in
 benchmarks/private/ (not published). The singing (VocalSet, vocadito: CC BY 4.0) is read from a local copy.
 
-Usage: python benchmarks/doublers.py [--set dev|held] [--only key,key] [--ours label=path.vst3 ...] [--no-render]
+Usage: python benchmarks/doublers.py [--set dev|dev2|held|held3] [--only key,key] [--ours label=path.vst3 ...] [--no-render]
 """
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ SECONDS = 12.0
 NEAR = 4   # frames of 5 ms on either side in which the lead is looked at (levels, periodicity)
 
 # No singer appears in two sets. "dev" was used while working. "dev2" was the first confirmation set: its results led
-# to one more fix (breath control on the tails of notes), so it counts as development too. "held" is used once, to
-# confirm the released version.
+# to one more fix (breath control on the tails of notes), so it counts as development too. "held" confirmed version
+# 0.2.0, "held3" version 0.3.0: each used once, after the work was done.
 VOICES = {
     "dev": {"f1_row_s": (VS / "female1/excerpts/straight/f1_row_straight.wav", 0.5), "f4_caro_v": (VS / "female4/excerpts/vibrato/f4_caro_vibrato.wav", 1.0),
             "m2_row_v": (VS / "male2/excerpts/vibrato/m2_row_vibrato.wav", 0.5), "m5_dona_s": (VS / "male5/excerpts/straight/m5_dona_straight.wav", 1.0),
@@ -47,6 +47,13 @@ VOICES = {
              "m1_dona_v": (VS / "male1/excerpts/vibrato/m1_dona_vibrato.wav", 1.0), "m9_row_v": (VS / "male9/excerpts/vibrato/m9_row_vibrato.wav", 0.5),
              "vd4_ca": (VD / "vocadito_4.wav", 1.0), "vd12_en": (VD / "vocadito_12.wav", 1.0), "vd23_fr": (VD / "vocadito_23.wav", 1.0),
              "vd33_en": (VD / "vocadito_33.wav", 1.0)},
+    "held3": {"f3_caro_v": (VS / "female3/excerpts/vibrato/f3_caro_vibrato.wav", 1.0), "f5_row_s": (VS / "female5/excerpts/straight/f5_row_straight.wav", 0.5),
+              "f9_dona_v": (VS / "female9/excerpts/vibrato/f9_dona_vibrato.wav", 1.0), "m3_row_v": (VS / "male3/excerpts/vibrato/m3_row_vibrato.wav", 0.5),
+              "m4_caro_s": (VS / "male4/excerpts/straight/m4_caro_straight.wav", 1.0), "m6_dona_v": (VS / "male6/excerpts/vibrato/m6_dona_vibrato.wav", 1.0),
+              "m8_row_v": (VS / "male8/excerpts/vibrato/m8_row_vibrato.wav", 0.5), "m11_caro_v": (VS / "male11/excerpts/vibrato/m11_caro_vibrato.wav", 1.0),
+              "vd1_tl": (VD / "vocadito_1.wav", 1.0), "vd5_ca": (VD / "vocadito_5.wav", 1.0), "vd7_tl": (VD / "vocadito_7.wav", 1.0),
+              "vd13_fr": (VD / "vocadito_13.wav", 1.0), "vd18_en": (VD / "vocadito_18.wav", 1.0), "vd21_en": (VD / "vocadito_21.wav", 1.0),
+              "vd24_fr": (VD / "vocadito_24.wav", 1.0), "vd34_en": (VD / "vocadito_34.wav", 1.0)},
 }
 
 OURS = {"Voice Doubler On": 1.0, "Voice Doubler Voices": 0.0, "Voice Doubler Mix": 1.0, "Voice Doubler Spread": 0.0}
@@ -328,7 +335,9 @@ def main():
         for ms, rs in zip(chunks, ex.map(analyse_voice, [[(str(files[m["voice"]]), m["wet"], *flags[m["key"]]) for m in ms] for ms in chunks])):
             for m, r in zip(ms, rs):
                 m.update(r)
-    (PRIVATE / f"doublers_{a.set}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    results = PRIVATE / f"doublers_{a.set}.json"
+    kept = [m for m in json.loads(results.read_text(encoding="utf-8")) if m["key"] not in {x["key"] for x in meta}] if results.exists() else []
+    results.write_text(json.dumps(meta + kept, indent=1), encoding="utf-8")   # the products not run this time stay
     print(f"{'product / setting':24s}" + "".join(f"{c[1]:>7s}" for c in COLUMNS))
     for key in dict.fromkeys(m["key"] for m in meta):
         for s in dict.fromkeys(m["setting"] for m in meta if m["key"] == key):

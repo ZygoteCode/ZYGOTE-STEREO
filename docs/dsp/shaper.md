@@ -51,6 +51,25 @@ Dettagli:
 - **Posizione.** Il mid viene panpottato a potenza costante con guadagno unitario al centro (`gL = gR = 1` per
   `p = 0`), mentre il side resta dov'è: la larghezza attorno al nuovo centro si conserva.
 
+## Motore 0.3: le stesse curve, nessuno sfasamento
+
+Codice: [`PhaseMatchedShelving.h`](../../Source/DSP/StereoShaper/PhaseMatchedShelving.h). Un equalizzatore mid/side vuole che il
+rapporto `M/S` abbia un modulo e nessuna fase. Due filtri a fase minima non possono darlo: la fase di ciascuno segue dal suo
+modulo, e il rapporto ruota (29° con il focus al massimo, 39° con 12 dB d'inclinazione): l'immagine che si voleva modellare si
+sfoca. Ma gli zeri possono stare anche dall'altra parte. Se `B = N/D` è un filtro a fase minima e `N~`, `D~` i suoi polinomi con gli
+zeri riflessi (stesso modulo):
+
+```
+M = N~/D,   S = D~/N       |M| = |B|,  |S| = 1/|B|,   M/S = (N·N~)/(D·D~)  reale e positivo a ogni frequenza
+```
+
+Mid e side condividono la fase di un passa-tutto e nient'altro, a latenza zero. Il focus è una campana per ciascuno,
+l'inclinazione due sezioni del primo ordine sul side e un passa-tutto del primo ordine sul mid.
+
+Misura (`Shaper 0.3: the curves of 0.2, and no phase between mid and side`): le stesse curve della 0.2 entro 0,05 dB, sfasamento
+sotto 0,1°. Le sezioni sono a variabili di stato, quindi il passa-tutto comune può entrare scivolando dalla cima dello spettro
+mentre si ascolta. La linea della profondità, riaccesa, riparte vuota e senza gradini.
+
 ## Effetti sul fold-down mono
 
 | Funzione | Fold-down `(L+R)/2` |
@@ -78,12 +97,12 @@ Dettagli:
 
 ## Limiti noti
 
-- Focus e inclinazione sono filtri a fase minima diversi su `M` e `S`: introducono uno sfasamento tra mid e side
+- Motore 0.2: focus e inclinazione sono filtri a fase minima diversi su `M` e `S`: introducono uno sfasamento tra mid e side
   vicino a 2,5 kHz e attorno a 1 kHz. La ricerca segnala che un EQ a fase minima su `S` altera l'immagine anche se il
   mono non cambia (phasiness) e raccomanda shuffler ed equalizzazione spaziale con fase compensata o lineare
   ([research/scientific_papers/decorrelation_ms_fractional_delay.md](../../research/scientific_papers/decorrelation_ms_fractional_delay.md),
   sezione 4.3 limite 3, regola MS2; [research/competitors/stereo_imagers.md](../../research/competitors/stereo_imagers.md),
-  principio 4 della sezione 21): il codice non applica compensazione.
+  principio 4 della sezione 21). Il motore 0.3 lo elimina.
 - La profondità è un motivo fisso di quattro riflessioni a segni alternati: non è un modello di sala né una scena
   3D, e non è stata validata con test d'ascolto.
 - La posizione abbassa di 3 dB il mid nel fold-down mono agli estremi.

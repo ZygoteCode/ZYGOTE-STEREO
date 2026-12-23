@@ -19,7 +19,7 @@ i meter, il rapporto d'integrità (SIR), i suggerimenti di ASCE in modo *Assist*
 |---|---|
 | `analyzerIn`, `loudIn` | ingresso dopo guadagno d'ingresso, decodifica M/S e scambio dei canali; prima dei moduli |
 | `analyzerOut`, `loudOut`, `truePeak` | uscita dopo guadagno d'uscita e limitatore di sicurezza; prima di monitor, codifica M/S d'uscita e bypass |
-| `defects` (SDDE) | aggiornato una volta per blocco con le statistiche d'ingresso e d'uscita |
+| `defects` (SDDE) | aggiornato con le statistiche d'ingresso e d'uscita: ogni 10 ms di audio con il motore 0.3, una volta per blocco con il motore 0.2 |
 
 Le misure girano sempre, anche in bypass e con qualunque modo di monitor. L'ingresso è misurato dopo il guadagno
 d'ingresso e l'uscita dopo il guadagno d'uscita (e l'eventuale auto gain): il confronto dei livelli include questi
@@ -98,7 +98,8 @@ banda (sotto 150 Hz). Se il livello lento d'ingresso non supera −60 dB, tutte 
 
 `R_b` è il rapporto mono della banda in dB (`monoRatioDb`), `W` la larghezza S/M in dB, `L` il livello.
 
-**Confidenza e isteresi.** A ogni aggiornamento (una volta per blocco audio, con `dt` = durata del blocco):
+**Confidenza e isteresi.** A ogni aggiornamento (motore 0.3: ogni 10 ms, con `e^(−dt/48 ms)` al posto di 0,8; motore 0.2: una volta per
+blocco audio, con `dt` = durata del blocco):
 
 ```
 confidenza ← c + 0,8·(confidenza − c)
@@ -176,7 +177,7 @@ parametro del motore ([`engine.md`](engine.md)).
 - Loudness: 6 biquad per istanza per campione (due istanze); ogni 100 ms una media su 30 valori e, per l'integrato,
   una scansione dell'istogramma da 1000 classi.
 - True peak: 3 interpolatori da 12 coefficienti per canale per campione (72 moltiplicazioni).
-- SDDE: una volta per blocco.
+- SDDE: ogni 10 ms (motore 0.3) o una volta per blocco (motore 0.2).
 - Memoria fissa allocata in `prepare()` o negli oggetti stessi (istogrammi a dimensione fissa).
 
 ## Verifiche automatiche
@@ -192,7 +193,7 @@ parametro del motore ([`engine.md`](engine.md)).
 
 ## Limiti noti
 
-- **Smoothing della confidenza dipendente dal blocco.** Il fattore 0,8 è applicato a ogni chiamata, una per blocco:
+- **Smoothing della confidenza dipendente dal blocco (motore 0.2; risolto nel motore 0.3).** Il fattore 0,8 è applicato a ogni chiamata, una per blocco:
   la costante di tempo vale circa `N/(0,223·fs)` per blocchi di `N` campioni (circa 48 ms con 512 campioni a
   48 kHz, 191 ms con 2048). I tempi di isteresi (1 s) sono invece in secondi. L'uscita audio non dipende dalla
   dimensione del blocco (test `Output does not depend on the block size`), le rilevazioni sì, in questa misura.

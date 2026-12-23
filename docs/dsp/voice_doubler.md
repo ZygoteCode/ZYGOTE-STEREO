@@ -1,7 +1,7 @@
 # ZYGOTE VOICE DOUBLER (ZVPI, Vocal Performance Independence)
 
 Codice: [`Source/DSP/VoiceDoubler/VocalPerformer.h`](../../Source/DSP/VoiceDoubler/VocalPerformer.h) e
-[`.cpp`](../../Source/DSP/VoiceDoubler/VocalPerformer.cpp) (motore 0.2),
+[`.cpp`](../../Source/DSP/VoiceDoubler/VocalPerformer.cpp) (motori 0.2 e 0.3),
 [`Source/DSP/Core/PitchTracker.h`](../../Source/DSP/Core/PitchTracker.h),
 [`Source/DSP/Doubler/SyncTap.h`](../../Source/DSP/Doubler/SyncTap.h),
 [`SourceEq.h`](../../Source/DSP/Doubler/SourceEq.h). Il motore della versione 0.1 è descritto a parte in
@@ -149,14 +149,42 @@ standard), vibrato come profondità minima e fase massima, `beatHz` tetto dei ba
 *Artificial Double Tracking* imita una macchina a nastro, non un cantante: niente variazione per nota, vibrato della
 guida. Ritardi sotto 10 ms sono riflessi sopra il limite: sotto, una copia suona come un pettine.
 
+## 7. Motore 0.3: un movimento proprio, un livello uniforme
+
+Il confronto con gli altri doubler aveva lasciato due punti deboli alla 0.2: il vibrato del doppio seguiva ancora quello della guida
+(correlazione 0,85, contro 0,6–0,7 dei due migliori), e il livello aveva qualche buco.
+
+**Movimento.** Il motore 0.2 correggeva il solo vibrato, entro 40 cents. Ma dentro una nota la guida fa altro ancora: tremolio, piccoli
+scivolamenti, un vibrato irregolare che il passa-banda a 5,6 Hz non vede. Il motore 0.3 misura tutto ciò che è più rapido di circa
+1 Hz (`fluttuazione`), quanto di esso non è vibrato (`irregolarità`, efficace), e per una quota `q` lo toglie dal doppio e lo sostituisce:
+
+```
+proprio = q·( k·cos θ·v + k·sin θ·v_q  +  k·irregolarità·rumore(5 Hz)  −  fluttuazione )
+q = min(1; 1,1·Vibrato·((1 − k_stile)/0,45)^0,7)        k tra 0,51 e 0,94,  |θ| fino a 2,4 volte la fase dello stile
+```
+
+Limite di 85 cents per il movimento e di 90 per l'altezza intera (5 % sulle formanti, per istanti). La media su mezzo secondo è
+tolta: è movimento, non stonatura; lo scarto tenuto resta quello estratto per la nota. A `Vibrato` 0 % `q = 0`: il doppio copia la
+guida, come prima. Gli stili stretti ne prendono meno; *Artificial Double Tracking* e *Creative Pitch* niente.
+
+**Livello.** Il passa-alto a 150 Hz dei doppi toglie la fondamentale alle note basse, e con lei fino a 3 dB: la voce arretrava
+proprio su quelle. La sorgente filtrata è riportata al livello di quella intera (12 ms, entro ±3 dB).
+
+Su 16 cantanti mai usati prima ([`DOUBLERS.md`](../benchmarks/DOUBLERS.md)), stile naturale: correlazione del vibrato 0,87 → 0,70, buchi
+0,38 → 0,18 % del tempo, deviazione del livello 0,31 → 0,25 dB; i frame ruvidi salgono da 0,20 a 0,35 %, sotto quelli degli altri
+prodotti con la variazione accesa.
+
+**Vanish** (`vocalVanish`, tutti i motori): i doppi escono dal fold-down mono, come nel [doubler](doubler.md).
+
 ## Parametri
 
 Quelli della 0.1 più `Vibrato Variation` (`vocalVibrato`, 0–100 %, default 50 % = lo stile). `Doubling Engine`
 (`doublingEngine`, pagina GLOBAL) sceglie il motore dei due doubler.
 
 **Compatibilità.** Una sessione o un preset salvati con la 0.1 non contengono `doublingEngine`: si aprono con il motore
-0.1 e suonano come prima, campione per campione (`validation/regression.py`, `validation/session_compat.py`). Istanze
-nuove e preset di fabbrica usano il motore 0.2. Cambiare motore durante l'ascolto dissolve i doppi in 30 ms.
+0.1 e suonano come prima, campione per campione (`validation/regression.py`, `validation/session_compat.py`). Allo stesso modo
+ciò che è stato salvato con la 0.2 si apre con il motore 0.2 (parametro `engine`). Istanze nuove e preset di fabbrica usano il
+motore 0.3. Cambiare motore durante l'ascolto dissolve i doppi in 30 ms.
 
 ## Latenza e CPU
 
@@ -168,13 +196,14 @@ blocco, bit per bit.
 
 - Sono variazioni simulate: fraseggio, testo e respiri restano quelli della take. Nessun test d'ascolto alla cieca è
   stato ancora fatto.
-- Lo spostamento d'altezza muove anche le formanti dello stesso rapporto (al massimo 50 cents, 2,9 %).
+- Lo spostamento d'altezza muove anche le formanti dello stesso rapporto (al massimo 50 cents, 2,9 %, con il motore 0.2; 90 cents,
+  5 %, per istanti, con lo 0.3).
 - Il motore riconosce una voce sola: su un accordo non trova un'altezza e la copia resta un ritardo con timbro e
   livello propri. Per gli strumenti c'è [ZVDA](doubler.md).
 - Da 65 Hz a 1 kHz di fondamentale; oltre, la voce è trattata come non sonora.
 - Gli indici di frase e di nota contano dall'inizio della riproduzione: partire da metà brano dà estrazioni diverse da
   quelle ottenute partendo dall'inizio.
-- Nel fold-down mono le copie formano un pettine che si muove, come ogni doppio sommato alla voce guida.
+- Nel fold-down mono le copie formano un pettine che si muove, come ogni doppio sommato alla voce guida, salvo con `Vanish`.
 
 ## Riferimenti alla ricerca
 

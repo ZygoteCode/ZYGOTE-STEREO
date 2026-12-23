@@ -96,6 +96,12 @@ Misura (`benchmarks/instrument_doubles.py`, una voce, materiale polifonico sinte
 +14 cents): quota di frame di 20 ms che non somigliano più alla sorgente (correlazione sotto 0,9) da 2,9 a 1,3 %, frame
 con un buco oltre 1,5 dB da 0,53 a 0,21 %; il caso peggiore, un piano elettrico, da 3,8 % a zero. Nessuna riga peggiora.
 
+**Motore 0.3: il vibrato è altezza, non ritardo.** Il vibrato di Mod Depth era un movimento del ritardo: 30 cents a 0,01 Hz chiedono
+345 ms di escursione, la linea ne ha 160, e la modulazione veniva tagliata. Ora è parte del rapporto d'altezza della voce, `ρ`,
+e il ritardo resta dentro la finestra di giunzione a qualunque velocità e profondità, su una linea da 220 ms. Verifica (`Doubler: a
+slow, deep modulation reaches its depth`): 30 cents a 0,02 Hz danno da −30,0 a +30,0 cents. Tutto il resto (giunzioni, livelli,
+estrazioni) è quello del motore 0.2.
+
 ## Livello, posizione e somma
 
 ```
@@ -112,6 +118,11 @@ numero di voci non cambia le traiettorie delle altre.
 Ampiezze delle derive al default (`Drift = 30 %`): ±0,9 ms di tempo, ±1,2 cents di altezza, ±0,3 dB di livello.
 La pendenza massima della deriva di tempo è `(π/2)·0,15 Hz·2·3 ms·Drift = 1,41·Drift` ms/s, cioè al massimo circa
 2,4 cents di Doppler con `Drift = 100 %` (derivazione dalla forma di `SmoothRandom`).
+
+**Vanish (dalla 0.3, tutti i motori).** Con `Vanish` al 100 % ogni voce va in polarità opposta a sinistra e a destra: `gL = −gR`, con la
+stessa potenza di prima. Nel fold-down la voce si annulla esattamente e resta l'originale, senza filtro a pettine; in stereo le
+copie stanno ai lati, qualunque sia il loro pan. Valori intermedi mescolano le due posizioni. Errore del fold-down sotto 2·10⁻⁸ con
+1, 2 e 5 voci; livello stereo delle copie entro 0,2 dB.
 
 ## Conservazione dei transienti e pause
 
@@ -153,9 +164,10 @@ dallo stesso punto con lo stesso seme sono identici.
 | Doubler HPF (`doublerHpf`) | 20–1000 Hz | 120 Hz | |
 | Doubler Attack Keep (`doublerAttack`) | 0–100 % | 50 % | profondità del duck sugli attacchi |
 | Doubler Seed (`doublerSeed`) | 1–999 | 1 | |
+| Doubler Vanish (`doublerVanish`) | 0–100 % | 0 | dalla 0.3: le copie escono dal fold-down mono |
 | Voice k Level (`voiceLevelk`) | −60…+6 dB | 0, 0, −1, −1, −2, −2, −3, −3 | |
 | Voice k Pan (`voicePank`) | −1…+1 | −0,8, 0,8, −0,45, 0,45, −1, 1, −0,2, 0,2 | |
-| Voice k Delay (`voiceDelayk`) | 0–80 ms | 14, 21, 9, 27, 18, 33, 24, 12 | |
+| Voice k Delay (`voiceDelayk`) | 0–80 ms | 14, 21, 11, 27, 18, 33, 24, 12 | |
 | Voice k Detune (`voiceDetunek`) | −50…+50 cents (il DSP accetta ±100) | −7, 6, −11, 10, −4, 4, −14, 13 | |
 
 Le coppie di voci di default stanno su lati opposti con detune di segno opposto.
@@ -187,15 +199,15 @@ Le coppie di voci di default stanno su lati opposti con detune di segno opposto.
 
 - **Mono.** Le copie sono sommate in entrambi i canali (topologia A di
   [research/mono_compatibility/mono_foldown.md](../../research/mono_compatibility/mono_foldown.md), sezione 6.8): nel
-  fold-down mono originale e copie formano un filtro a pettine che si muove nel tempo (chorus o flanger in mono). Il
-  modulo non offre una variante con le copie solo nel side.
+  fold-down mono originale e copie formano un filtro a pettine che si muove nel tempo (chorus o flanger in mono).
+  `Vanish` lo evita, al prezzo di togliere le copie dal mono.
 - **Formanti.** Il detune a ritardo variabile ricampiona: sposta le formanti dello stesso rapporto (fino a circa
   ±104 cents con detune al 200 % e deriva massima).
 - **Decisione della giunzione.** La pausa è valutata sulla sorgente attuale, mentre la voce legge un segnale di
   `base` millisecondi prima: all'inizio di una pausa la giunzione può cadere sulla coda del suono precedente.
 - **Motore 0.1, controlli mossi durante l'ascolto.** Delay, Drift, Mod Depth e Seed fanno saltare il ritardo letto (un
   click); il motore 0.2 li raggiunge con una giunzione in fase.
-- **Capacità della linea.** Con ritardo 80 ms al 200 % più finestra e modulazione, oppure con profondità di
+- **Capacità della linea (motori 0.1 e 0.2).** Con ritardo 80 ms al 200 % più finestra e modulazione, oppure con profondità di
   modulazione a velocità molto basse (per 30 cents a 0,01 Hz servono da 220 a 345 ms di escursione), il ritardo
   richiesto supera la capacità della linea e la lettura viene saturata: la modulazione non viene più resa.
 - **Giunzione fissa (motore 0.1).** La seconda presa è sempre in posizione speculare (`−ramp`), non scelta per
@@ -223,9 +235,9 @@ Scelte del codice che vengono dalla ricerca:
 
 Differenze tra ricerca e codice:
 
-- la ricerca indica un ritardo nominale tra 10 e 40 ms (`doubling_science.md` §2.8 regola 2); il default della voce
-  3 è 9 ms e i parametri permettono da 0 a 160 ms;
+- la ricerca indica un ritardo nominale tra 10 e 40 ms (`doubling_science.md` §2.8 regola 2); i default stanno tra 11 e
+  33 ms, ma i parametri permettono da 0 a 160 ms;
 - la ricerca propone un tetto del detune in funzione di f0 e, per strumenti a intonazione fissa, un detune di default
   di 2–6 cents (`doubling_science.md` §1.6); il codice non stima f0 e usa detune di default da 4 a 14 cents;
 - la ricerca propone una politica esplicita per il fold-down, con un modo in cui il doppio va solo nel side
-  (`doublers_and_meters.md` §4.1; `mono_foldown.md` §6.8 topologia B); il codice non la offre.
+  (`doublers_and_meters.md` §4.1; `mono_foldown.md` §6.8 topologia B): è `Vanish`, dalla 0.3.

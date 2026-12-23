@@ -70,6 +70,9 @@ public:
 
 private:
     void configureQuality (Quality q);
+    [[nodiscard]] bool isSettled() const noexcept;
+    void processSettled (double& l, double& r) noexcept;
+    [[nodiscard]] double diffused (double m, double extra) noexcept;
     void setBands (const double* hz, bool glide, bool background) noexcept;
     void refreshBandGains() noexcept;
     [[nodiscard]] Pair applyBand (int b, Pair x) const noexcept;
@@ -137,6 +140,7 @@ private:
     std::array<BandGain, kMaxBands> bandGain {};
     Diffuser diffuser;
     bool diffuserRunning = false;
+    bool settled = false; // nothing but fixed width and gains at work: the short way through
     Svf spectralHp1, spectralHp2;
     double spectralLowState = 0.0, spectralLowA = 0.0;
 };

@@ -41,6 +41,23 @@ inR·gOut)` nel motore).
 Il delta usa la stessa catena di guadagni dell'uscita (guadagno d'ingresso e d'uscita), quindi con elaborazione
 neutra è nullo. L'auto gain non è applicato al riferimento: se è attivo, la sua correzione compare nel delta.
 
+## Altoparlanti simulati (dalla 0.3)
+
+Codice: [`Speaker.h`](../../Source/DSP/Monitoring/Speaker.h), dopo il monitor. Sono le ultime due voci dello stesso elenco. Non
+imitano un prodotto: riproducono i pochi tratti che decidono che cosa resta di un mix.
+
+| Voce | Elaborazione |
+|---|---|
+| Phone | fold-down mono; niente sotto 400 Hz (24 dB per ottava), +4 dB larghi attorno a 2,2 kHz, in calo sopra 10 kHz |
+| Club | un solo segnale ai subwoofer: la somma mono sotto 100 Hz; sopra resta stereo, 4 dB più piano (il peso consueto di un impianto da club, senza mandare in clip il convertitore) |
+
+Passaggio in 20 ms. Non toccano le misure e non sono salvati nei preset. In bypass si sente l'ingresso, non l'altoparlante.
+
+## Bypass a pari volume (dalla 0.3)
+
+`Matched Bypass` (pagina GLOBAL): il segnale in bypass suona alla loudness di quello elaborato (ponderazione K, 3 s, fino a ±12 dB;
+[`engine.md`](engine.md) §4), così si confronta il suono e non il livello. Spento di default: il bypass resta l'ingresso esatto.
+
 ## Commutazione
 
 Al cambio di modo parte una dissolvenza incrociata lineare di 20 ms dal modo precedente al nuovo. Se si cambia di
@@ -55,6 +72,8 @@ Bypass e selettore di monitor non sono memorizzati nei preset e sono esclusi da 
 | Parametro (ID) | Valori | Default |
 |---|---|---|
 | Monitor (`monitor`) | Stereo, Mono, Mid, Side, Left, Right, Delta, Mono Delta | Stereo |
+| Speaker (`speaker`) | Full Range, Phone, Club | Full Range |
+| Matched Bypass (`matchedBypass`) | on/off | off |
 
 ## Latenza e CPU
 
@@ -64,13 +83,15 @@ Latenza zero. Costo trascurabile: due combinazioni lineari per campione (quattro
 
 `Monitoring: mono and delta outputs` (`tests/Unit/ModuleTests.cpp`): in modo Mono i due canali devono essere
 identici e pari a `(a + b)/2` entro 1e-6; in modo Delta, con elaborazione neutra, l'uscita deve stare sotto 1e-6.
+`Speakers: the phone is mono and has no bass, the club hears one bass and two tops` e `Auto gain and matched bypass: the same loudness,
+whatever the processing adds` (`tests/Unit/Engine3Tests.cpp`).
 
 ## Limiti noti
 
 - Mono e Mid producono lo stesso segnale.
-- Il fold-down offerto è solo `(L + R)/2`. La ricerca elenca altri ascolti utili che il monitor non offre: somma
-  `(L + R)·0,707`, piccolo altoparlante (banda limitata e mono), impianto da club con sub mono
-  ([research/user_complaints/taxonomy.md](../../research/user_complaints/taxonomy.md), ST-03 e CX-01).
+- Il fold-down offerto è solo `(L + R)/2`; la somma `(L + R)·0,707` cambia solo il livello.
+- Phone e Club sono semplificazioni: niente distorsione, niente stanza. Gli ascolti che la ricerca chiede sono in
+  [research/user_complaints/taxonomy.md](../../research/user_complaints/taxonomy.md), ST-03 e CX-01.
 
 ## Riferimenti alla ricerca
 
