@@ -149,7 +149,7 @@ python validation\regression.py       # every 0.1.0 and 0.2.0 preset against the
 | `Tools/` | Offline renderer, CPU benchmark, UI snapshot, offline VST3 benchmark host |
 | `validation/`, `benchmarks/` | Python validation and comparison scripts |
 | `presets/factory/` | Factory presets (JSON) |
-| `research/` | Competitor, scientific and user-complaint research, bibliography (Italian) |
+| `research/` | Competitor, scientific and user-complaint research, bibliography, and a study of where machine learning would and would not help ([`research/neural/`](research/neural/README.md)) (Italian) |
 | `docs/` | Architecture, DSP, mathematics, psychoacoustics, validation, benchmarks, user manual (Italian) |
 
 ## Licence
