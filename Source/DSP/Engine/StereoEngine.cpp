@@ -54,6 +54,7 @@ void StereoEngine::prepare (double sampleRate, int /*maxBlockSize*/)
     loudIn.prepare (fs);
     loudOut.prepare (fs);
     truePeak.prepare();
+    watch.prepare (fs);
     for (auto* s : { &inputGain, &outputGain, &mix, &bypassFade, &decodeInput, &swapInput, &encodeOutput, &ceilingMix })
         s->prepare (fs, 0.02);
     for (auto* s : { &structureFade, &latencyGate })
@@ -249,6 +250,7 @@ void StereoEngine::reset() noexcept
     loudIn.reset();
     loudOut.reset();
     truePeak.reset();
+    watch.reset();
     streaming = false;
     pDry = pWet = 0.0;
     autoGain = 1.0;
@@ -666,12 +668,13 @@ bool StereoEngine::isPlain() const noexcept
 void StereoEngine::runPlain (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept
 {
     const double gIn = inputGain.value(), gOut = outputGain.value();
-    const bool nothing = chainIsIdentity();
+    const bool nothing = chainIsIdentity(), watched = watch.isOn();
     Peaks p = peaks;
     for (int n = 0; n < numSamples; ++n)
     {
         const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
         double l = rawL * gIn, r = rawR * gIn;
+        const Pair in (l, r);
         if (analyse)
         {
             analyzerIn.push (l, r);
@@ -696,6 +699,8 @@ void StereoEngine::runPlain (float* left, float* right, int numSamples, bool ana
             }
             truePeak.push (l, r);
         }
+        if (watched)
+            watch.push (in, Pair (l, r));
         left[n] = (float) l;
         right[n] = (float) r;
         p.outL = std::max (p.outL, (float) std::abs (l));
@@ -718,6 +723,7 @@ void StereoEngine::runGuard (double& l, double& r) noexcept
 
 void StereoEngine::runFull (float* left, float* right, int numSamples, bool analyse, Peaks& peaks) noexcept
 {
+    const bool watched = watch.isOn();
     for (int n = 0; n < numSamples; ++n)
     {
         const double rawL = sanitise ((double) left[n]), rawR = sanitise ((double) right[n]);
@@ -856,6 +862,8 @@ void StereoEngine::runFull (float* left, float* right, int numSamples, bool anal
             }
             truePeak.push (l, r);
         }
+        if (watched)
+            watch.push (Pair (inL, inR), Pair (l, r));
 
         // What bypass plays: the raw input, on time, and at the loudness of the processed signal if that is asked for.
         double offL = rawL, offR = rawR;

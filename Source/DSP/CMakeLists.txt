@@ -11,6 +11,12 @@ add_library(zygote_stereo_dsp STATIC
     Doubler/Doubler.cpp
     VoiceDoubler/VoiceDoubler.cpp
     VoiceDoubler/VocalPerformer.cpp
+    Assistant/Facts.cpp
+    Assistant/FieldCells.cpp
+    Assistant/Planner.cpp
+    Assistant/Reading.cpp
+    Assistant/Taste.cpp
+    Assistant/Trial.cpp
 )
 target_include_directories(zygote_stereo_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 zygote_apply_compiler_options(zygote_stereo_dsp)

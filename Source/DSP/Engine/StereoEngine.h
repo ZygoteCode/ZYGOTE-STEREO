@@ -4,6 +4,7 @@
 #include "DSP/Analysis/Loudness.h"
 #include "DSP/Analysis/LoudnessMatch.h"
 #include "DSP/Analysis/StereoAnalyzer.h"
+#include "DSP/Assistant/Watch.h"
 #include "DSP/Centre/CentreExtractor.h"
 #include "DSP/Doubler/Doubler.h"
 #include "DSP/Engine/Parameters.h"
@@ -90,6 +91,8 @@ public:
     void process (float* left, float* right, int numSamples) noexcept;
 
     [[nodiscard]] const EngineTelemetry& telemetry() const noexcept { return tele; }
+    /** Audio thread: the assistant's eye on the mono fold-down, fed with the input and with the output before monitoring. It only looks. */
+    [[nodiscard]] assistant::FoldWatch& foldWatch() noexcept { return watch; }
     [[nodiscard]] double sampleRate() const noexcept { return fs; }
     /** Latency in samples with these settings, at the prepared sample rate. */
     [[nodiscard]] int latencyFor (const StereoParameters& p) const noexcept { return latencyOf (structureOf (p)).total; }
@@ -212,6 +215,7 @@ private:
     double ceilingGain = 1.0, ceilingKnee = 1.0;
     LoudnessMeter loudIn, loudOut;
     TruePeakMeter truePeak;
+    assistant::FoldWatch watch;
     std::atomic<bool> loudnessReset { false };
     bool outputMirrorsInput = false; // the output analysers are idle while the chain is an identity
     std::atomic<bool> analysisWanted { true };

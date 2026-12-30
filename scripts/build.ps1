@@ -6,11 +6,13 @@
     .\scripts\build.ps1                      # Release build + tests
     .\scripts\build.ps1 -Config Debug
     .\scripts\build.ps1 -Target zystereo_tests -NoTests
+    .\scripts\build.ps1 -Target zystereo_tests,zystereo_render -Jobs 4 -NoTests
 #>
 param(
     [ValidateSet('Debug', 'Release', 'RelWithDebInfo')]
     [string] $Config = 'Release',
-    [string] $Target = '',
+    [string[]] $Target = @(),
+    [int] $Jobs = 0,        # 0: as many as the processor has
     [switch] $Clean,
     [switch] $NoTests,
     [switch] $Fresh
@@ -48,7 +50,8 @@ if ($Fresh) { $configureArgs += '--fresh' }
 if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
 
 $buildArgs = @('--build', $build, '--parallel')
-if ($Target) { $buildArgs += @('--target', $Target) }
+if ($Jobs -gt 0) { $buildArgs += "$Jobs" }
+if ($Target) { $buildArgs += '--target'; $buildArgs += $Target }
 & $cmake @buildArgs
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 

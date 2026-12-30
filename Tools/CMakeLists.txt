@@ -11,6 +11,14 @@ target_link_libraries(zystereo_perf PRIVATE zygote_stereo_dsp)
 zygote_apply_compiler_options(zystereo_perf)
 set_target_properties(zystereo_perf PROPERTIES FOLDER "ZYGOTE")
 
+# zystereo_assist: the assistant on a file, for its examination (validation/examine_assistant.py).
+find_package(Threads REQUIRED)
+add_executable(zystereo_assist AssistTool/Main.cpp RenderTool/WavFile.cpp)
+target_include_directories(zystereo_assist PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(zystereo_assist PRIVATE zygote_stereo_dsp Threads::Threads)
+zygote_apply_compiler_options(zystereo_assist)
+set_target_properties(zystereo_assist PROPERTIES FOLDER "ZYGOTE")
+
 # zystereo_ui_snapshot: renders the editor off-screen to a PNG (layout review without a host).
 if (ZYGOTE_BUILD_PLUGIN)
     add_executable(zystereo_ui_snapshot UISnapshot/Main.cpp)
