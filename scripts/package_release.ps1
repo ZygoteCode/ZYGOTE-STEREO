@@ -39,6 +39,8 @@ VST3 installation (Windows 10/11 x64)
 
 Notes
 - Zero latency, unless a look-ahead stage is switched on (LOOKAHEAD page); the host is told how much.
+- The first page, ASSISTANT, listens to 10-30 seconds of your sound and proposes two settings; your choices are
+  remembered in Documents\ZYGOTE STEREO\Assistant taste.json, on this computer only.
 - Sessions and presets saved by earlier versions open with the engine they were made with.
 - The binaries are not code-signed. No Visual C++ redistributable is required.
 - Licence: GNU Affero General Public License v3.0 (LICENSE). The complete corresponding source code

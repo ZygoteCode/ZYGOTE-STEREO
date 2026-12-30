@@ -14,13 +14,14 @@ after every change: **ZSIA**, the ZYGOTE Spatial Intelligence Architecture.
   extraction 21 ms, true-peak limiter 2 ms); the host is told, and dry, bypassed and parallel signals stay aligned.
 - **Neutral is neutral:** with the controls at rest the output is the input, bit for bit.
 - **Licence:** GNU AGPL v3.0. Free and open source.
-- **Status:** v0.3.0. Every feature below processes audio and is covered by automated tests; comparisons with other
+- **Status:** v0.4.0. Every feature below processes audio and is covered by automated tests; comparisons with other
   products are objective measurements, and no blind listening test has been run yet.
 
 ## What it does
 
 | Module | What it does |
 |---|---|
+| **Assistant** | Listens to 10 to 30 seconds of your sound, tries settings on it **with the real engine**, and proposes **two at the same loudness**, each with what was measured: width per band, what the mono fold-down loses in its worst three seconds, colour, side in the attacks, peaks. Nothing it proposes goes past its limits on what it heard. Four goals: *Wider*, *More solid*, *Only what is wrong* (upside-down channel, phase, off-centre image, wide bass, unstable bands), *Like another track* (the width of a file of yours, band by band). It learns which of the two you prefer, and after KEEP it goes on checking the mono fold-down while the song plays, also with the window closed: *"At 1:12 a part loses 2.4 dB in mono"*. It turns the plug-in's own controls, in one undo step, and only when you ask to hear something. No neural network, no training, nothing leaves the computer. |
 | **Imager** | Width with four strategies: *Classic* (side gain), *Decorrelate* and *Spectral* (a decorrelated copy of the mid added to the side: they widen even a mono source and keep its mono fold-down identical to the input, and the copy shuts just before every attack), *Haas* (the widest, the only one that changes the mono fold-down). Mid and side gains, balance, rotation. 1-8 band M/S imaging with phase-compensated Linkwitz-Riley crossovers, or **linear-phase** ones, per-band width, mid, side, **constant-power pan** (frequency-dependent placement), solo and mute. Dynamic width: attacks centred, tails widened. |
 | **Repair** | Per-band re-centring of the coherent image (off where a band is not coherent), centre recovery, side ceiling, manual or automatic polarity (an out-of-phase bass alone never flips the channel), interchannel delay alignment up to 5 ms (GCC-PHAT), and **phase alignment**: the delay, the polarity and up to four all-pass rotations between two microphones, or a DI and its amplifier, found and undone without touching either spectrum. |
 | **Integrity (MIG)** | Bass mono, **Cut** (mono fold-down unchanged) or **Fold** (the low band folded into the centre with its energy: an out-of-phase bass, which a cut deletes, comes back in mono), with 12, 24 or 48 dB per octave, and a correlation floor that limits only the side, over the whole band or **in each of six bands**. |
@@ -37,9 +38,11 @@ Monitoring: stereo, mono, mid, side, left, right, **delta** (what the plug-in ad
 speakers, **phone** and **club**. Workflow: undo/redo, A/B compare with copy, 229 factory presets, user presets and bundles,
 auto gain and bypass at equal loudness (LUFS weighting).
 
-**Sessions and presets made with version 0.1 or 0.2 sound the same.** They open with the engine they were made with (GLOBAL
+**Sessions and presets of every earlier version sound the same.** Version 0.4 uses the engine of 0.3; those of 0.1 and 0.2 open with the engine they were made with (GLOBAL
 page, *Engine*) and render identically, sample for sample. New instances and the factory presets use *Engine 0.3*; switch an old
 session to it when you want its sound.
+
+![Assistant](docs/images/assistant.png)
 
 ![Voice Doubler](docs/images/voice-doubler.png)
 
@@ -118,7 +121,7 @@ These are measurements, not listening tests.
 
 ## Install
 
-1. Download `ZYGOTE-STEREO-v0.3.0-windows-x64-VST3.zip` from the
+1. Download `ZYGOTE-STEREO-v0.4.0-windows-x64-VST3.zip` from the
    [latest release](https://github.com/ZygoteCode/ZYGOTE-STEREO/releases/latest).
 2. Copy the `ZYGOTE STEREO.vst3` folder to `C:\Program Files\Common Files\VST3\`.
 3. Rescan plug-ins in your host. Layouts: stereo to stereo, mono to stereo, mono to mono.
@@ -136,7 +139,7 @@ Python 3.11+ with NumPy and SciPy (only for the validation and benchmark scripts
 .\scripts\package_release.ps1         # dist/ZYGOTE-STEREO-vX.Y.Z-windows-x64-VST3.zip
 python scripts\make_presets.py        # regenerate the factory presets
 python validation\validate_presets.py # render and check every preset
-python validation\regression.py       # every 0.1.0 and 0.2.0 preset against the renderer of its version, sample for sample
+python validation\regression.py       # every preset of the earlier versions against the renderer of its version, sample for sample
 ```
 
 ## Repository
@@ -146,10 +149,10 @@ python validation\regression.py       # every 0.1.0 and 0.2.0 preset against the
 | `Source/DSP/` | The JUCE-independent DSP library (all of ZSIA) |
 | `Source/` | Plug-in processor, editor, parameters, presets, UI |
 | `tests/` | Catch2 tests (DSP and plug-in) |
-| `Tools/` | Offline renderer, CPU benchmark, UI snapshot, offline VST3 benchmark host |
+| `Tools/` | Offline renderer, the assistant on a file (`zystereo_assist`), CPU benchmark, UI snapshot, offline VST3 benchmark host |
 | `validation/`, `benchmarks/` | Python validation and comparison scripts |
 | `presets/factory/` | Factory presets (JSON) |
-| `research/` | Competitor, scientific and user-complaint research, bibliography, and a study of where machine learning would and would not help ([`research/neural/`](research/neural/README.md)) (Italian) |
+| `research/` | Competitor, scientific and user-complaint research, bibliography, and a study of where machine learning would and would not help, from which the assistant comes ([`research/neural/`](research/neural/README.md)) (Italian) |
 | `docs/` | Architecture, DSP, mathematics, psychoacoustics, validation, benchmarks, user manual (Italian) |
 
 ## Licence

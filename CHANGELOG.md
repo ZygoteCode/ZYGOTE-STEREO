@@ -2,6 +2,46 @@
 
 All notable changes to ZYGOTE STEREO. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-31
+
+An assistant that tries before it proposes. The sound engine is that of 0.3.0, sample for sample: sessions and presets of every earlier
+version render as before. No new host parameters.
+
+### Added
+- **ASSISTANT page.** It listens to 10 to 30 seconds of what comes in (pauses are left out), searches with the **real engine** on that
+  recording, and proposes **two settings at the same loudness** as what was there before. Click *Before*, *1* and *2* to compare them while
+  the song plays; *Keep* one, or answer *Better: next* and get a new challenger, up to ten rounds.
+  - Each card shows what was **measured**, not predicted: width before and after, for every band; what the mono fold-down loses in its worst
+    three seconds, next to the limit; colour of the channels and of the fold-down; side in the attacks; true peak; and which controls were turned.
+  - Four goals: *Wider* (up to the limits: fold-down, side, correlation per band, attacks, colour, bass), *More solid*, *Only what is wrong*
+    (channel upside down, delay or phase between the channels, centre of the image, side in the bass, unstable bands: a correction is
+    proposed only if the engine shows that it helps), and *Like another track* (the width of a WAV, AIFF, FLAC, Ogg, MP3 or WMA file, band by
+    band; you can drop it on the page).
+  - A **map** with both proposals: from *as it was* to *the limits*, and from one character to the other (*clean* or *doubled*, *even* or *airy*,
+    *tight* or *roomy*...). Drag a proposal anywhere: every place on the map keeps the limits and the loudness.
+  - It **learns your taste** from the pairs you have really listened to: a few numbers in a small file in Documents, that never leaves the
+    computer and that a button erases.
+  - **Watch**: after *Keep* it goes on comparing the mono fold-down with what was promised while the song plays, also with the window closed,
+    and names the point of the song where a part loses more, or is much wider than what it had heard. *Hear this too* adds that part to
+    the recording and searches again on both. It warns, it does not correct.
+  - It turns the plug-in's own controls and nothing else, only when you ask to hear something, and the whole comparison is one step of undo. It
+    never adds latency. While it listens, searches or watches the sound is bit-identical, and the search steps aside when the computer is busy.
+  - No neural network and no training: a search under limits, made short by algebra, and a model of taste with five numbers
+    (`docs/dsp/assistant.md`).
+- `zystereo_assist`: the same on a file, from the command line.
+
+### Fixed
+- The preset name in the header, and the star that marks it as modified, did not follow undo, redo, A/B and changes made by the host.
+
+### Measured
+@@MEASURED@@
+
+### Known limitations
+- The assistant vouches for what it has heard, not for the rest of the song: that is what *Watch* is for. Let it hear the chorus.
+- It judges by measurements. Whether a proposal sounds good is for you to say; no blind listening test has been run yet.
+- Not tried in a DAW or with a VST3 validator for this release: the checks run in the project's own offline host. CPU was not measured again
+  (the engine has not changed).
+
 ## [0.3.0] - 2026-12-23
 
 A second engine beside the first. What changes the sound of an existing control belongs to *Engine 0.3*; sessions and presets

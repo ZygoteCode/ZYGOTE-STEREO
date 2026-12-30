@@ -747,7 +747,7 @@ void Planner::Work::chooseBlend()
 }
 
 /** Of several ingredients that could do the same job, the one that costs least at the same width; one that is near the end of its
-    control by then costs more. */
+    control by then costs more, and one that ends long before the limits is no use to somebody who asks for more. */
 int Planner::Work::cheapest (int first, int count) const
 {
     if (count <= 1)
@@ -757,14 +757,32 @@ int Planner::Work::cheapest (int first, int count) const
         d.part[(std::size_t) k] = amount;
         return paper (d);
     };
-    double common = 90.0;
+    double common = 90.0, furthest = 0.0;
+    std::array<double, kMaxSignals> reach {}; // width at the first limit, or at the end of the control
     for (int k = first; k < first + count; ++k)
-        common = std::min (common, alone (k, parts[(std::size_t) (k - 1)].most).widthDeg);
+    {
+        const double most = parts[(std::size_t) (k - 1)].most;
+        Bound which = Bound::None;
+        auto within = [&] (double x) { return Reader::worst (excessOf (alone (k, x)), which) <= 0.0; };
+        double amount = most;
+        if (! within (most))
+        {
+            double lo = 0.0, hi = most;
+            for (int i = 0; i < 10; ++i)
+                (within (0.5 * (lo + hi)) ? lo : hi) = 0.5 * (lo + hi);
+            amount = lo;
+        }
+        reach[(std::size_t) k] = alone (k, amount).widthDeg;
+        furthest = std::max (furthest, reach[(std::size_t) k]);
+        common = std::min (common, alone (k, most).widthDeg);
+    }
     const double target = original.widthDeg + 0.6 * std::max (0.0, common - original.widthDeg);
     int best = first;
     double least = 1.0e9;
     for (int k = first; k < first + count; ++k)
     {
+        if (reach[(std::size_t) k] < 0.8 * furthest)
+            continue;
         double lo = 0.0, hi = parts[(std::size_t) (k - 1)].most;
         for (int i = 0; i < 12; ++i)
         {

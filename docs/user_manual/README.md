@@ -1,7 +1,7 @@
 # ZYGOTE STEREO — Manuale d'uso
 
-Versione 0.3. Plug-in VST3 per Windows x64: imaging stereo, riparazione dell'immagine, modellazione del campo,
-doppi strumentali e vocali, movimento, analisi. **Latenza zero**, salvo che tu accenda uno dei tre stadi della pagina
+Versione 0.4. Plug-in VST3 per Windows x64: un assistente che prova le impostazioni sul tuo suono, imaging stereo, riparazione
+dell'immagine, modellazione del campo, doppi strumentali e vocali, movimento, analisi. **Latenza zero**, salvo che tu accenda uno dei tre stadi della pagina
 LOOKAHEAD. Con tutti i controlli a riposo l'uscita è identica bit per bit all'ingresso.
 
 > Il principio: non allargare per allargare. Prima si misura il campo stereo, poi si interviene, e il risultato
@@ -9,14 +9,15 @@ LOOKAHEAD. Con tutti i controlli a riposo l'uscita è identica bit per bit all'i
 
 ## 1. Installazione
 
-1. Scarica `ZYGOTE-STEREO-v0.3.0-windows-x64-VST3.zip` dalla pagina delle release.
+1. Scarica `ZYGOTE-STEREO-v0.4.0-windows-x64-VST3.zip` dalla pagina delle release.
 2. Copia la cartella `ZYGOTE STEREO.vst3` in `C:\Program Files\Common Files\VST3\` (servono i diritti di
    amministratore).
 3. Fai rileggere i plug-in all'host. Configurazioni: stereo → stereo, mono → stereo (una sorgente mono allargata o
    raddoppiata), mono → mono (elaborata come coppia stereo e ripiegata in mono).
 
 **Sessioni e preset delle versioni precedenti** suonano come prima, campione per campione: si aprono con il motore della versione
-che li ha salvati (GLOBAL > *Engine*). Per portarli alla 0.3 scegli *Engine 0.3*.
+che li ha salvati (GLOBAL > *Engine*). Per portarli alla 0.3 scegli *Engine 0.3*. La 0.4 non cambia il suono: usa lo stesso motore
+della 0.3.
 
 ## 2. Panoramica dell'interfaccia
 
@@ -72,7 +73,37 @@ La finestra si ridimensiona dall'angolo in basso a destra (da 1000×680 a 2000×
 
 ## 3. Le pagine
 
-Ogni pagina ha il suo interruttore nel titolo; spento, il modulo non elabora e non costa CPU.
+Ogni pagina di un modulo ha il suo interruttore nel titolo; spento, il modulo non elabora e non costa CPU.
+
+### ASSISTANT
+
+Ascolta il tuo suono, prova impostazioni con il vero motore, ne propone **due a pari volume** con le misure accanto e impara quale ti piace. Muove
+soltanto i controlli del plug-in, e solo quando chiedi di sentire. Non è una rete neurale e niente esce dal tuo computer.
+
+**In breve**
+
+1. Fai partire il ritornello (la parte più larga e più forte) e premi **LISTEN**. Dopo 10 s puoi premere **PROPOSE NOW**; a 30 s va avanti da solo.
+   Le pause non contano.
+2. Dopo qualche secondo compaiono tre riquadri: **BEFORE** (com'era), **1** e **2**. Cliccali mentre la musica va: suonano tutti alla stessa loudness.
+3. Premi **KEEP** su quella che preferisci. Ctrl+Z riporta com'era prima, in un passo solo.
+
+| Controllo | Funzione |
+|---|---|
+| IT IS | Che cosa suona: voce, strumento, batteria, mix. *Auto* lo decide da ciò che sente e lo scrive in alto: se sbaglia, correggilo e la ricerca riparte sullo stesso pezzo. Da qui dipendono i limiti e i mezzi. |
+| I WANT IT | **Wider**: più largo, fin dove permettono i limiti. **More solid**: più fermo, regge in mono. **Only what is wrong**: corregge solo ciò che si misura come difetto (canale capovolto, fase, centro spostato, bassi larghi, bande instabili). **Like another track**: la larghezza di un tuo brano, banda per banda. |
+| CHOOSE FILE… | Il brano da imitare (WAV, AIFF, FLAC, Ogg, MP3, WMA). Puoi anche trascinarlo sulla pagina. Viene solo letto; nella sessione restano 24 numeri. |
+| Riquadri | Larghezza prima e dopo; **In mono**: quanto si perde nel fold-down, nei 3 secondi peggiori, e il limite; colore; side negli attacchi; picco. Le barre sono la larghezza per banda, la tacca bianca è l'ingresso. Sotto, che cosa è stato mosso. Il segno di spunta dice che l'hai ascoltata. |
+| KEEP | Quella proposta resta. Se le hai ascoltate entrambe, l'assistente ricorda la scelta. |
+| BETTER: NEXT | Questa è la migliore delle due: resta, e l'altra viene sostituita da una nuova. Fino a dieci giri. |
+| Mappa | A sinistra *com'era*, a destra *fino ai limiti*; in verticale il carattere (per una voce: *CLEAN* o *DOUBLED*). Trascina 1 o 2 dove vuoi: ogni punto rispetta i limiti ed è a pari volume. La nuvola viola è dove le tue scelte dicono che ti piacerà. |
+| YOUR TASTE / FORGET | Quante scelte hai fatto finora, e come cancellarle. Stanno in `Documenti\ZYGOTE STEREO\Assistant taste.json`: posti sulla mappa, niente audio. |
+| WATCH | Si accende con KEEP. Mentre il brano va, anche a finestra chiusa, controlla che il fold-down mono non perda più di quanto promesso, e ti dice **a che punto del brano** succede. **HEAR THIS TOO**: suona quel passaggio e premi, viene aggiunto a ciò che era stato ascoltato. **OK**: ho capito, ricomincia a contare. Avvisa soltanto, non corregge. |
+
+**Che cosa garantisce.** Sul pezzo ascoltato, che nessun limite è superato: è misurato, non previsto. Sul resto del brano non può: per questo c'è WATCH. Se
+il suono è già ai limiti, o non c'è niente di sbagliato, lo dice e non propone nulla. Non può sapere che cosa è bello: per quello ci sei tu.
+
+Le proposte rimettono a riposo ciò che non serve e lasciano stare guadagno d'ingresso, qualità, Linear Phase, Limiter, Safety Clip e monitor. Non aggiungono
+mai latenza.
 
 ### IMAGER
 
@@ -186,6 +217,9 @@ dall'ascolto e dalla protezione della sessione); undo e A/B non toccano Input, O
 
 ## 4. Flussi di lavoro
 
+- **Non sai da dove cominciare.** ASSISTANT > LISTEN sul ritornello, ascolta 1 e 2, KEEP. Poi rifinisci a mano: ogni controllo è al suo posto.
+- **Portare un mix alla larghezza di un disco che ti piace.** ASSISTANT > *Like another track*, scegli il file, LISTEN. Il punto più in alto sulla mappa lavora
+  banda per banda.
 - **Allargare una voce mono senza rovinare il mono.** Width Mode *Spectral* o *Decorrelate*, Width 130–170 %, Trans
   Guard 50–100 %. Controlla MONITOR > Mono: deve suonare come il bypass.
 - **Raddoppiare una voce.** VOICE DOUBLER acceso, stile *Natural Double*, Mix 40–50 %, Consonants ≥ 60 %. Usa AUTO
@@ -194,7 +228,7 @@ dall'ascolto e dalla protezione della sessione); undo e A/B non toccano Input, O
 - **La voce di un mix finito è troppo bassa.** LOOKAHEAD > CENTER EXTRACT, Center +2 o +3 dB. Preset *Lead Lift*.
 - **Mastering.** Mono Below 80–120 Hz, Width 105–120 % Spectral, Integrity 50 % con Corr Floor 0,1–0,2 e GUARD PER BAND. Guarda il
   *mono gap* nel report: non deve peggiorare rispetto all'ingresso. Ascolta MONITOR > Phone e Club. LIMITER a −1 dBTP in fondo.
-- **Riparare una registrazione.** ASCE *Auto*, oppure guarda le rilevazioni nel report e applica i suggerimenti.
+- **Riparare una registrazione.** ASSISTANT > *Only what is wrong*: trova i difetti, li corregge e dimostra di quanto. Oppure ASCE *Auto*, o guarda le rilevazioni nel report e applica i suggerimenti.
   Canale invertito: Polarity Auto; due microfoni sfasati: PHASE ALIGN; immagine storta: Rebalance; basso largo o in
   antifase: Mono Below 120 Hz con *Fold*.
 - **Microfono M/S.** GLOBAL > Input *M/S*, poi Width per la larghezza della ripresa.
@@ -213,8 +247,11 @@ Latenza zero, salvo gli stadi della pagina LOOKAHEAD: allora il plug-in dichiara
 segnale in bypass e il secco del Mix restano allineati. Il costo di CPU dipende dai moduli accesi e dalla qualità: tabelle in
 `docs/benchmarks/CPU.md`.
 
+L'assistente lavora in un thread a bassa priorità e usa meno processore se il computer è occupato. Mentre ascolta, cerca o controlla, il suono resta identico.
+
 ## 7. Limiti noti
 
+- L'assistente giudica con misure: garantisce i limiti sul pezzo che ha ascoltato, non che la proposta piaccia. L'ascolto alla cieca è ancora da fare.
 - Nessun test d'ascolto alla cieca è ancora stato fatto; i confronti con altri prodotti sono misure oggettive
   (`docs/benchmarks/COMPETITIVE.md`), non giudizi d'ascolto.
 - Decorrelate e Spectral lasciano il fold-down mono identico, ma ogni canale preso da solo è colorato (il compromesso

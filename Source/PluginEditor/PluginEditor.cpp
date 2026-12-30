@@ -509,7 +509,7 @@ void ZygoteStereoEditor::refreshFromProcessor()
         presetBar.update();
     }
     if (page == Page::Assistant)
-        assistantPanel.refresh (processor.getMainBusNumOutputChannels() == 1);
+        assistantPanel.refresh (processor.getMainBusNumOutputChannels() == 1, processor.getValueTreeState().getRawParameterValue (id::bypass)->load() > 0.5f);
     const int n = processor.readScope (scopeL.data(), scopeR.data(), scopeInL.data(), scopeInR.data(), (int) scopeL.size());
     if (n > 0)
     {

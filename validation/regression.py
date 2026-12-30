@@ -1,14 +1,15 @@
-"""Nothing of the earlier versions changed: every preset of v0.1.0 and of v0.2.0 rendered by the renderer of its version and
-by the present one.
+"""Nothing of the earlier versions changed: every preset of v0.1.0, v0.2.0 and v0.3.0 rendered by the renderer of its version
+and by the present one.
 
-The presets are read from the git tags. The present renderer uses engine 0.2 (and doubling engine 0.1 for the presets of
-v0.1.0 with a doubler), which is what a session or preset saved by those versions opens with. The two files must be
-identical, sample for sample. Material: 4 s of voice and of stereo mix (validate_presets.py).
+The presets are read from the git tags. For the first two versions the present renderer uses engine 0.2 (and doubling engine
+0.1 for the presets of v0.1.0 with a doubler), which is what a session or preset saved by them opens with; those of v0.3.0 are
+rendered as they are. The two files must be identical, sample for sample. Material: 4 s of voice and of stereo mix
+(validate_presets.py).
 
 The frozen renderers are kept out of the repository (benchmarks/private/baseline_<version>); to rebuild one, build target
 zystereo_render at the version's tag.
 
-Usage: python validation/regression.py [v0.1.0] [v0.2.0] [--new path/to/zystereo_render.exe]     (default: both versions)
+Usage: python validation/regression.py [v0.1.0] [v0.2.0] [v0.3.0] [--new path/to/zystereo_render.exe]     (default: all versions)
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import validate_presets as vp  # noqa: E402
 
-VERSIONS = ("v0.1.0", "v0.2.0")
+VERSIONS = ("v0.1.0", "v0.2.0", "v0.3.0")
 NEW = Path(sys.argv[sys.argv.index("--new") + 1]).resolve() if "--new" in sys.argv else ROOT / "build" / "release" / "Tools" / "zystereo_render.exe"
 
 
@@ -57,7 +58,7 @@ def main() -> int:
         def compare(job):
             version, k, p, m = job
             settings = vp.to_render_settings(p["parameters"])
-            present = ["--set", "engine=0"] + (["--set", "doublingEngine=0"] if version == "v0.1.0" and doubles(p) else [])
+            present = (["--set", "engine=0"] if version in ("v0.1.0", "v0.2.0") else []) + (["--set", "doublingEngine=0"] if version == "v0.1.0" and doubles(p) else [])
             out = []
             for tag, exe, extra in (("old", baseline(version) / "zystereo_render.exe", []), ("new", NEW, present)):
                 w = tmp / f"{version}_{k}_{m}_{tag}.wav"
@@ -69,7 +70,7 @@ def main() -> int:
 
         for version in versions:
             presets = old_presets(version)
-            with ThreadPoolExecutor(11) as ex:
+            with ThreadPoolExecutor(int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 8) as ex:
                 res = list(ex.map(compare, [(version, k, p, m) for k, p in enumerate(presets) for m in ("voice", "mix")]))
             changed = [r for r in res if r[3] != 0.0]
             for name, m, d2, d in changed[:20]:

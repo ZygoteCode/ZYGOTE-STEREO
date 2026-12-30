@@ -862,6 +862,20 @@ TEST_CASE ("Like another track: the file is read once and its width is saved wit
     REQUIRE (q.getAssistant().getCard (2).valid);
 }
 
+TEST_CASE ("Like another track, by hand: a file of any kind, named in ZYSTEREO_REFERENCE_FILE", "[.byhand]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    const TemporaryFolder folder;
+    const juce::File file (juce::SystemStats::getEnvironmentVariable ("ZYSTEREO_REFERENCE_FILE", {}));
+    REQUIRE (file.existsAsFile());
+    zygote::ZygoteStereoProcessor p;
+    p.getAssistant().loadReference (file);
+    REQUIRE (p.getAssistant().waitForWorker (60000));
+    INFO (p.getAssistant().getProblem());
+    REQUIRE (p.getAssistant().hasReference());
+    WARN (p.getAssistant().getReferenceName() << ": " << (double) p.getAssistant().saveState().getProperty ("referenceWidth") << " degrees");
+}
+
 TEST_CASE ("Sessions without an assistant open as before, and those with one do not disturb the parameters", "[plugin][assistant][state][compat]")
 {
     juce::ScopedJuceInitialiser_GUI juce;

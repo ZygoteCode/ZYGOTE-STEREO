@@ -2,6 +2,9 @@
 
 Studio del 26 dicembre 2026, richiesto dal proprietario: capire quanto senso abbia, **prima** di qualunque lavoro.
 
+> **Aggiornamento, 30 dicembre 2026.** Il passo A, l'[assistente](assistente.md), è fatto: versione 0.4.0, senza rete e senza addestramento. Com'è fatto davvero:
+> [`docs/dsp/assistant.md`](../../docs/dsp/assistant.md); l'esame: [`docs/validation/ASSISTANT.md`](../../docs/validation/ASSISTANT.md). I passi B–F aspettano una decisione. Il testo qui sotto è rimasto com'era.
+
 **Che cosa è e che cosa non è.** Ricerca, matematica e conti a mano. Nessuna riga di codice, nessuna rete, nessun addestramento, nessun dato scaricato, nessuna misura nuova. Le cifre
 vengono dalle misure già fatte per la 0.3.0, dai documenti delle altre reti ZYGOTE e dalla letteratura. Le previsioni sono chiamate stime.
 

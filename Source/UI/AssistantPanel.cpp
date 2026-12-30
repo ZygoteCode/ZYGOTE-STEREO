@@ -87,13 +87,13 @@ AssistantPanel::AssistantPanel (AssistantController& c) : assistant (c)
                      "fault and nothing else. Like another track: the width of a recording of yours, band by band.");
     source.setTitle ("What it is");
     goal.setTitle ("What you want");
-    source.onChange = [this] { assistant.setSource ((Source) (source.getSelectedId() - 1)); refresh (mono); };
+    source.onChange = [this] { assistant.setSource ((Source) (source.getSelectedId() - 1)); refresh(); };
     goal.onChange = [this] {
         assistant.setGoal ((Goal) (goal.getSelectedId() - 1));
-        refresh (mono);
+        refresh();
     };
     mainButton.onClick = [this] { mainButtonClicked(); };
-    cancelButton.onClick = [this] { assistant.cancel(); refresh (mono); };
+    cancelButton.onClick = [this] { assistant.cancel(); refresh(); };
     cancelButton.setTooltip ("Stops. Nothing has been changed.");
     referenceButton.onClick = [this] { chooseReference(); };
     referenceButton.setTooltip ("The recording whose width is to be followed: WAV, AIFF, FLAC, Ogg, MP3 or WMA. You can also drop it on this page. It is only read, "
@@ -106,7 +106,7 @@ AssistantPanel::AssistantPanel (AssistantController& c) : assistant (c)
             if (assistant.getPlaying() != i + 1)
                 assistant.play (i + 1);
             assistant.keep();
-            refresh (mono);
+            refresh();
         };
         refine[(size_t) i].setButtonText ("BETTER: NEXT");
         refine[(size_t) i].setTooltip ("This one is the better of the two: it stays, and a new one takes the place of the other. Listen to both first. Up to ten rounds; "
@@ -115,7 +115,7 @@ AssistantPanel::AssistantPanel (AssistantController& c) : assistant (c)
             if (assistant.getPlaying() != i + 1)
                 assistant.play (i + 1);
             assistant.refine();
-            refresh (mono);
+            refresh();
         };
     }
     forget.setTooltip ("Forgets every choice you have made (a small file in Documents\\ZYGOTE STEREO; it never leaves this computer). Asks once more.");
@@ -124,18 +124,18 @@ AssistantPanel::AssistantPanel (AssistantController& c) : assistant (c)
             assistant.forgetTaste();
         forgetArmed = ! forgetArmed;
         forgetTime = juce::Time::getMillisecondCounter();
-        refresh (mono);
+        refresh();
     };
     watch.setTooltip ("Goes on checking the mono fold-down while the song plays, also with this window closed, against what was promised on the part that was heard.");
-    watch.onClick = [this] { assistant.setWatching (watch.getToggleState()); refresh (mono); };
+    watch.onClick = [this] { assistant.setWatching (watch.getToggleState()); refresh(); };
     hearThis.setTooltip ("Play that part and press: it is added to what was heard, and the search starts again on both.");
-    hearThis.onClick = [this] { assistant.listen (true); refresh (mono); };
+    hearThis.onClick = [this] { assistant.listen (true); refresh(); };
     fine.setTooltip ("Understood: starts counting again.");
-    fine.onClick = [this] { assistant.acknowledgeWatch(); refresh (mono); };
+    fine.onClick = [this] { assistant.acknowledgeWatch(); refresh(); };
     for (juce::Component* comp : std::initializer_list<juce::Component*> { &source, &goal, &mainButton, &cancelButton, &referenceButton, &keep[0], &keep[1], &refine[0],
                                                                            &refine[1], &forget, &watch, &hearThis, &fine })
         addAndMakeVisible (comp);
-    refresh (false);
+    refresh();
 }
 
 AssistantPanel::~AssistantPanel() = default;
@@ -150,7 +150,7 @@ void AssistantPanel::mainButtonClicked()
         case Stage::Listening: assistant.propose(); break;
         case Stage::Searching: break;
     }
-    refresh (mono);
+    refresh();
 }
 
 void AssistantPanel::chooseReference()
@@ -171,13 +171,14 @@ void AssistantPanel::filesDropped (const juce::StringArray& files, int, int)
 {
     assistant.setGoal (Goal::Reference);
     assistant.loadReference (juce::File (files[0]));
-    refresh (mono);
+    refresh();
 }
 
 //==================================================================================================
-void AssistantPanel::refresh (bool monoOutput)
+void AssistantPanel::refresh (bool monoOutput, bool bypassed)
 {
     mono = monoOutput;
+    silent = bypassed;
     const auto stage = assistant.getStage();
     const bool ready = stage == Stage::Ready, listening = stage == Stage::Listening, searching = stage == Stage::Searching;
     source.setSelectedId ((int) assistant.getSource() + 1, juce::dontSendNotification);
@@ -326,6 +327,8 @@ juce::String AssistantPanel::statusText() const
         return "Kept. Undo (Ctrl+Z) brings back what was there before.";
     if (f.alike)
         return "The two are now too alike to tell apart: keep either.";
+    if (silent)
+        return "BYPASS is on: switch it off to hear the proposals.";
     juce::String s;
     s << "Heard " << juce::roundToInt (f.facts.seconds) << " s: " << (assistant.getSource() == Source::Auto ? "it takes it for " : "") << kSourceNames[(int) f.source]
       << (f.facts.narrow ? ", mono. " : ", stereo. ");
@@ -388,7 +391,7 @@ void AssistantPanel::mouseDown (const juce::MouseEvent& e)
         if (cardArea[(size_t) i].contains (e.position) && assistant.getStage() == Stage::Ready && assistant.getCard (i).valid && (i == 0 || proposals))
         {
             assistant.play (i);
-            refresh (mono);
+            refresh();
             return;
         }
     if (proposals && hasMap() && mapArea.expanded (8.0f).contains (e.position))
@@ -398,7 +401,7 @@ void AssistantPanel::mouseDown (const juce::MouseEvent& e)
         dragging = juce::jmin (a, b) < 14.0f * scale() || assistant.getPlaying() < 1 ? (a <= b ? 1 : 2) : assistant.getPlaying();
         if (assistant.getPlaying() != dragging)
             assistant.play (dragging);
-        refresh (mono);
+        refresh();
     }
 }
 
@@ -407,7 +410,7 @@ void AssistantPanel::mouseDrag (const juce::MouseEvent& e)
     if (dragging > 0 && e.mouseWasDraggedSinceMouseDown())
     {
         assistant.moveTo (dragging, pointAt (e.position), false);
-        refresh (mono);
+        refresh();
     }
 }
 
@@ -419,7 +422,7 @@ void AssistantPanel::mouseUp (const juce::MouseEvent& e)
         const bool onIt = placeOf (c.point).getDistanceFrom (e.position) < 14.0f * scale();
         if (e.mouseWasDraggedSinceMouseDown() || ! onIt)
             assistant.moveTo (dragging, pointAt (e.position), true);
-        refresh (mono);
+        refresh();
     }
     dragging = 0;
 }

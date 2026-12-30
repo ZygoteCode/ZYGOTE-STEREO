@@ -1,4 +1,4 @@
-"""Sessions saved by the released plug-ins, 0.1.0 and 0.2.0, opened by the present one: the audio must be identical.
+"""Sessions saved by the released plug-ins, 0.1.0, 0.2.0 and 0.3.0, opened by the present one: the audio must be identical.
 
 For every preset of that version with a doubler, and a sample of the others: the released VST3 is set up through its own
 parameters in the offline host and saves its state, as a DAW does. Then a fresh instance of the released VST3 and one of
@@ -9,7 +9,7 @@ the present VST3 each load that state and render 3 s of the same material. The t
 The released bundles are kept out of the repository (benchmarks/private/baseline_<version>); they can be downloaded from the
 release pages.
 
-Usage: python validation/session_compat.py [v0.1.0] [v0.2.0] [--all]     (default: both versions)
+Usage: python validation/session_compat.py [v0.1.0] [v0.2.0] [v0.3.0] [--all]     (default: all versions)
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ import regression as reg  # noqa: E402
 import validate_presets as vp  # noqa: E402
 
 NEW = ROOT / "build" / "release" / "Source" / "ZygoteStereo_artefacts" / "Release" / "VST3" / "ZYGOTE STEREO.vst3"
-WORKERS = 8
+WORKERS = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 6
 
 
 def released(version: str) -> Path:

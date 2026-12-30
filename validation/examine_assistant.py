@@ -5,12 +5,12 @@ The rules were written before the assistant was (research/neural/assistente.md, 
      the assistant itself and by the independent measurements of this script (NumPy) on the rendered audio;
   2. on the rest of the recording, which it did not hear, the limits hold or the watch says so;
   3. against the factory presets made for that kind of source: at least as wide without breaking a limit in 8 cases of 10.
-Repairs and the goal that follows another recording have their own part: defects made on purpose, distances by band.
+Repairs, the goal that follows another recording and the guess at what is playing have their own parts.
 
 Material: excerpts cut from free collections and stems for evaluation only, kept out of the repository
 (benchmarks/generated/assistant/exam, described by material.json). Tools: zystereo_assist and zystereo_render, Release build.
 
-Usage: python validation/examine_assistant.py heard|rest|presets|repair|reference [--workers 5] [--dev]
+Usage: python validation/examine_assistant.py heard|rest|presets|repair|reference|guess [--workers 5] [--kind mix,voice,guitar,drums] [--dev]
 (--dev: on the recordings used for the design, to try out this script). Each part takes about a minute and writes benchmarks/generated/assistant/exam_<part>.json.
 """
 from __future__ import annotations
@@ -226,10 +226,13 @@ def part_presets() -> None:
     def go(job):
         r, p = job
         if p is None:
-            return assist(path(r), "--source", SOURCE[r["kind"]], "--point", "1,0", "--point", "1,1")
+            return assist(path(r), "--source", SOURCE[r["kind"]], "--point", "1,0", "--point", "1,0.5", "--point", "1,1")  # the right edge of the map
         s = vp.to_render_settings(p["parameters"])
-        return assist(path(r), "--source", SOURCE[r["kind"]], "--facts", *s)
+        return assist(path(r), "--source", SOURCE[r["kind"]], "--goal", "solid", "--facts", *s)  # same limits, nothing to search
 
+    if "--kind" in sys.argv:  # one kind of recording at a time: each takes a minute or two
+        kinds = sys.argv[sys.argv.index("--kind") + 1].split(",")
+        jobs = [j for j in jobs if j[0]["kind"] in kinds]
     out = every(go, jobs)
     res: dict[str, dict] = {}
     for (r, p), d in zip(jobs, out):
@@ -243,7 +246,7 @@ def part_presets() -> None:
             b, src = d["before"], SOURCE[r["kind"]]
             ok = b["loss"] <= LIMITS[src][0] + 0.02 and b["sideOver"] <= 0.05 and b["corrShort"] <= 0.02 and b["lowShare"] <= 0.06 and b["bassOver"] <= 1.05
             e["presets"].append([p["name"], b["width"], bool(ok)])
-    save("presets", res)
+    save("presets_" + "_".join(sorted({r["kind"] for r, _ in jobs})), res)
     for kind in ("mix", "voice", "guitar", "drums"):
         e = [x for x in res.values() if x["kind"] == kind and "assistant" in x]
         if not e:
@@ -321,9 +324,17 @@ def part_reference() -> None:
               f"within the limits in {sum(all(r['within']) for r in q)}")
 
 
+def part_guess() -> None:
+    res = every(lambda r: (r["kind"], assist(path(r), "--goal", "solid", "--facts")), clips())
+    save("guess", [(k, d["facts"]["guess"] if d["ok"] else None) for k, d in res])
+    for kind in dict.fromkeys(k for k, _ in res):
+        q = [d["facts"]["guess"] for k, d in res if k == kind and d["ok"]]
+        print(f"{kind}: {sum(g == SOURCE[kind] for g in q)} of {len(q)} taken for {SOURCE[kind]}" + "".join(f", {q.count(g)} for {g}" for g in ("voice", "instrument", "drums", "mix") if g != SOURCE[kind] and g in q))
+
+
 def save(name: str, data) -> None:
     (DATA / f"{PART}_{name}.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    {"heard": part_heard, "rest": part_rest, "presets": part_presets, "repair": part_repair, "reference": part_reference}[sys.argv[1]]()
+    {"heard": part_heard, "rest": part_rest, "presets": part_presets, "repair": part_repair, "reference": part_reference, "guess": part_guess}[sys.argv[1]]()

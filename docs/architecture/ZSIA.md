@@ -1,6 +1,6 @@
 # ZSIA — ZYGOTE Spatial Intelligence Architecture
 
-Documento di architettura di ZYGOTE STEREO v0.3. Descrive i sottosistemi, dove stanno nel codice, cosa fanno davvero
+Documento di architettura di ZYGOTE STEREO v0.4 (motore 0.3). Descrive i sottosistemi, dove stanno nel codice, cosa fanno davvero
 in questa versione e cosa resta da fare. Convenzioni matematiche: `docs/mathematics/CONVENTIONS.md`.
 
 ## Principio
@@ -33,7 +33,7 @@ campione ([`engine.md`](../dsp/engine.md) §0).
 
 ## I dieci sottosistemi
 
-| Sottosistema | Codice | Stato v0.3 |
+| Sottosistema | Codice | Stato |
 |---|---|---|
 | SPAE — Spatial Perception Analysis Engine | `Source/DSP/Analysis/StereoAnalyzer.*`, `Loudness.h` | Banco di 6 bande Linkwitz-Riley (150, 500, 1500, 4000, 10000 Hz), momenti del secondo ordine per banda su due scale (0,3 s e 3 s), correlazione, bilancio, larghezza S/M, rapporto mono, asse principale e dispersione della matrice di covarianza, attività di attacco del mid. Loudness BS.1770-4 (momentary, short-term, integrata con gating) dello stereo **e del suo fold-down mono**, con la differenza tra i due ("mono gap", che BS.1770 da solo non vede); true peak con interpolazione 4x. |
 | SDDE — Spatial Defect Detection Engine | `Source/DSP/Analysis/DefectDetector.h` | Otto rilevatori con confidenza e isteresi (1 s sopra 0,6 / 1 s sotto 0,3): immagine fuori centro, side nei bassi, correlazione negativa, polarità invertita, side più forte del mid, perdita di fold-down mono (uscita contro ingresso, per banda), immagine instabile, larghezza artificiale. Correlazione negativa e polarità devono essere confermate sopra 150 Hz: un basso in antifase è diagnosticato come side nei bassi, non come canale invertito. |
@@ -58,11 +58,20 @@ campione ([`engine.md`](../dsp/engine.md) §0).
 | ZYGOTE MOTION | LFO libero o a tempo: auto-pan, larghezza, rotazione, tremolo | `Source/DSP/Motion/` |
 | ZYGOTE SCOPE | vectorscope, correlazione, bilancio, livelli L/R/M/S, larghezza per banda, spettri M/S e L/R, mappa pan, storia | `Source/UI/Scope.*` |
 | Globale | ingresso e uscita L/R o M/S, scambio L/R, limitatore true peak, clip di sicurezza, modalità ASCE, versione del motore | `Source/DSP/Engine/StereoEngine.cpp` |
+| **Assistente** | ascolta 10–30 s, prova con il vero motore, propone due impostazioni misurate, impara il gusto, sorveglia il fold-down ([`assistant.md`](../dsp/assistant.md)) | `Source/DSP/Assistant/`, `Source/Assistant/` |
 | Monitoraggio | 8 uscite d'ascolto e 2 altoparlanti simulati, con dissolvenza di 20 ms; bypass a pari volume | `Source/DSP/Monitoring/` |
 
-## Cosa la v0.3 non fa (ancora)
+## L'assistente nell'architettura
 
-- Nessun modello ML: ogni decisione è DSP deterministico (la specifica chiede di provare prima che il DSP non basti).
+Sta **accanto** al flusso, non dentro. Il thread audio gli dà due cose: una copia dell'ingresso mentre ascolta e, se richiesto, le misure di
+`FoldWatch` (ingresso contro uscita, prima del monitoraggio). Il resto accade in un thread a bassa priorità, con motori suoi: la stessa classe
+`StereoEngine` che suona. Per l'host una proposta è un cambio di parametri come quello di un preset. Il suono resta identico campione per
+campione mentre ascolta, cerca o sorveglia.
+
+## Cosa la v0.4 non fa (ancora)
+
+- Nessuna rete neurale: ogni decisione è DSP deterministico. L'assistente è una ricerca con vincoli e un modello del gusto di cinque numeri; dove una rete
+  servirebbe davvero lo dice lo studio in `research/neural/`.
 - L'estrazione del centro è una separazione parziale (6–7 dB di rapporto segnale/errore), non uno *stem*.
 - Il look-ahead si usa solo dove è gratuito (il ritardo naturale dei doppi e del decorrelatore) o dove l'utente lo accende.
 - Nessun grafo di routing libero (quattro topologie fisse).

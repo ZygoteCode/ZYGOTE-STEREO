@@ -14,8 +14,8 @@ public:
     explicit AssistantPanel (AssistantController& controller);
     ~AssistantPanel() override;
 
-    /** Called by the editor at its own rate. monoOutput: the plug-in sits on a mono bus. */
-    void refresh (bool monoOutput);
+    /** Called by the editor at its own rate. monoOutput: the plug-in sits on a mono bus; bypassed: nothing it is set to can be heard. */
+    void refresh (bool monoOutput, bool bypassed);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -33,6 +33,7 @@ public:
     [[nodiscard]] juce::String watchText() const;
 
 private:
+    void refresh() { refresh (mono, silent); }
     void mainButtonClicked();
     void chooseReference();
     [[nodiscard]] juce::StringArray linesOf (int card) const;
@@ -56,7 +57,7 @@ private:
     int dragging = 0;            // proposal being moved on the map
     bool forgetArmed = false;    // the button asks once more
     juce::uint32 forgetTime = 0;
-    bool mono = false;
+    bool mono = false, silent = false; // as refresh() was told
     juce::String seen;           // what is on the screen, to repaint only when it changes
 };
 
