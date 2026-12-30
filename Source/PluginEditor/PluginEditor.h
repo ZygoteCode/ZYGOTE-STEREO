@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "UI/AssistantPanel.h"
 #include "UI/Controls.h"
 #include "UI/PresetBar.h"
 #include "UI/Scope.h"
@@ -15,7 +16,7 @@ class ZygoteStereoProcessor;
 /** ZYGOTE STEREO editor (same visual identity as ZYGOTE COMP): header with presets, undo/redo, A/B,
     quality, monitoring and bypass; the field analysis (vectorscope, correlation and balance, L/R/M/S
     levels, width by frequency, history, integrity report, assisted suggestions); the main controls;
-    and one page per module. Reads the engine telemetry lock-free at 30 Hz. */
+    the assistant and one page per module. Reads the engine telemetry lock-free at 30 Hz. */
 class ZygoteStereoEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -28,7 +29,8 @@ public:
 
     enum class Page
     {
-        Imager = 0,
+        Assistant = 0,
+        Imager,
         Bands,
         BandPan,
         Repair,
@@ -94,7 +96,8 @@ private:
     ui::Toggle autoGain;
 
     // module pages
-    std::array<std::unique_ptr<ui::ModulePanel>, (size_t) Page::Count> pages;
+    ui::AssistantPanel assistantPanel;
+    std::array<std::unique_ptr<ui::ModulePanel>, (size_t) Page::Count> pages; // none for the assistant
     std::array<juce::TextButton, (size_t) Page::Count> tabs;
     std::vector<std::unique_ptr<ui::Knob>> pageKnobs;
     std::vector<std::unique_ptr<ui::ChoiceBox>> pageChoices;
@@ -111,6 +114,7 @@ private:
     std::vector<std::unique_ptr<ui::StackCell>> stackCells;
     juce::TextButton resetLoudness { "RESET LUFS" };
     Page page = Page::Imager;
+    int nameTick = 0;
 
     stereo::EngineTelemetry tele {};
     juce::Rectangle<int> headerArea;

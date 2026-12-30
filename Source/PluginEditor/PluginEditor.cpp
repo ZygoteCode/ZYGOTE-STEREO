@@ -10,7 +10,7 @@ namespace
     using ui::Role;
     namespace c = ui::colours;
 
-    const char* kPageNames[] = { "IMAGER", "BANDS", "PAN / SOLO", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION", "LOOKAHEAD", "GLOBAL" };
+    const char* kPageNames[] = { "ASSISTANT", "IMAGER", "BANDS", "PAN / SOLO", "REPAIR", "SHAPER", "DOUBLER", "VOICES", "VOICE DOUBLER", "MOTION", "LOOKAHEAD", "GLOBAL" };
     const char* kViewNames[] = { "BANDS", "M/S", "L/R", "PAN MAP" };
 } // namespace
 
@@ -50,7 +50,8 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
                "first of all, or in parallel from the dry input."),
       autoGain (p.getValueTreeState(), id::autoGain, "AUTO GAIN",
                 "Keeps the output as loud as the input: K-weighted loudness of both channels over 3 s, as in LUFS meters "
-                "(engine 0.2: power of the mono fold-down). Compare at equal level.")
+                "(engine 0.2: power of the mono fold-down). Compare at equal level."),
+      assistantPanel (p.getAssistant())
 {
     auto& s = p.getValueTreeState();
 
@@ -103,6 +104,7 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
     assistTitle.setColour (juce::Label::textColourId, c::textMuted);
     assistTitle.setFont (ui::font (11.0f, true));
     addAndMakeVisible (assistTitle);
+    addChildComponent (assistantPanel);
     for (int i = 0; i < 3; ++i)
     {
         suggestionText[(size_t) i].setColour (juce::Label::textColourId, c::textSecondary);
@@ -372,6 +374,11 @@ ZygoteStereoEditor::ZygoteStereoEditor (ZygoteStereoProcessor& p)
         t.setRadioGroupId (0x57e0);
         t.setColour (juce::TextButton::buttonOnColourId, c::panelRaised.brighter (0.25f));
         t.setColour (juce::TextButton::textColourOnId, c::textPrimary); // dark text is for the accent colour
+        if ((Page) i == Page::Assistant)
+        {
+            t.setColour (juce::TextButton::textColourOffId, c::accent);
+            t.setTooltip ("Listens to 10-30 s, tries settings with the real engine and proposes two, with their numbers.");
+        }
         t.onClick = [this, i] { if (tabs[(size_t) i].getToggleState()) showPage ((Page) i); };
         addAndMakeVisible (t);
     }
@@ -392,6 +399,7 @@ ZygoteStereoEditor::~ZygoteStereoEditor()
 {
     stopTimer();
     processor.setAnalysisWanted (false);
+    processor.getAssistant().editorClosed();
     processor.getEditHistory().commitOpenActions();
     setLookAndFeel (nullptr);
 }
@@ -405,6 +413,7 @@ void ZygoteStereoEditor::showPage (Page pg)
         if (pages[(size_t) i] != nullptr)
             pages[(size_t) i]->setVisible (i == (int) pg);
     }
+    assistantPanel.setVisible (pg == Page::Assistant);
     resized();
 }
 
@@ -494,6 +503,13 @@ void ZygoteStereoEditor::refreshFromProcessor()
     }
     if (processor.getEditHistory().getChangeCount() != historySeen)
         refreshHistoryButtons();
+    if (++nameTick >= 8) // undo, A/B, the assistant and the host change the preset's name too, and any control makes it "modified"
+    {
+        nameTick = 0;
+        presetBar.update();
+    }
+    if (page == Page::Assistant)
+        assistantPanel.refresh (processor.getMainBusNumOutputChannels() == 1);
     const int n = processor.readScope (scopeL.data(), scopeR.data(), scopeInL.data(), scopeInR.data(), (int) scopeL.size());
     if (n > 0)
     {
@@ -584,7 +600,7 @@ void ZygoteStereoEditor::resized()
 
     r.reduce (px (12.0f), px (8.0f));
     // Module page and tabs at the bottom.
-    auto pageArea = r.removeFromBottom (px (150.0f));
+    auto pageArea = r.removeFromBottom (px (page == Page::Assistant ? 240.0f : 150.0f)); // the assistant has more to show
     r.removeFromBottom (px (4.0f));
     auto tabRow = r.removeFromBottom (px (26.0f));
     const int tabW = tabRow.getWidth() / (int) Page::Count;
@@ -593,6 +609,8 @@ void ZygoteStereoEditor::resized()
     for (auto& pg : pages)
         if (pg != nullptr)
             pg->setBounds (pageArea);
+    if (page == Page::Assistant)
+        assistantPanel.setBounds (pageArea);
     r.removeFromBottom (px (6.0f));
 
     // Main row.

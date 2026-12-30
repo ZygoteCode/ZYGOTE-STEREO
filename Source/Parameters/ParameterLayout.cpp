@@ -265,9 +265,10 @@ ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)
 {
     auto bind = [&] (const String& pid, void (*apply) (StereoParameters&, float, int), int index = 0) {
         auto* v = state.getRawParameterValue (pid);
-        jassert (v != nullptr);
-        if (v != nullptr)
-            bindings.push_back ({ v, apply, index });
+        const auto* parameter = state.getParameter (pid);
+        jassert (v != nullptr && parameter != nullptr);
+        if (v != nullptr && parameter != nullptr)
+            bindings.push_back ({ v, apply, index, parameter });
     };
     using P = StereoParameters;
     bind (id::bypass, [] (P& p, float v, int) { p.bypass = v >= 0.5f; });
@@ -394,6 +395,163 @@ stereo::StereoParameters ParameterReader::read() const noexcept
     for (const auto& b : bindings)
         b.apply (p, b.value->load (std::memory_order_relaxed), b.index);
     return p;
+}
+
+stereo::StereoParameters ParameterReader::asHeld (const stereo::StereoParameters& settings) const
+{
+    StereoParameters p;
+    const auto values = parameterValues (settings);
+    for (const auto& b : bindings)
+    {
+        const auto pid = b.parameter->getParameterID();
+        const auto it = std::find_if (values.begin(), values.end(), [&pid] (const ParameterValue& v) { return v.first == pid; });
+        jassert (it != values.end());
+        // As the host sets it and as the value tree reads it back: twice through the normalised range.
+        auto through = [&b] (float x) { return b.parameter->convertFrom0to1 (b.parameter->convertTo0to1 (x)); };
+        const auto range = b.parameter->getNormalisableRange().getRange();
+        b.apply (p, through (through (range.clipValue (it != values.end() ? it->second : b.parameter->convertFrom0to1 (b.parameter->getDefaultValue())))), b.index);
+    }
+    return p;
+}
+
+std::vector<ParameterValue> parameterValues (const StereoParameters& p)
+{
+    std::vector<ParameterValue> v;
+    v.reserve (200);
+    auto put = [&v] (const String& pid, double value) { v.emplace_back (pid, (float) value); };
+    auto flag = [&v] (const String& pid, bool on) { v.emplace_back (pid, on ? 1.0f : 0.0f); };
+    auto choice = [&v] (const String& pid, auto value) { v.emplace_back (pid, (float) (int) value); };
+    flag (id::bypass, p.bypass);
+    put (id::inputGain, p.inputGainDb);
+    put (id::outputGain, p.outputGainDb);
+    put (id::mix, p.mix);
+    choice (id::quality, p.quality);
+    choice (id::routing, p.routing);
+    choice (id::monitor, p.monitor);
+    flag (id::autoGain, p.autoGain);
+    choice (id::inputMode, p.inputMode);
+    choice (id::outputMode, p.outputMode);
+    flag (id::swapChannels, p.swapChannels);
+    flag (id::ceilingOn, p.ceilingOn);
+    put (id::ceiling, p.ceilingDb);
+    choice (id::asceMode, p.asce);
+    put (id::integrity, p.integrity);
+    put (id::correlationFloor, p.correlationFloor);
+    put (id::monoBelow, p.monoBelowHz);
+    put (id::monoAmount, p.monoBelowAmount);
+    choice (id::monoMode, p.monoMode);
+    flag (id::imagerOn, p.imagerOn);
+    put (id::width, p.width);
+    choice (id::widthMode, p.widthMode);
+    put (id::midGain, p.midGainDb);
+    put (id::sideGain, p.sideGainDb);
+    put (id::balance, p.balance);
+    put (id::rotation, p.rotationDeg);
+    put (id::decorrelationLow, p.decorrelationLowHz);
+    put (id::haasMax, p.haasMaxMs);
+    {
+        int index = 0;
+        for (int i = 0; i < numElementsInArray (kBandChoices); ++i)
+            if (kBandChoices[i] <= p.bands)
+                index = i;
+        put (id::bands, index);
+    }
+    for (int k = 1; k < stereo::kMaxBands; ++k)
+        put (crossoverId (k), p.crossoverHz[(std::size_t) (k - 1)]);
+    for (int k = 1; k <= stereo::kMaxBands; ++k)
+    {
+        const auto i = (std::size_t) (k - 1);
+        put (bandWidthId (k), p.bandWidth[i]);
+        put (bandMidId (k), p.bandMidDb[i]);
+        put (bandSideId (k), p.bandSideDb[i]);
+        put (bandPanId (k), p.bandPan[i]);
+        flag (bandSoloId (k), p.bandSolo[i]);
+        flag (bandMuteId (k), p.bandMute[i]);
+    }
+    put (id::transientCenter, p.transientCenter);
+    put (id::tailWidth, p.tailWidth);
+    put (id::decorrelationGuard, p.decorrelationGuard);
+    flag (id::repairOn, p.repairOn);
+    put (id::balanceFix, p.balanceCorrection);
+    put (id::centerRecovery, p.centerRecovery);
+    put (id::sideReduction, p.sideReduction);
+    put (id::sideCeiling, p.sideCeilingDb);
+    choice (id::polarity, p.polarity);
+    flag (id::delayAlign, p.delayAlign);
+    flag (id::shaperOn, p.shaperOn);
+    put (id::centerFocus, p.centerFocus);
+    put (id::sideTilt, p.sideTiltDb);
+    put (id::depth, p.depth);
+    put (id::position, p.position);
+    flag (id::doublerOn, p.doublerOn);
+    put (id::doublerVoices, p.doublerVoices);
+    put (id::doublerMix, p.doublerMix);
+    put (id::doublerSpread, p.doublerSpread);
+    put (id::doublerDetune, p.doublerDetuneScale);
+    put (id::doublerDelay, p.doublerDelayScale);
+    put (id::doublerModRate, p.doublerModRateHz);
+    put (id::doublerModDepth, p.doublerModCents);
+    put (id::doublerDrift, p.doublerDrift);
+    put (id::doublerTone, p.doublerTone);
+    put (id::doublerHpf, p.doublerHpfHz);
+    put (id::doublerAttack, p.doublerAttack);
+    put (id::doublerSeed, p.doublerSeed);
+    for (int k = 1; k <= stereo::kMaxVoices; ++k)
+    {
+        const auto i = (std::size_t) (k - 1);
+        put (voiceLevelId (k), p.voiceLevelDb[i]);
+        put (voicePanId (k), p.voicePan[i]);
+        put (voiceDelayId (k), p.voiceDelayMs[i]);
+        put (voiceDetuneId (k), p.voiceDetuneCents[i]);
+    }
+    flag (id::vocalOn, p.vocalOn);
+    choice (id::vocalStyle, p.vocalStyle);
+    put (id::vocalVoices, p.vocalVoices);
+    put (id::vocalMix, p.vocalMix);
+    put (id::vocalSpread, p.vocalSpread);
+    put (id::vocalTiming, p.vocalTiming);
+    put (id::vocalPitch, p.vocalPitch);
+    put (id::vocalTimbre, p.vocalTimbre);
+    put (id::vocalConsonants, p.vocalConsonants);
+    put (id::vocalBreaths, p.vocalBreaths);
+    flag (id::vocalPhrase, p.vocalPhraseAware);
+    put (id::vocalHpf, p.vocalHpfHz);
+    put (id::vocalTone, p.vocalTone);
+    put (id::vocalSeed, p.vocalSeed);
+    put (id::vocalNotes, p.vocalNotes);
+    put (id::vocalVibrato, p.vocalVibrato);
+    choice (id::doublingEngine, p.doublingEngine);
+    flag (id::motionOn, p.motionOn);
+    choice (id::motionMode, p.motionMode);
+    put (id::motionRate, p.motionRateHz);
+    flag (id::motionSync, p.motionSync);
+    {
+        int index = 4;
+        for (int i = 0; i < numElementsInArray (kDivisionBeats); ++i)
+            if (std::abs (kDivisionBeats[i] - p.motionBeats) < std::abs (kDivisionBeats[index] - p.motionBeats))
+                index = i;
+        put (id::motionDivision, index);
+    }
+    put (id::motionDepth, p.motionDepth);
+    put (id::motionShape, p.motionShape);
+    put (id::motionPhase, p.motionPhaseDeg);
+    choice (id::engine, p.engine);
+    flag (id::linearPhase, p.linearPhase);
+    flag (id::extractOn, p.centreOn);
+    put (id::extractCenter, p.centreDb);
+    put (id::extractSides, p.sidesDb);
+    put (id::extractFocus, p.centreFocus);
+    flag (id::limiterOn, p.limiterOn);
+    put (id::limiterCeiling, p.limiterCeilingDb);
+    put (id::limiterRelease, p.limiterReleaseMs);
+    choice (id::monoSlope, p.monoSlope);
+    flag (id::guardPerBand, p.guardPerBand);
+    flag (id::phaseAlign, p.phaseAlign);
+    put (id::doublerVanish, p.doublerVanish);
+    put (id::vocalVanish, p.vocalVanish);
+    choice (id::speaker, p.speaker);
+    flag (id::matchedBypass, p.matchedBypass);
+    return v;
 }
 
 } // namespace zygote::params

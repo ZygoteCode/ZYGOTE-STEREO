@@ -11,7 +11,8 @@ ZygoteStereoProcessor::ZygoteStereoProcessor()
       state (*this, nullptr, "ZYGOTE_STEREO_STATE", params::createParameterLayout()),
       history (*this, [] (const juce::String& pid) { return params::isMonitoringParameter (pid); },
                [] (const juce::String& pid) { return params::isExcludedFromPresets (pid); }),
-      reader (state)
+      reader (state),
+      assistant (state, reader, history)
 {
     bypassParameter = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (params::id::bypass));
     engine.setAnalysisWanted (false); // until an editor opens
@@ -52,6 +53,7 @@ void ZygoteStereoProcessor::prepareToPlay (double sampleRate, int maximumExpecte
         engine.setParameters (reader.read());
         engine.prepare (sampleRate, block);
     }
+    assistant.setSampleRate (sampleRate);
     scopeDecimation = juce::jmax (1, juce::roundToInt (sampleRate / 24000.0));
     scopeFifo.reset();
     spectrumFifo.reset();
@@ -88,9 +90,13 @@ void ZygoteStereoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         return;
     }
 
+    double songSeconds = -1.0;
     if (auto* head = getPlayHead())
         if (const auto pos = head->getPosition())
+        {
             engine.setTransport (pos->getBpm().orFallback (0.0), pos->getPpqPosition().orFallback (0.0), pos->getIsPlaying());
+            songSeconds = pos->getTimeInSeconds().orFallback (-1.0);
+        }
     engine.setParameters (reader.read());
 
     float* l = buffer.getWritePointer (0);
@@ -109,8 +115,10 @@ void ZygoteStereoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
     inputCopy.copyFrom (0, 0, l, n);
     inputCopy.copyFrom (1, 0, r, n);
+    assistant.beforeBlock (engine.foldWatch(), l, r, n, songSeconds);
 
     engine.process (l, r, n);
+    assistant.afterBlock (engine.foldWatch());
 
     if (numOut == 1)
         for (int i = 0; i < n; ++i)
@@ -215,6 +223,8 @@ void ZygoteStereoProcessor::getStateInformation (juce::MemoryBlock& destData)
     tree.setProperty ("stateVersion", params::kStateVersion, nullptr);
     tree.removeChild (tree.getChildWithName (EditHistory::kCompareType), nullptr);
     tree.appendChild (history.saveCompareState(), nullptr);
+    tree.removeChild (tree.getChildWithName (AssistantController::kStateType), nullptr);
+    tree.appendChild (assistant.saveState(), nullptr);
     if (auto xml = tree.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -227,6 +237,8 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
     auto tree = juce::ValueTree::fromXml (*xml);
     const auto compare = tree.getChildWithName (EditHistory::kCompareType);
     tree.removeChild (compare, nullptr);
+    const auto assisted = tree.getChildWithName (AssistantController::kStateType);
+    tree.removeChild (assisted, nullptr);
     const int version = tree.getProperty ("stateVersion", 1);
 
     juce::StringArray present;
@@ -239,6 +251,7 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
             if (! present.contains (ranged->getParameterID()))
                 ranged->setValueNotifyingHost (params::valueForOlderFile (*ranged, version));
     history.restoreCompareState (compare);
+    assistant.restoreState (assisted);
     reportLatency();
 }
 

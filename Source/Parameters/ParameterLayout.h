@@ -161,12 +161,21 @@ bool isMonitoringParameter (const juce::String& parameterId);
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+/** A parameter and a value in its natural unit. */
+using ParameterValue = std::pair<juce::String, float>;
+
+/** The other way round: the value of every host parameter for these engine settings. ParameterReader gives the same settings back. */
+std::vector<ParameterValue> parameterValues (const stereo::StereoParameters& settings);
+
 /** Cached raw-value pointers, read once per audio block into the engine parameters (RT-safe). */
 class ParameterReader
 {
 public:
     explicit ParameterReader (juce::AudioProcessorValueTreeState& state);
     [[nodiscard]] stereo::StereoParameters read() const noexcept;
+    /** The settings the engine would receive if the host were given these: every value on the steps and in the precision of its
+        parameter. Any thread. */
+    [[nodiscard]] stereo::StereoParameters asHeld (const stereo::StereoParameters& settings) const;
 
 private:
     struct Binding
@@ -174,6 +183,7 @@ private:
         std::atomic<float>* value;
         void (*apply) (stereo::StereoParameters&, float, int);
         int index;
+        const juce::RangedAudioParameter* parameter;
     };
     std::vector<Binding> bindings;
 };

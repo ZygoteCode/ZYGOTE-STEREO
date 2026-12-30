@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "Assistant/AssistantController.h"
 #include "DSP/Engine/StereoEngine.h"
 #include "Parameters/ParameterLayout.h"
 #include "Presets/PresetManager.h"
@@ -51,6 +52,7 @@ public:
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return state; }
     presets::PresetManager& getPresetManager();
     EditHistory& getEditHistory() noexcept { return history; }
+    AssistantController& getAssistant() noexcept { return assistant; }
 
     /** Message thread: latest engine telemetry (returns false if nothing new). */
     bool readTelemetry (stereo::EngineTelemetry& out) noexcept { return telemetry.read (out); }
@@ -75,7 +77,11 @@ protected:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
 private:
-    void timerCallback() override { reportLatency(); }
+    void timerCallback() override
+    {
+        reportLatency();
+        assistant.tick();
+    }
     void reportLatency();
     void pushScope (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
     void pushSpectrum (const float* l, const float* r, const float* il, const float* ir, int n) noexcept;
@@ -88,6 +94,8 @@ private:
     juce::AudioParameterBool* bypassParameter = nullptr;
     std::unique_ptr<presets::PresetManager> presetManager;
     TripleBuffer<stereo::EngineTelemetry> telemetry;
+
+    AssistantController assistant; // after what it refers to: it goes first
 
     juce::AudioBuffer<float> scratch, inputCopy;
     juce::AbstractFifo scopeFifo { kScopeCapacity };

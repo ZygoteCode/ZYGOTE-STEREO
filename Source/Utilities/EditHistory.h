@@ -34,8 +34,9 @@ public:
                  std::function<bool (const juce::String&)> isSessionSetting, size_t maxSteps = 200);
     ~EditHistory() override;
 
-    /** Brackets a compound user action (nestable). */
-    void beginAction();
+    /** Brackets a compound user action (nestable). Actions with the same mergeKey (not 0) that follow one another make one step:
+        listening to one proposal after the other is one thing to undo, and coming back to where it started is none. */
+    void beginAction (int mergeKey = 0);
     void endAction();
 
     /** While one exists, parameter gestures are not recorded (the AUTO adaptation). */
@@ -53,7 +54,7 @@ public:
     class ScopedAction
     {
     public:
-        explicit ScopedAction (EditHistory* h) : history (h) { if (history != nullptr) history->beginAction(); }
+        explicit ScopedAction (EditHistory* h, int mergeKey = 0) : history (h) { if (history != nullptr) history->beginAction (mergeKey); }
         ~ScopedAction() { if (history != nullptr) history->endAction(); }
     private:
         EditHistory* history;
@@ -102,6 +103,7 @@ private:
         std::vector<Change> changes;
         int slotBefore = 0, slotAfter = 0;
         juce::String contextBefore, contextAfter;
+        int mergeKey = 0;
     };
 
     [[nodiscard]] std::vector<float> capture() const;
@@ -122,7 +124,7 @@ private:
     std::vector<float> pending;
     std::vector<bool> touched;
     std::vector<int> openGestures;
-    int pendingSlot = 0;
+    int pendingSlot = 0, pendingMerge = 0;
     juce::String pendingContext;
 
     // Shared with the host's state calls.

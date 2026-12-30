@@ -68,6 +68,7 @@ void EditHistory::open()
     pending = capture();
     std::fill (touched.begin(), touched.end(), false);
     allParameters = false;
+    pendingMerge = 0;
     pendingContext = getContext != nullptr ? getContext() : juce::String();
     std::lock_guard<std::mutex> guard (lock);
     pendingSlot = activeSlot;
@@ -90,6 +91,27 @@ void EditHistory::close()
     step.slotAfter = activeSlot;
     if (step.changes.empty() && step.slotBefore == step.slotAfter && step.contextBefore == step.contextAfter)
         return;
+    step.mergeKey = pendingMerge;
+    if (step.mergeKey != 0 && position > 0 && position == steps.size() && steps.back().mergeKey == step.mergeKey && step.slotBefore == step.slotAfter)
+    {
+        // Goes on from the step before: what counts is where that one started and where this one ends.
+        auto& last = steps.back();
+        for (const auto& c : step.changes)
+        {
+            const auto it = std::find_if (last.changes.begin(), last.changes.end(), [&c] (const Change& x) { return x.index == c.index; });
+            if (it != last.changes.end())
+                it->after = c.after;
+            else
+                last.changes.push_back (c);
+        }
+        last.changes.erase (std::remove_if (last.changes.begin(), last.changes.end(), [] (const Change& x) { return std::abs (x.after - x.before) <= kTolerance; }), last.changes.end());
+        last.contextAfter = step.contextAfter;
+        if (last.changes.empty() && last.contextBefore == last.contextAfter)
+            steps.pop_back();
+        position = steps.size();
+        changeCount.fetch_add (1, std::memory_order_relaxed);
+        return;
+    }
     steps.resize (position);
     steps.push_back (std::move (step));
     if (steps.size() > maxSteps)
@@ -98,11 +120,13 @@ void EditHistory::close()
     changeCount.fetch_add (1, std::memory_order_relaxed);
 }
 
-void EditHistory::beginAction()
+void EditHistory::beginAction (int mergeKey)
 {
     if (applying)
         return;
     open();
+    if (! allParameters)
+        pendingMerge = mergeKey;
     allParameters = true;
     ++explicitDepth;
 }
