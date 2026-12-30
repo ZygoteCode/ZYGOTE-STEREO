@@ -13,6 +13,25 @@ void FieldCells::prepare (const Grid& g, int numSignals)
     square = count * count;
     data.assign ((std::size_t) g.steps * (std::size_t) (kBands * kParts * square), 0.0);
     attack = {};
+    auto warped = [&g] (double hz) { return std::tan (kPi * std::min (hz, 0.49 * g.fs) / g.fs); };
+    for (std::size_t b = 0; b < kBands; ++b)
+    {
+        const double lo = std::max (30.0, Grid::kEdgesHz[b]), hi = std::min ({ Grid::kEdgesHz[b + 1], 20000.0, 0.49 * g.fs });
+        for (auto& w : guardWeights)
+            w[b] = 0.0;
+        constexpr int places = 5;
+        for (int i = 0; i < places; ++i)
+        {
+            const double f = warped (lo * std::pow (std::max (1.0, hi / lo), (i + 0.5) / places));
+            double rest = 1.0;
+            for (std::size_t j = 0; j < kAnalysisBands; ++j)
+            {
+                const double w = j + 1 < kAnalysisBands ? f / warped (kAnalysisEdgesHz[j]) : 0.0, high = w * w * w * w / (1.0 + w * w * w * w); // Butterworth, second order
+                guardWeights[j][b] += rest * (1.0 - high) / places;
+                rest *= high;
+            }
+        }
+    }
 }
 
 FieldCells FieldCells::only (const std::vector<int>& others) const
@@ -135,7 +154,7 @@ void FieldCells::Analyser::add (FieldCells& cells, int frame, const double* cons
                 cell[b * stride + heardPart] += scale * heard;
         }
     };
-    const int square = cells.square;
+    const int part = cells.square; // values of one part
     for (int i = 0; i < count; ++i)
         for (int j = 0; j < count; ++j)
         {
@@ -143,17 +162,17 @@ void FieldCells::Analyser::add (FieldCells& cells, int frame, const double* cons
             double* cell = cells.data.data() + cells.at (step, 0, i, j);
             if (j >= i)
             {
-                sums (mr[p], mi[p], mr[q], mi[q], cell + MidMid * square, (HeardMid - MidMid) * square);
-                sums (sr[p], si[p], sr[q], si[q], cell + SideSide * square, (HeardSide - SideSide) * square);
+                sums (mr[p], mi[p], mr[q], mi[q], cell + MidMid * part, (HeardMid - MidMid) * part);
+                sums (sr[p], si[p], sr[q], si[q], cell + SideSide * part, (HeardSide - SideSide) * part);
             }
-            sums (mr[p], mi[p], sr[q], si[q], cell + MidSide * square, 0);
+            sums (mr[p], mi[p], sr[q], si[q], cell + MidSide * part, 0);
         }
     if (frame % g.framesPerStep == g.framesPerStep - 1) // the step is complete: the other halves of the symmetric parts
         for (int b = 0; b < kBands; ++b)
             for (int i = 1; i < count; ++i)
                 for (int j = 0; j < i; ++j)
-                    for (int part : { (int) MidMid, (int) SideSide, (int) HeardMid, (int) HeardSide })
-                        cells.data[cells.at (step, b, i, j) + (std::size_t) (part * square)] = cells.data[cells.at (step, b, j, i) + (std::size_t) (part * square)];
+                    for (int which : { (int) MidMid, (int) SideSide, (int) HeardMid, (int) HeardSide })
+                        cells.data[cells.at (step, b, i, j) + (std::size_t) (which * part)] = cells.data[cells.at (step, b, j, i) + (std::size_t) (which * part)];
 }
 
 } // namespace zygote::stereo::assistant

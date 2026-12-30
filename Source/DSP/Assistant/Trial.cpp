@@ -1,7 +1,6 @@
 #include "DSP/Assistant/Trial.h"
 
 #include <memory>
-#include <mutex>
 
 namespace zygote::stereo::assistant
 {
@@ -67,10 +66,14 @@ bool Trial::run (const std::vector<StereoParameters>& settings, bool differences
         return true;
     const int stretches = std::clamp ((int) std::lround (shape.steps * shape.stepSeconds() / 8.0), 1, 16);
     const int hop = shape.hop, runUpHops = (int) std::ceil ((slow ? 8.0 : std::max (0.0, runUp)) * shape.fs / hop);
-    std::mutex merging;
-    double peak = 0.0, deepest = 0.0;
-    long long guarded = 0, blocks = 0;
-    PhaseAligner::Report alignment;
+    struct Result
+    {
+        FieldCells::Attack attack;
+        double peak = 0.0, deepest = 0.0;
+        PhaseAligner::Report alignment;
+    };
+    std::vector<Result> results ((std::size_t) stretches); // added up in order at the end, whichever is ready first
+    std::vector<unsigned char> guarded ((std::size_t) shape.steps, 0);
     auto cancelled = [this] { return cancel != nullptr && cancel->load (std::memory_order_relaxed); };
 
     executor (stretches, [&] (int stretch) {
@@ -106,8 +109,8 @@ bool Trial::run (const std::vector<StereoParameters>& settings, bool differences
         std::vector<float> l ((std::size_t) hop), r ((std::size_t) hop);
         TruePeakMeter truePeak;
         truePeak.prepare();
-        double localDeepest = 0.0;
-        long long localGuarded = 0, localBlocks = 0;
+        double deepest = 0.0;
+        std::array<int, kAnalysisBands> guardedHops {};
 
         // Attacks: products of the signals above 150 Hz in the 30 ms after each onset of this stretch.
         SvfCoefficients above;
@@ -142,14 +145,25 @@ bool Trial::run (const std::vector<StereoParameters>& settings, bool differences
                         newM[n] -= mid[0][(std::size_t) (hop + n)];
                         newS[n] -= side[0][(std::size_t) (hop + n)];
                     }
-                if (k == 0 && extras != nullptr && h >= std::max (firstFrame, 3 * shape.framesPerStep)) // not the start from silence
+                if (k == 0 && extras != nullptr && h >= firstFrame)
                 {
                     for (int n = 0; n < hop; ++n)
                         truePeak.push (l[(std::size_t) n], r[(std::size_t) n]);
-                    const double guard = streams[0]->telemetry().guardSideGainDb;
-                    localDeepest = std::min (localDeepest, guard);
-                    localGuarded += guard < -1.0 ? 1 : 0;
-                    ++localBlocks;
+                    if (h < lastFrame && h >= 3 * shape.framesPerStep) // not the start from silence
+                    {
+                        const auto& guard = streams[0]->telemetry();
+                        deepest = std::min (deepest, (double) guard.guardSideGainDb);
+                        const bool last = h % shape.framesPerStep == shape.framesPerStep - 1;
+                        for (std::size_t g = 0; g < kAnalysisBands; ++g)
+                        {
+                            guardedHops[g] += guard.guardBandGainDb[g] < -1.0f ? 1 : 0;
+                            if (! last)
+                                continue;
+                            if (2 * guardedHops[g] > shape.framesPerStep)
+                                guarded[(std::size_t) (h / shape.framesPerStep)] |= (unsigned char) (1u << g);
+                            guardedHops[g] = 0;
+                        }
+                    }
                 }
             }
             for (int n = 0; n < hop; ++n)
@@ -206,29 +220,30 @@ bool Trial::run (const std::vector<StereoParameters>& settings, bool differences
             }
         }
 
-        const std::lock_guard<std::mutex> lock (merging);
+        results[(std::size_t) stretch] = { total, truePeak.takePeak(), deepest, streams[0]->telemetry().phaseAlignment };
+    });
+    played.fetch_add (count);
+
+    double peak = 0.0, deepest = 0.0;
+    for (const auto& one : results)
+    {
         for (std::size_t p = 0; p < FieldCells::kMaxSignals; ++p)
             for (std::size_t q = 0; q < FieldCells::kMaxSignals; ++q)
             {
-                cells.attack.mm[p][q] += total.mm[p][q];
-                cells.attack.ss[p][q] += total.ss[p][q];
-                cells.attack.ms[p][q] += total.ms[p][q];
+                cells.attack.mm[p][q] += one.attack.mm[p][q];
+                cells.attack.ss[p][q] += one.attack.ss[p][q];
+                cells.attack.ms[p][q] += one.attack.ms[p][q];
             }
-        cells.attack.onsets += total.onsets;
-        peak = std::max (peak, truePeak.takePeak());
-        deepest = std::min (deepest, localDeepest);
-        guarded += localGuarded;
-        blocks += localBlocks;
-        if (stretch == stretches - 1)
-            alignment = streams[0]->telemetry().phaseAlignment;
-    });
-    played.fetch_add (count);
+        cells.attack.onsets += one.attack.onsets;
+        peak = std::max (peak, one.peak);
+        deepest = std::min (deepest, one.deepest);
+    }
     if (extras != nullptr)
     {
         extras->truePeakDb = gainToDb (peak);
         extras->guardDb = deepest;
-        extras->guardShare = blocks > 0 ? (double) guarded / (double) blocks : 0.0;
-        extras->alignment = alignment;
+        extras->guarded = std::move (guarded);
+        extras->alignment = results.back().alignment;
     }
     return ! cancelled();
 }

@@ -2,12 +2,12 @@
 //
 //   zystereo_assist --in in.wav [--from s] [--seconds s] [--source auto|voice|instrument|drums|mix]
 //                   [--goal wider|solid|repair|reference] [--reference other.wav] [--point amount,character]...
-//                   [--set key=value]... [--threads n] [--facts] [--rest]
+//                   [--set key=value]... [--threads n] [--facts] [--rest] [--trace]
 //
 // Prints one JSON object: what was heard, the measures of the input and of the present settings (--set), and for every point the
 // settings found (as key=value for zystereo_render), what the engine measured with them and what the algebra had predicted.
 // Without --point: the pair a new user gets. --facts: stop after listening. --rest: what the settings do to the part of the file after
-// the stretch that was heard, against the same limits.
+// the stretch that was heard, against the same limits. --trace: every attempt of the search, on the error output.
 
 #include "DSP/Assistant/Planner.h"
 #include "RenderTool/Settings.h"
@@ -106,7 +106,7 @@ namespace
             os << (i ? "," : "") << r.sideDb[i];
         os << "],\"gap\":" << r.foldGapDb << ",\"loss\":" << r.foldLossDb << ",\"widest\":" << r.widestDb << ",\"narrowest\":" << r.narrowestDb << ",\"corr\":" << r.lowestCorrelation
            << ",\"corrBand\":" << r.lowestBand << ",\"attack\":" << r.attackDb << ",\"colour\":" << r.colourDb << ",\"foldColour\":" << r.foldColourDb << ",\"balance\":" << r.balanceDb << ",\"centre\":" << r.centreDb << ",\"centreShare\":" << r.centreShare
-           << ",\"peak\":" << r.truePeakDb << ",\"sideOver\":" << r.sideOverDb << ",\"corrShort\":" << r.correlationShort << ",\"bassOver\":" << r.bassOverDb << "}";
+           << ",\"peak\":" << r.truePeakDb << ",\"sideOver\":" << r.sideOverDb << ",\"corrShort\":" << r.correlationShort << ",\"lowShare\":" << r.lowShare << ",\"takenShare\":" << r.takenShare << ",\"bassOver\":" << r.bassOverDb << "}";
         return os.str();
     }
 
@@ -128,7 +128,7 @@ int main (int argc, char** argv)
     std::string in, reference;
     double from = 0.0, seconds = 30.0;
     int source = 0, goal = 0, workers = 3;
-    bool factsOnly = false, rest = false;
+    bool factsOnly = false, rest = false, trace = false;
     std::vector<Point> points;
     stereo::StereoParameters present;
     for (int i = 1; i < argc; ++i)
@@ -144,6 +144,7 @@ int main (int argc, char** argv)
         else if (a == "--goal") goal = oneOf (next(), { "wider", "solid", "repair", "reference" });
         else if (a == "--facts") factsOnly = true;
         else if (a == "--rest") rest = true;
+        else if (a == "--trace") trace = true;
         else if (a == "--point")
         {
             const auto t = next();
@@ -190,6 +191,11 @@ int main (int argc, char** argv)
     request.goal = (Goal) goal;
     request.source = (Source) source;
     request.executor = threads (workers);
+    if (trace)
+        request.trace = [] (double strength, const Reading& r, double over) {
+            std::fprintf (stderr, "      tried %.4f: width %.2f, over %.3f (guard %.3f, taken %.3f, low %.3f, loss %.2f, side %.2f)\n", strength, r.widthDeg, over, r.guardShare, r.takenShare, r.lowShare,
+                          r.foldLossDb, r.sideOverDb);
+        };
     tools::AudioData other;
     if (! reference.empty())
     {
@@ -247,6 +253,14 @@ int main (int argc, char** argv)
             first = false;
         }
     }
+    os << "],\"ends\":["; // on paper, the two ends of the character axis at full amount, and what holds them
+    if (! factsOnly && goal != (int) Goal::Repair)
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto end = planner.sketch ({ 1.0, (double) k });
+            os << (k ? "," : "") << "{\"width\":" << end.reading.widthDeg << ",\"heldBy\":" << (int) end.heldBy << ",\"guardShare\":" << end.reading.guardShare << ",\"strength\":" << end.strength
+               << ",\"reading\":" << describe (end.reading) << "}";
+        }
     os << "],\"weighed\":" << planner.settingsWeighed() << ",\"played\":" << planner.settingsPlayed() << ",\"seconds\":" << elapsed() << "}";
     std::printf ("%s\n", os.str().c_str());
     return 0;

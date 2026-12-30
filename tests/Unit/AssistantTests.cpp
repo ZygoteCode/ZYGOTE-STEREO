@@ -224,7 +224,13 @@ TEST_CASE ("A mixture on paper is the mixture in the engine", "[assistant]")
 
 TEST_CASE ("The same recording gives the same proposals, on one thread or on many", "[assistant]")
 {
-    const Sound s = mix (11.0);
+    Sound s = mix (30.0); // several stretches, which finish in any order
+    const Sound beat = drums (30.0, true);
+    for (std::size_t i = 0; i < s.l.size(); ++i)
+    {
+        s.l[i] = 0.6f * (s.l[i] + beat.l[i]);
+        s.r[i] = 0.6f * (s.r[i] + beat.r[i]);
+    }
     std::array<Proposal, 3> p;
     int k = 0;
     for (const Executor& e : { oneAfterTheOther(), threads (3), threads (7) })
@@ -237,8 +243,35 @@ TEST_CASE ("The same recording gives the same proposals, on one thread or on man
     }
     REQUIRE (p[0].settings == p[1].settings);
     REQUIRE (p[0].settings == p[2].settings);
-    REQUIRE (p[0].reading.widthDeg == p[1].reading.widthDeg);
-    REQUIRE (p[0].reading.loudness == p[2].reading.loudness);
+    for (const auto* q : { &p[1], &p[2] })
+    {
+        REQUIRE (p[0].reading.widthDeg == q->reading.widthDeg);
+        REQUIRE (p[0].reading.loudness == q->reading.loudness);
+        REQUIRE (p[0].reading.attackDb == q->reading.attackDb);
+        REQUIRE (p[0].reading.truePeakDb == q->reading.truePeakDb);
+        REQUIRE (p[0].reading.guardShare == q->reading.guardShare);
+        REQUIRE (p[0].predictedWidthDeg == q->predictedWidthDeg);
+    }
+    // The statistics themselves, to the last bit, in ten races.
+    const Facts facts = listenTo (s.clip(), StereoParameters());
+    REQUIRE (facts.onsets.size() > 40);
+    const Grid grid = Grid::of (s.fs, (int) s.l.size());
+    FieldCells reference;
+    REQUIRE (Trial (s.clip(), grid, facts.onsets, oneAfterTheOther(), nullptr).run ({ StereoParameters() }, false, 1.5, reference));
+    for (int race = 0; race < 10; ++race)
+    {
+        // The stretches one after the other, but in a different order every time.
+        const Executor shuffled = [race] (int n, const std::function<void (int)>& job) {
+            for (int i = 0; i < n; ++i)
+                job ((i * (race % 2 == 0 ? 1 : n - 1) + race) % n);
+        };
+        FieldCells cells;
+        REQUIRE (Trial (s.clip(), grid, facts.onsets, shuffled, nullptr).run ({ StereoParameters() }, false, 1.5, cells));
+        REQUIRE (cells.attack.mm == reference.attack.mm);
+        REQUIRE (cells.attack.ss == reference.attack.ss);
+        REQUIRE (cells.attack.ms == reference.attack.ms);
+        REQUIRE (cells.attack.onsets == reference.attack.onsets);
+    }
 }
 
 TEST_CASE ("Wider: every proposal keeps its limits and its loudness, and does what the paper said", "[assistant]")
@@ -388,6 +421,52 @@ TEST_CASE ("Repair finds what is wrong and nothing else", "[assistant]")
         REQUIRE (p.settings.monoMode == BassMonoMode::Fold);
         REQUIRE (p.reading.sideDb[0] < -12.0);
     }
+    {
+        // Everything but the bass upside down: whatever it takes, the bass must not be lost on the way.
+        Sound s = healthy;
+        for (std::size_t i = 0; i < s.r.size(); ++i)
+            s.r[i] = -s.r[i] + (float) (2.0 * 0.16 * std::sin (kTwoPi * 55.0 * (double) i / s.fs));
+        Planner planner;
+        const Proposal p = repaired (s, planner);
+        REQUIRE (p.reading.sideDb[0] < -12.0);
+        const double had = planner.original().loudness + planner.original().foldGapDb, has = p.reading.loudness + p.reading.foldGapDb;
+        REQUIRE (has > had + 3.0); // of the mono fold-down
+        REQUIRE (p.reading.foldGapDb > -1.5);
+    }
+}
+
+TEST_CASE ("Repair says what each proposal does, not what it could do", "[assistant]")
+{
+    const Sound healthy = mix (12.0);
+    {
+        Sound s = healthy;
+        for (auto& x : s.r)
+            x *= 0.6309573f; // 4 dB down
+        Planner planner;
+        REQUIRE (planner.prepare (requestFor (s, Goal::Repair, Source::Mix)));
+        REQUIRE_FALSE (planner.oneWay());
+        Proposal part, all;
+        REQUIRE (planner.tryOut ({ 0.3, 0.5 }, part));
+        REQUIRE (planner.tryOut ({ 0.8, 0.5 }, all));
+        REQUIRE (part.repaired[0].fault == Fault::Balance);
+        REQUIRE_THAT (part.repaired[0].after, WithinAbs (part.reading.centreDb, 1.0e-9));
+        REQUIRE_THAT (part.repaired[0].after, WithinAbs (1.6, 0.4));
+        REQUIRE_THAT (all.repaired[0].after, WithinAbs (0.0, 0.3));
+        REQUIRE (part.within);
+        REQUIRE (all.within);
+    }
+    {
+        // A channel upside down is turned or it is not: there is one proposal to make.
+        Sound s = healthy;
+        for (auto& x : s.r)
+            x = -x;
+        Planner planner;
+        REQUIRE (planner.prepare (requestFor (s, Goal::Repair, Source::Mix)));
+        REQUIRE (planner.oneWay());
+        Proposal p;
+        REQUIRE (planner.tryOut ({ 0.8, 0.5 }, p));
+        REQUIRE_THAT (p.repaired[0].after, WithinAbs (p.reading.foldGapDb, 1.0e-9));
+    }
 }
 
 TEST_CASE ("Like another recording: the width of every band moves towards it, within the limits", "[assistant]")
@@ -426,6 +505,204 @@ TEST_CASE ("Like another recording: the width of every band moves towards it, wi
     REQUIRE (widening.tryOut ({ 1.0, 0.0 }, p));
     REQUIRE (p.within);
     REQUIRE (p.reading.widthDeg > widening.original().widthDeg);
+}
+
+TEST_CASE ("Like another recording: what a known setting has made is found again", "[assistant]")
+{
+    // A voice over a little noise, with side in the low middle, quiet four tenths of the time.
+    Sound s = voice (15.0);
+    const int n = (int) s.l.size();
+    const auto a = test::noise (n, 61, 1.0f), b = test::noise (n, 62, 0.05f);
+    SvfCoefficients split;
+    split.set (900.0, kButterworthQ, s.fs);
+    std::array<PairSvf, 2> filter;
+    for (int i = 0; i < n; ++i)
+    {
+        Pair x (a[(size_t) i], 0.0);
+        for (auto& f : filter)
+            x = f.process (x, split).lp;
+        const double side = 0.5 * x.first(), mid = b[(size_t) i], level = std::fmod (i / s.fs, 2.5) > 1.5 ? 0.05 : 1.0;
+        s.l[(size_t) i] = (float) (level * (s.l[(size_t) i] + mid + side));
+        s.r[(size_t) i] = (float) (level * (s.r[(size_t) i] + mid - side));
+    }
+    // The decorrelated copy at full amount: what Spectral at 200 % adds.
+    Sound full = s;
+    {
+        StereoEngine engine;
+        StereoParameters p;
+        p.widthMode = WidthMode::Spectral;
+        p.width = 2.0;
+        p.decorrelationGuard = 0.5;
+        engine.setParameters (p);
+        engine.prepare (s.fs, 480);
+        REQUIRE (engine.latencyFor (p) == 0);
+        for (int i = 0; i + 480 <= n; i += 480)
+            engine.process (full.l.data() + i, full.r.data() + i, 480);
+    }
+    /** The recording with its own side and the copy in these amounts. */
+    auto made = [&] (float own, float copy) {
+        Sound t = s;
+        for (std::size_t i = 0; i < t.l.size(); ++i)
+        {
+            const float mid = 0.5f * (s.l[i] + s.r[i]), was = 0.5f * (s.l[i] - s.r[i]), side = own * was + copy * (0.5f * (full.l[i] - full.r[i]) - was);
+            t.l[i] = mid + side;
+            t.r[i] = mid - side;
+        }
+        return t;
+    };
+    auto towards = [&] (const Sound& other, Planner& planner) {
+        auto r = requestFor (s, Goal::Reference, Source::Instrument);
+        r.reference = Planner::profileOf (other.clip(), threads (4), nullptr);
+        REQUIRE (planner.prepare (r));
+        REQUIRE_FALSE (planner.facts().narrow);
+    };
+    {
+        Planner planner;
+        towards (made (1.0f, 0.45f), planner);
+        Proposal p;
+        REQUIRE (planner.tryOut ({ 1.0, 0.0 }, p));
+        INFO ("width " << p.settings.width << ", side " << p.settings.sideGainDb << " dB");
+        REQUIRE (p.within);
+        REQUIRE (p.settings.widthMode == WidthMode::Spectral);
+        REQUIRE_THAT (p.settings.width - 1.0, WithinAbs (0.45, 0.03));
+        REQUIRE_THAT (p.settings.sideGainDb, WithinAbs (0.0, 0.4));
+    }
+    {
+        // Width carries the copy and cannot go beyond the side that is left: what is asked for is what can be set.
+        Planner planner;
+        towards (made (0.3f, 0.7f), planner);
+        for (double amount : { 0.6, 1.0 })
+        {
+            const auto said = planner.sketch ({ amount, 0.0 });
+            Proposal p;
+            REQUIRE (planner.tryOut ({ amount, 0.0 }, p));
+            INFO ("amount " << amount << ", width " << p.settings.width << ", side " << p.settings.sideGainDb << " dB, " << planner.original().widthDeg << " > " << p.reading.widthDeg);
+            REQUIRE (p.settings.sideGainDb < -0.5);
+            REQUIRE_THAT (p.reading.widthDeg, WithinAbs (said.reading.widthDeg, 0.3));
+            for (std::size_t g = 1; g < kAnalysisBands; ++g)
+                REQUIRE_THAT (p.reading.sideDb[g], WithinAbs (said.reading.sideDb[g], 0.5));
+        }
+    }
+}
+
+TEST_CASE ("A source in one channel only is read without harm", "[assistant]")
+{
+    for (int silent : { 0, 1 })
+    {
+        Sound s = mix (11.0);
+        auto& quiet = silent == 0 ? s.l : s.r;
+        std::fill (quiet.begin(), quiet.end(), 0.0f);
+        for (const Goal goal : { Goal::Wider, Goal::Solid, Goal::Repair })
+        {
+            INFO ("silent channel " << silent << ", goal " << (int) goal);
+            Planner planner;
+            REQUIRE (planner.prepare (requestFor (s, goal, Source::Auto)));
+            const auto& o = planner.original();
+            for (double x : { o.centreDb, o.centreShare, o.widthDeg, o.balanceDb, o.colourDb, o.lowestCorrelation })
+                REQUIRE (std::isfinite (x));
+            REQUIRE (std::abs (o.centreDb) <= 12.0);
+            if (planner.nothingToDo())
+                continue;
+            Proposal p;
+            REQUIRE (planner.tryOut ({ 0.6, 0.5 }, p));
+            REQUIRE (std::isfinite (p.reading.widthDeg));
+            REQUIRE (std::isfinite (p.reading.loudness));
+        }
+    }
+}
+
+TEST_CASE ("What cannot be heard does not hold a sound back", "[assistant]")
+{
+    // Noise with a side of -12 dB, cut at 7 kHz, and a trace of independent hiss in each channel, 60 dB under it: up there the side is
+    // as loud as the mid.
+    const int n = 12 * 48000;
+    const auto a = test::noise (n, 51, 0.3f), b = test::noise (n, 52, 0.3f), c = test::noise (n, 53, 3.0e-4f), d = test::noise (n, 54, 3.0e-4f);
+    Sound s;
+    s.l.resize ((size_t) n);
+    s.r.resize ((size_t) n);
+    SvfCoefficients cut;
+    cut.set (7000.0, kButterworthQ, s.fs);
+    std::array<PairSvf, 12> low;
+    for (int i = 0; i < n; ++i)
+    {
+        Pair x (a[(size_t) i] + 0.25 * b[(size_t) i], a[(size_t) i] - 0.25 * b[(size_t) i]);
+        for (auto& f : low)
+            x = f.process (x, cut).lp;
+        s.l[(size_t) i] = (float) (x.first() + c[(size_t) i]);
+        s.r[(size_t) i] = (float) (x.second() + d[(size_t) i]);
+    }
+    {
+        Planner planner;
+        REQUIRE (planner.prepare (requestFor (s, Goal::Wider, Source::Mix)));
+        REQUIRE_FALSE (planner.facts().narrow);
+        REQUIRE_FALSE (planner.nothingToDo());
+        Proposal p;
+        REQUIRE (planner.tryOut ({ 0.7, 0.0 }, p));
+        REQUIRE (p.within);
+        REQUIRE (p.reading.widthDeg > planner.original().widthDeg + 1.0);
+        REQUIRE_THAT (p.reading.widthDeg, WithinAbs (p.predictedWidthDeg, 0.4));
+    }
+    // Two seconds of music, one of something quiet and out of phase, 35 dB lower: only the music decides.
+    for (int i = 0; i < n; ++i)
+        if (std::fmod (i / s.fs, 3.0) > 2.0)
+        {
+            s.l[(size_t) i] = 0.015f * a[(size_t) i];
+            s.r[(size_t) i] = 0.015f * (0.5f * b[(size_t) i] - 0.8f * a[(size_t) i]);
+        }
+    Planner planner;
+    REQUIRE (planner.prepare (requestFor (s, Goal::Wider, Source::Mix)));
+    REQUIRE_FALSE (planner.nothingToDo());
+    const int before = planner.settingsPlayed();
+    Proposal p;
+    REQUIRE (planner.tryOut ({ 0.7, 0.0 }, p));
+    INFO ("guard " << p.reading.guardShare << ", tried " << planner.settingsPlayed() - before << ", width " << planner.original().widthDeg << " > " << p.reading.widthDeg);
+    REQUIRE (p.within);
+    REQUIRE (planner.settingsPlayed() - before <= 4);
+    REQUIRE (p.reading.widthDeg > planner.original().widthDeg + 1.0);
+}
+
+TEST_CASE ("With the user's limiter and clip, and at any output level, a proposal is as loud as what was there", "[assistant]")
+{
+    const Sound s = mix (11.0);
+    struct Case
+    {
+        double output;
+        bool clip, limiter;
+    };
+    for (const Case c : { Case { 0.0, false, false }, Case { -20.0, false, false }, Case { 18.0, false, false }, Case { 8.0, true, false }, Case { 5.0, false, true }, Case { 3.0, true, true } })
+    {
+        INFO ("output " << c.output << " dB, clip " << c.clip << ", limiter " << c.limiter);
+        auto r = requestFor (s, Goal::Wider, Source::Mix);
+        r.present.outputGainDb = c.output;
+        r.present.ceilingOn = c.clip;
+        r.present.ceilingDb = -6.0;
+        r.present.limiterOn = c.limiter;
+        r.present.limiterCeilingDb = -6.0;
+        Planner planner;
+        REQUIRE (planner.prepare (r));
+        REQUIRE_FALSE (planner.nothingToDo());
+        REQUIRE_THAT (planner.original().loudness, WithinAbs (-14.0, 8.0)); // the input as it comes, whatever protects the output
+        for (const Point point : { Point { 0.4, 0.0 }, Point { 0.8, 0.8 } })
+        {
+            Proposal p;
+            REQUIRE (planner.tryOut (point, p));
+            REQUIRE (p.settings.ceilingOn == c.clip);
+            REQUIRE (p.settings.limiterOn == c.limiter);
+            REQUIRE_THAT (p.reading.loudness, WithinAbs (planner.before().loudness, 0.1));
+            // What is reported is what these settings do.
+            const Reading again = readAgain (s, p, planner.limits());
+            REQUIRE_THAT (again.loudness, WithinAbs (p.reading.loudness, 0.02));
+            REQUIRE_THAT (again.widthDeg, WithinAbs (p.reading.widthDeg, 0.01));
+            if (! c.clip && ! c.limiter)
+                REQUIRE (p.within);
+            if (p.within) // what a clip does to the colour is the user's business, what it does to the image is not
+            {
+                REQUIRE (again.foldLossDb <= planner.limits().foldLossDb + 0.06);
+                REQUIRE (again.sideOverDb <= 0.11);
+                REQUIRE (again.correlationShort <= 0.01);
+            }
+        }
+    }
 }
 
 TEST_CASE ("Too short, silent or cancelled: no proposals, no harm", "[assistant]")
@@ -541,7 +818,7 @@ TEST_CASE ("The recorder leaves out the pauses, whatever the block size, and nev
             REQUIRE (counter.allocations() == 0);
         }
         recorder.disarm();
-        REQUIRE_THAT (take.seconds(), WithinAbs (2.4, 0.01));
+        REQUIRE_THAT (take.seconds(), WithinAbs (2.4, 0.04));
         std::vector<float> kept (take.left.begin(), take.left.begin() + take.written);
         if (reference.empty())
             reference = kept;
@@ -560,11 +837,37 @@ TEST_CASE ("The recorder leaves out the pauses, whatever the block size, and nev
     REQUIRE (small.written == 30000);
 }
 
+TEST_CASE ("A constant offset is not sound", "[assistant][recorder]")
+{
+    const double fs = 48000.0;
+    auto x = test::sine ((int) fs * 4, 330.0, fs, 0.3f);
+    std::fill (x.begin() + (int) fs, x.begin() + 3 * (int) fs, 0.0f);
+    for (int offset : { 0, 1 })
+    {
+        auto y = x;
+        for (auto& v : y)
+            v += offset * 0.02f;
+        Take take (fs, (int) fs * 10);
+        ClipRecorder recorder;
+        recorder.arm (take);
+        for (int at = 0; at < (int) y.size(); at += 512)
+            recorder.push (y.data() + at, y.data() + at, std::min (512, (int) y.size() - at));
+        recorder.disarm();
+        REQUIRE_THAT (take.seconds(), WithinAbs (2.4, 0.05));
+        // What is recorded is what came in, offset included.
+        const auto first = std::find (y.begin(), y.begin() + 200, take.left[0]);
+        REQUIRE (first != y.begin() + 200);
+        REQUIRE (std::equal (first, first + 20000, take.left.begin()));
+    }
+}
+
 TEST_CASE ("Disarming while the audio thread records is safe", "[assistant][recorder]")
 {
     ClipRecorder recorder;
     std::atomic<bool> stop { false };
-    const auto x = test::noise (512, 3, 0.4f);
+    auto x = test::noise (512, 3, 0.4f);
+    x[0] = 0.0f; // a recording begins with the first sample that is sound: the second of a block
+    REQUIRE (std::abs (x[1]) > 0.01f);
     std::thread audio ([&] {
         while (! stop)
             recorder.push (x.data(), x.data(), 512);
@@ -578,7 +881,7 @@ TEST_CASE ("Disarming while the audio thread records is safe", "[assistant][reco
         recorder.disarm();
         const int n = take->written;
         for (int k = 0; k < n; ++k)
-            if (take->left[(size_t) k] != x[(size_t) (k % 512)])
+            if (take->left[(size_t) k] != x[(size_t) ((k + 1) % 512)])
                 FAIL ("sample " << k);
         take.reset(); // the memory goes: the audio thread must not touch it any more
     }

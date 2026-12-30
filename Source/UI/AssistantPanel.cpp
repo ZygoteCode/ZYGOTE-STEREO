@@ -29,8 +29,10 @@ namespace
 
     juce::Colour colourOfCard (int card) { return card == 0 ? colours::metalLight : (card == 1 ? colours::imager : colours::doubler); }
 
-    juce::String degrees (double v) { return juce::String (v, 1) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")); }
-    juce::String decibels (double v, int places = 1) { return (v > 0.0 ? "+" : "") + juce::String (v, places) + " dB"; }
+    /** With one decimal or more, and never "-0.0". */
+    juce::String number (double v, int places = 1) { return juce::String (std::abs (v) < 0.5 * std::pow (10.0, -places) ? 0.0 : v, places); }
+    juce::String degrees (double v) { return number (v) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")); }
+    juce::String decibels (double v, int places = 1) { return (v > 0.0 ? "+" : "") + number (v, places) + " dB"; }
     juce::String percent (double v) { return juce::String (juce::roundToInt (v * 100.0)) + " %"; }
     juce::String clock (double seconds)
     {
@@ -58,13 +60,15 @@ namespace
 
     juce::String describeFault (const Finding& f)
     {
+        auto side = [] (double db) { return std::abs (db) < 0.05 ? juce::String ("in the middle") : number (std::abs (db)) + (db > 0.0 ? " dB left" : " dB right"); };
+        const juce::String inMono = " (in mono " + number (f.before) + " > " + number (f.after) + " dB)";
         switch (f.fault)
         {
-            case Fault::Polarity: return "One channel upside down: turned";
-            case Fault::Phase: return "Channels out of phase: aligned";
-            case Fault::Balance: return "Centre " + juce::String (std::abs (f.before), 1) + (f.before > 0.0 ? " dB left" : " dB right") + ": moved to the middle";
+            case Fault::Polarity: return "One channel upside down: turned" + inMono;
+            case Fault::Phase: return "Channels out of phase: aligned" + inMono;
+            case Fault::Balance: return "Centre " + side (f.before) + " > " + side (f.after);
             case Fault::BassSide: return "Side in the bass " + juce::String (juce::roundToInt (f.before)) + " > " + juce::String (juce::roundToInt (f.after)) + " dB";
-            case Fault::Unstable: return "Negative correlation " + juce::String (f.before, 2) + ": held";
+            case Fault::Unstable: return "Correlation of one band " + number (f.before, 2) + " > " + number (f.after, 2);
         }
         return {};
     }
@@ -151,7 +155,7 @@ void AssistantPanel::mainButtonClicked()
 
 void AssistantPanel::chooseReference()
 {
-    chooser = std::make_unique<juce::FileChooser> ("The recording to follow", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.wma;*.m4a");
+    chooser = std::make_unique<juce::FileChooser> ("The recording to follow", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.wma");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = juce::Component::SafePointer<AssistantPanel> (this)] (const juce::FileChooser& fc) {
         if (safe != nullptr && fc.getResult().existsAsFile())
             safe->assistant.loadReference (fc.getResult());
@@ -160,7 +164,7 @@ void AssistantPanel::chooseReference()
 
 bool AssistantPanel::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;wma;m4a");
+    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;wma");
 }
 
 void AssistantPanel::filesDropped (const juce::StringArray& files, int, int)
@@ -189,14 +193,14 @@ void AssistantPanel::refresh (bool monoOutput)
                                      : "Listens to 10 to 30 s of what comes in (pauses are left out), then searches. Play the widest and loudest part: the chorus.");
     cancelButton.setVisible (listening || searching);
     referenceButton.setVisible (assistant.getGoal() == Goal::Reference && ! listening && ! searching);
-    const bool proposals = ready && ! assistant.getFindings().nothingToDo && assistant.getCard (1).valid;
     for (int i = 0; i < 2; ++i)
     {
-        const bool here = proposals && assistant.getPlaying() == i + 1;
-        keep[(size_t) i].setVisible (proposals);
+        const bool offered = ready && ! assistant.getFindings().nothingToDo && assistant.getCard (i + 1).valid;
+        const bool here = offered && assistant.getPlaying() == i + 1;
+        keep[(size_t) i].setVisible (offered);
         keep[(size_t) i].setEnabled (! (assistant.isKept() && here));
         keep[(size_t) i].setButtonText (assistant.isKept() && here ? "KEPT" : "KEEP");
-        refine[(size_t) i].setVisible (proposals && assistant.getGoal() != Goal::Repair);
+        refine[(size_t) i].setVisible (offered && assistant.getFindings().goal != Goal::Repair);
         refine[(size_t) i].setEnabled (here && assistant.canRefine());
     }
     if (forgetArmed && juce::Time::getMillisecondCounter() - forgetTime > 4000)
@@ -217,7 +221,7 @@ void AssistantPanel::refresh (bool monoOutput)
         << assistant.getNumChoices() << "|" << (int) assistant.getGoal();
     for (int i = 0; i < 3; ++i)
         now << "|" << assistant.getCard (i).point.amount << "," << assistant.getCard (i).point.character << linesOf (i).joinIntoString (";") << (int) assistant.getCard (i).measured
-            << (int) (assistant.getCard (i).heard >= 1.0);
+            << (int) (assistant.getCard (i).heard >= 1.0) << (int) assistant.getCard (i).within << (int) assistant.getCard (i).repaired.size();
     if (now != seen)
     {
         seen = now;
@@ -280,13 +284,13 @@ juce::StringArray AssistantPanel::linesOf (int card) const
     lines.add ("Width\t" + degrees (f.original.widthDeg) + to + degrees (r.widthDeg));
     const double loss = r.foldLossDb;
     const bool sameInMono = r.foldColourDb < 0.02;
-    lines.add ("In mono\t" + (std::abs (loss) < 0.05 ? juce::String (sameInMono ? "nothing lost" : "0.0 dB") : (loss > 0.0 ? "-" : "+") + juce::String (std::abs (loss), 1) + " dB")
-               + (f.goal == Goal::Wider || f.goal == Goal::Reference ? "  (limit " + juce::String (f.limits.foldLossDb, 1) + ")" : juce::String()));
-    lines.add ("Mono tone\t" + (sameInMono ? juce::String ("identical") : juce::String (r.foldColourDb, 1) + " dB of colour"));
-    lines.add ("Colour\t" + juce::String (r.colourDb, 1) + " dB");
+    lines.add ("In mono\t" + (std::abs (loss) < 0.05 ? juce::String (sameInMono ? "nothing lost" : "0.0 dB") : (loss > 0.0 ? "-" : "+") + number (std::abs (loss)) + " dB")
+               + (f.goal == Goal::Wider || f.goal == Goal::Reference ? "  (limit " + number (f.limits.foldLossDb) + ")" : juce::String()));
+    lines.add ("Mono tone\t" + (sameInMono ? juce::String ("identical") : number (r.foldColourDb) + " dB of colour"));
+    lines.add ("Colour\t" + number (r.colourDb) + " dB");
     if (f.facts.onsetsPerSecond > 0.5 && r.attackDb > -59.0)
         lines.add ("Attacks, side\t" + juce::String (juce::roundToInt (r.attackDb)) + " dB");
-    lines.add ("Peak\t" + juce::String (r.truePeakDb, 1) + " dBTP");
+    lines.add ("Peak\t" + number (r.truePeakDb) + " dBTP");
     return lines;
 }
 
@@ -324,8 +328,10 @@ juce::String AssistantPanel::statusText() const
         return "The two are now too alike to tell apart: keep either.";
     juce::String s;
     s << "Heard " << juce::roundToInt (f.facts.seconds) << " s: " << (assistant.getSource() == Source::Auto ? "it takes it for " : "") << kSourceNames[(int) f.source]
-      << (f.facts.narrow ? ", mono. " : ", stereo. ") << f.weighed << " settings weighed, " << f.played << " played by the engine, in " << juce::String (f.seconds, 1)
-      << " s. Click 1 and 2 to listen: same loudness.";
+      << (f.facts.narrow ? ", mono. " : ", stereo. ");
+    if (f.weighed > 0)
+        s << f.weighed << " settings weighed, ";
+    s << f.played << " played by the engine, in " << juce::String (f.seconds, 1) << " s. Click " << (assistant.getCard (2).valid ? "1 and 2" : "1") << " to listen: same loudness.";
     return s;
 }
 
@@ -342,7 +348,7 @@ juce::String AssistantPanel::watchText() const
             s << "At " << clock (r.worstAt) << " a part loses ";
         else
             s << "A part lost ";
-        s << juce::String (r.worstDb, 1) << " dB in mono (promised " << juce::String (p.limitDb, 1) << ")";
+        s << number (r.worstDb) << " dB in mono (promised " << number (p.limitDb) << ")";
         if (r.passages > 1)
             s << ", and " << r.passages - 1 << (r.passages == 2 ? " more part." : " more parts.");
         else
@@ -353,13 +359,14 @@ juce::String AssistantPanel::watchText() const
         return "This part is " + juce::String (juce::roundToInt (std::abs (r.unheardDb))) + (r.unheardDb > 0.0f ? " dB wider" : " dB narrower") + " than what was heard.";
     if (! r.ready)
         return r.watched > 1.0 ? "Watching. " + clock (r.watched) + " checked, all within the promise." : juce::String ("Watching: waits for sound.");
-    return "Now " + juce::String (juce::jmax (0.0f, r.lossDb), 1) + " dB lost in mono, promised " + juce::String (p.limitDb, 1) + ". " + clock (r.watched) + " checked.";
+    return "Now " + number (juce::jmax (0.0f, r.lossDb)) + " dB lost in mono, promised " + number (p.limitDb) + ". " + clock (r.watched) + " checked.";
 }
 
 //==================================================================================================
 bool AssistantPanel::hasMap() const
 {
-    return assistant.getGoal() != Goal::Repair;
+    const bool proposals = assistant.getStage() == Stage::Ready && assistant.getCard (1).valid;
+    return (proposals ? assistant.getFindings().goal : assistant.getGoal()) != Goal::Repair;
 }
 
 juce::Point<float> AssistantPanel::placeOf (Point p) const
@@ -378,7 +385,7 @@ void AssistantPanel::mouseDown (const juce::MouseEvent& e)
     const bool proposals = assistant.getStage() == Stage::Ready && assistant.getCard (1).valid && ! assistant.getFindings().nothingToDo;
     dragging = 0;
     for (int i = 0; i < 3; ++i)
-        if (cardArea[(size_t) i].contains (e.position) && assistant.getStage() == Stage::Ready && (i == 0 || proposals))
+        if (cardArea[(size_t) i].contains (e.position) && assistant.getStage() == Stage::Ready && assistant.getCard (i).valid && (i == 0 || proposals))
         {
             assistant.play (i);
             refresh (mono);
@@ -428,6 +435,8 @@ juce::String AssistantPanel::getTooltip()
             const auto& c = assistant.getCard (i);
             juce::String s ("Click to listen: as loud as the settings that were there before. ");
             s << describe (c.settings).joinIntoString (", ") << ".";
+            if (! c.within)
+                s << " Your clip or limiter takes it over one of the limits: give it more room and listen again.";
             if (assistant.getFindings().goal == Goal::Wider && juce::String (reasonOf (c.heldBy)).isNotEmpty())
                 s << " What decides how far this can go: " << reasonOf (c.heldBy) << ".";
             return s;
@@ -577,7 +586,14 @@ void AssistantPanel::paint (juce::Graphics& g)
         juce::String s = choices == 0 ? juce::String ("No choices yet. Listen to 1 and 2, then KEEP the one you prefer.")
                                       : juce::String (choices) + (choices == 1 ? " choice" : " choices") + " so far. The next proposals start from the cloud on the map.";
         if (! hasMap())
-            s = "Here there is nothing to like or dislike: 1 corrects the worst fault, 2 all of them.";
+        {
+            const auto &one = assistant.getCard (1), &two = assistant.getCard (2);
+            s = "Here there is nothing to like or dislike";
+            if (assistant.getStage() == Stage::Ready && one.valid)
+                s << (! two.valid ? ": there is one way to correct this." : (two.repaired.size() > 1 ? ": 1 corrects the worst fault, 2 all of them." : ": 1 goes a good half of the way, 2 all of it."));
+            else
+                s << ": what is wrong is measured.";
+        }
         g.drawFittedText (s, t.withTrimmedBottom (24.0f * k).toNearestInt(), juce::Justification::topLeft, 6, 0.8f);
     }
 
@@ -619,16 +635,19 @@ void AssistantPanel::paintCard (juce::Graphics& g, int card, juce::Rectangle<flo
     {
         g.setColour (colours::textMuted);
         g.setFont (font (11.5f * k));
-        g.drawFittedText (card == 0 ? "What is there now, measured on what was heard." : (card == 1 ? "First proposal" : "Second proposal"), r.toNearestInt(), juce::Justification::centred, 3, 0.8f);
+        g.drawFittedText (card == 0 ? "What is there now, measured on what was heard." : (card == 1 ? "First proposal" : (stage == Stage::Ready && assistant.getCard (1).valid && ! f.nothingToDo ? "There is one way to correct this." : "Second proposal")), r.toNearestInt(), juce::Justification::centred, 3, 0.8f);
         return;
     }
     {
         juce::String state = playing ? "PLAYING" : "CLICK TO LISTEN";
+        const bool over = card > 0 && c.measured && ! c.within;
         if (assistant.isTrying() && ! c.measured && card > 0)
             state = "MEASURING...";
         else if (! c.measured && card > 0)
             state = "ON PAPER";
-        g.setColour (playing ? colour : colours::textMuted);
+        else if (over)
+            state = playing ? "PLAYING, OVER A LIMIT" : "OVER A LIMIT";
+        g.setColour (over ? colours::meterMid : (playing ? colour : colours::textMuted));
         g.setFont (font (10.0f * k, true));
         g.drawText (state, head, juce::Justification::centredRight);
         if (card > 0 && c.heard >= 1.0 && ! assistant.isKept())
@@ -672,7 +691,8 @@ void AssistantPanel::paintCard (juce::Graphics& g, int card, juce::Rectangle<flo
             g.setFont (font (11.6f * k));
             g.setColour (colours::textMuted);
             g.drawFittedText (line.upToFirstOccurrenceOf ("\t", false, false), row.removeFromLeft (r.getWidth() * 0.44f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
-            const bool costly = line.startsWith ("Peak") && c.reading.truePeakDb > -0.05 && c.reading.truePeakDb > f.original.truePeakDb + 0.3;
+            const bool costly = (line.startsWith ("Peak") && c.reading.truePeakDb > -0.05 && c.reading.truePeakDb > f.original.truePeakDb + 0.3)
+                                || (line.startsWith ("In mono") && line.contains ("limit") && c.reading.foldLossDb > f.limits.foldLossDb + 0.1);
             g.setColour (costly ? colours::meterMid : (c.measured ? colours::textPrimary : colours::textSecondary));
             g.drawFittedText (line.fromFirstOccurrenceOf ("\t", false, false), row.toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
         }

@@ -11,6 +11,7 @@ const juce::Identifier AssistantController::kStateType { "Assistant" };
 namespace
 {
     constexpr float kSoundThreshold = 0.0018f; // -55 dBFS: the recorder's
+    int newMergeKey() { return juce::Random::getSystemRandom().nextInt (0x3fffffff) + 1; }
 
     /** What presets leave alone comes from one side, everything else from the other. */
     stereo::StereoParameters withWiringOf (const stereo::StereoParameters& wiring, stereo::StereoParameters p)
@@ -190,8 +191,13 @@ void AssistantController::cancel()
         const juce::ScopedLock lock (jobLock);
         if (next.kind != Job::Kind::None)
         {
-            next = {}; // it had not begun
-            stage = knowledge != nullptr ? Stage::Ready : Stage::Idle;
+            // It had not begun.
+            const bool searching = next.kind == Job::Kind::Search;
+            next = {};
+            if (searching)
+                backToWhatWas();
+            else
+                stage = knowledge != nullptr ? Stage::Ready : Stage::Idle;
             readingReference = false;
         }
         else
@@ -199,6 +205,13 @@ void AssistantController::cancel()
             stopWork.store (true); // receive() goes back to where it was
         }
     }
+}
+
+/** A search or a file given up: the proposals that were there, and what they were made from, are still there. */
+void AssistantController::backToWhatWas()
+{
+    stage = knowledge != nullptr ? Stage::Ready : Stage::Idle;
+    take = knowledge != nullptr ? knowledge->take : nullptr;
 }
 
 void AssistantController::startSearch()
@@ -214,31 +227,29 @@ void AssistantController::startSearch()
     }
     // The settings to come back to: what was there before the first proposal was heard, or what is there now.
     notePlaying();
-    if (! open || kept || playing < 0 || ! cards[0].valid)
+    Job job;
+    if (open && ! kept && playing >= 0 && cards[0].valid)
     {
-        cards[0] = {};
-        cards[0].valid = true;
-        cards[0].settings = reader.read();
-        for (auto* p : state.processor.getParameters())
-            cards[0].values.push_back (p->getValue());
-        nameBefore = history.getContext != nullptr ? history.getContext() : juce::String();
+        job.before = cards[0];
+        job.nameBefore = nameBefore;
     }
-    open = true;
-    kept = false;
+    else
+    {
+        job.before.valid = true;
+        job.before.settings = reader.read();
+        for (auto* p : state.processor.getParameters())
+            job.before.values.push_back (p->getValue());
+        job.nameBefore = history.getContext != nullptr ? history.getContext() : juce::String();
+    }
     trying = readingReference = false;
-    round = 0;
-    mergeKey = juce::Random::getSystemRandom().nextInt (0x3fffffff) + 1;
-    cards[1] = {};
-    cards[2] = {};
     readTaste();
 
-    Job job;
     job.kind = Job::Kind::Search;
     job.knowledge = std::make_shared<Knowledge>();
     job.knowledge->take = take;
     job.goal = goal;
     job.source = source;
-    job.present = withWiringOf (reader.read(), cards[0].settings);
+    job.present = withWiringOf (reader.read(), job.before.settings);
     job.reference = reference;
     job.taste = taste;
     submit (std::move (job));
@@ -314,12 +325,12 @@ void AssistantController::notePlaying()
 bool AssistantController::canRefine() const noexcept
 {
     return stage == Stage::Ready && ! kept && ! trying && playing >= 1 && cards[1].measured && cards[2].measured && bothHeard() && round < kMostRounds && ! findings.alike
-           && goal != Goal::Repair;
+           && findings.goal != Goal::Repair;
 }
 
 void AssistantController::learnFromChoice()
 {
-    if (playing < 1 || ! cards[1].valid || ! cards[2].valid || ! bothHeard() || goal == Goal::Repair)
+    if (playing < 1 || ! cards[1].valid || ! cards[2].valid || ! bothHeard() || findings.goal == Goal::Repair)
         return;
     readTaste(); // another instance may have written since
     taste.add ({ findings.goal, findings.source, findings.facts.narrow, cards[(size_t) playing].point, cards[(size_t) (3 - playing)].point });
@@ -363,7 +374,7 @@ void AssistantController::moveTo (int which, Point p, bool letGo)
     if (kept)
     {
         kept = false; // a new comparison starts from what was kept
-        mergeKey = juce::Random::getSystemRandom().nextInt (0x3fffffff) + 1;
+        mergeKey = newMergeKey();
     }
     findings.alike = false;
     p = { juce::jlimit (0.0, 1.0, p.amount), juce::jlimit (0.0, 1.0, p.character) };
@@ -616,10 +627,9 @@ void AssistantController::beforeBlock (FoldWatch& watch, const float* l, const f
     recorder.push (l, r, n);
     if (comparing.load (std::memory_order_relaxed))
     {
-        float peak = 0.0f;
-        for (int i = 0; i < n; ++i)
-            peak = std::max ({ peak, std::abs (l[i]), std::abs (r[i]) });
-        if (peak > kSoundThreshold)
+        // From the lowest to the highest sample of the block: a constant offset is not a sound.
+        const auto left = juce::FloatVectorOperations::findMinAndMax (l, n), right = juce::FloatVectorOperations::findMinAndMax (r, n);
+        if (juce::jmax (left.getLength(), right.getLength()) > 2.0f * kSoundThreshold || (n < 32 && juce::jmax (std::abs (l[0]), std::abs (r[0])) > kSoundThreshold))
             lastSound.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
     }
 }
@@ -756,6 +766,7 @@ AssistantController::Card AssistantController::cardOf (const Proposal& p)
 {
     Card c;
     c.valid = c.measured = true;
+    c.within = p.within;
     c.point = p.point;
     c.settings = p.settings;
     c.reading = p.reading;
@@ -800,13 +811,16 @@ AssistantController::Answer AssistantController::search (const Job& job)
     f.limits = planner.limits();
     f.original = planner.original();
     f.nothingToDo = planner.nothingToDo();
-    a.cards[0].valid = a.cards[0].measured = true;
-    a.cards[0].settings = job.present;
+    a.nameBefore = job.nameBefore;
+    a.cards[0] = job.before; // as the parameters were, wiring and all
+    a.cards[0].measured = true;
+    a.cards[0].heard = 0.0;
     a.cards[0].reading = planner.before();
     if (! f.nothingToDo)
     {
-        const auto pair = job.goal == Goal::Repair ? std::array<Point, 2> { Point { 0.3, 0.5 }, Point { 0.8, 0.5 } } : Taste::pair (job.taste.about (job.goal, f.source, f.facts.narrow));
-        for (int i = 0; i < 2; ++i)
+        const bool repair = job.goal == Goal::Repair, one = planner.oneWay();
+        const auto pair = repair ? std::array<Point, 2> { Point { one ? 0.8 : 0.3, 0.5 }, Point { 0.8, 0.5 } } : Taste::pair (job.taste.about (job.goal, f.source, f.facts.narrow));
+        for (int i = 0; i < (one ? 1 : 2); ++i)
         {
             Proposal p;
             if (! planner.tryOut (pair[(size_t) i], p) || cancelled())
@@ -817,7 +831,9 @@ AssistantController::Answer AssistantController::search (const Job& job)
             a.cards[(size_t) i + 1] = cardOf (p);
             progress.store (0.85f + 0.15f * (float) i);
         }
-        f.alike = job.goal != Goal::Repair && std::abs (a.cards[1].reading.widthDeg - a.cards[2].reading.widthDeg) < 0.6
+        // On paper there was a little room; the engine has shown that there is none worth hearing.
+        f.nothingToDo = job.goal == Goal::Wider && juce::jmax (a.cards[1].reading.widthDeg, a.cards[2].reading.widthDeg) < f.original.widthDeg + 0.8;
+        f.alike = ! repair && std::abs (a.cards[1].reading.widthDeg - a.cards[2].reading.widthDeg) < 0.6
                   && std::abs (a.cards[1].reading.colourDb - a.cards[2].reading.colourDb) < 0.1;
     }
     f.weighed = planner.settingsWeighed();
@@ -885,7 +901,6 @@ AssistantController::Answer AssistantController::readReference (const Job& job)
 
 void AssistantController::receive (Answer& a)
 {
-    const Stage resting = knowledge != nullptr ? Stage::Ready : Stage::Idle;
     if (a.kind == Job::Kind::Try)
     {
         trying = false;
@@ -903,14 +918,14 @@ void AssistantController::receive (Answer& a)
             play (a.which);
         return;
     }
-    stage = resting;
-    readingReference = false;
+    if (stage != Stage::Searching)
+        return; // the user has gone on to something else
     problem = a.problem;
-    if (a.cancelled)
-        return;
     if (a.kind == Job::Kind::Reference)
     {
-        if (! a.ok)
+        stage = knowledge != nullptr ? Stage::Ready : Stage::Idle; // what was heard stays: it may have been waiting for this file
+        readingReference = false;
+        if (a.cancelled || ! a.ok)
             return;
         {
             const juce::ScopedLock lock (sharedLock);
@@ -921,15 +936,21 @@ void AssistantController::receive (Answer& a)
             startSearch();
         return;
     }
-    if (! a.ok)
+    if (a.cancelled || ! a.ok)
+    {
+        backToWhatWas();
         return;
+    }
     knowledge = a.knowledge;
     take = knowledge->take;
     findings = a.findings;
-    const Card was = cards[0];
     cards = a.cards;
-    cards[0].settings = was.settings; // as the parameters were, wiring and all
-    cards[0].values = was.values;
+    nameBefore = a.nameBefore;
+    open = true;
+    kept = false;
+    readingReference = false;
+    round = 0;
+    mergeKey = newMergeKey();
     for (int i = 1; i < 3; ++i)
         if (cards[(size_t) i].valid)
             cards[(size_t) i].values = valuesOf (cards[(size_t) i].settings);

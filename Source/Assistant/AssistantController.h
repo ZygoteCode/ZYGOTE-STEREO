@@ -50,6 +50,7 @@ public:
     {
         bool valid = false;
         bool measured = false;     // false: moved on the map, worked out on paper, not played yet
+        bool within = true;        // no limit exceeded (the user's clip or limiter can make it happen)
         Point point;
         stereo::StereoParameters settings;
         stereo::assistant::Reading reading;
@@ -167,7 +168,9 @@ private:
         std::shared_ptr<Knowledge> knowledge;
         Goal goal = Goal::Wider;
         Source source = Source::Auto;
-        stereo::StereoParameters present;
+        Card before;               // the settings to come back to
+        juce::String nameBefore;
+        stereo::StereoParameters present; // the same, with the wiring of now
         stereo::assistant::SideProfile reference;
         stereo::assistant::Taste taste;
         int which = 1;
@@ -181,6 +184,7 @@ private:
         std::shared_ptr<Knowledge> knowledge;
         Findings findings;
         std::array<Card, 3> cards;
+        juce::String nameBefore;
         int which = 1;
         stereo::assistant::SideProfile reference;
         juce::String name, problem;
@@ -197,6 +201,7 @@ private:
 
     void startSearch();
     void searchAgain();
+    void backToWhatWas();
     void applyState (const juce::ValueTree& tree);
     [[nodiscard]] std::vector<float> valuesOf (const stereo::StereoParameters& settings) const;
     void notePlaying();

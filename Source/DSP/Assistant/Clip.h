@@ -34,8 +34,8 @@ struct Take
 };
 
 /** Records what the plug-in receives into a Take. One writer, the audio thread, which never waits; the message thread arms and
-    disarms. Pauses are left out: 0.4 s after the last sample above -55 dBFS the recording stops, and it goes on with the
-    next sound, whatever the host's block size. */
+    disarms. Pauses are left out: 0.4 s after the last sample above -55 dBFS (from 10 Hz up: a constant offset is not a sound) the
+    recording stops, and it goes on with the next sound, whatever the host's block size. */
 class ClipRecorder
 {
 public:
@@ -44,6 +44,8 @@ public:
     {
         disarm();
         hold = 0;
+        fresh = true;
+        slow = 1.0 - std::exp (-62.8 / take.sampleRate);
         target.store (&take);
     }
 
@@ -68,14 +70,22 @@ public:
         busy.store (true);
         if (Take* take = target.load())
         {
-            constexpr float threshold = 0.0017782794f;
+            constexpr double threshold = 0.0017782794;
             const int holdSamples = (int) (0.4 * take->sampleRate);
             int at = take->written.load (std::memory_order_relaxed);
             const int before = at, end = take->capacity();
             for (int i = 0; i < n; ++i)
             {
                 const float a = std::isfinite (l[i]) ? l[i] : 0.0f, b = std::isfinite (r[i]) ? r[i] : 0.0f;
-                if (std::abs (a) > threshold || std::abs (b) > threshold)
+                if (fresh)
+                {
+                    offsetL = a;
+                    offsetR = b;
+                    fresh = false;
+                }
+                offsetL += slow * (a - offsetL);
+                offsetR += slow * (b - offsetR);
+                if (std::abs (a - offsetL) > threshold || std::abs (b - offsetR) > threshold)
                     hold = holdSamples;
                 if (hold <= 0)
                     continue;
@@ -95,7 +105,10 @@ public:
 private:
     std::atomic<Take*> target { nullptr };
     std::atomic<bool> busy { false }, hearing { false };
-    int hold = 0; // written by arm() while disarmed, otherwise by the audio thread
+    // written by arm() while disarmed, otherwise by the audio thread
+    int hold = 0;
+    bool fresh = true;
+    double offsetL = 0.0, offsetR = 0.0, slow = 0.0;
 };
 
 } // namespace zygote::stereo::assistant

@@ -69,6 +69,9 @@ public:
         kParts
     };
     [[nodiscard]] double value (Part part, int step, int band, int i, int j) const noexcept { return data[at (step, band, i, j) + (std::size_t) (part * square)]; }
+    /** What the six bands of the integrity guard let through of a band of the grid, as power: its filters are gentle (12 dB per octave,
+        one after the other), and a loud bass is heard in the band above it. */
+    [[nodiscard]] double guardHears (std::size_t guardBand, std::size_t band) const noexcept { return guardWeights[guardBand][band]; }
     /** The parts of one cell, each signals() x signals() values. */
     [[nodiscard]] const double* cell (int step, int band) const noexcept { return data.data() + at (step, band, 0, 0); }
 
@@ -107,6 +110,7 @@ private:
 
     Grid shape;
     int count = 1, square = 1;
+    std::array<std::array<double, kBands>, kAnalysisBands> guardWeights {};
     std::vector<double> data;
 };
 

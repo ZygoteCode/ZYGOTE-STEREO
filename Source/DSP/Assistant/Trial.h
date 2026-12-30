@@ -33,7 +33,7 @@ public:
     {
         double truePeakDb = -120.0; // of the first signal
         double guardDb = 0.0;       // deepest reduction of the integrity guard
-        double guardShare = 0.0;    // share of the time in which it lowers the side by more than 1 dB
+        std::vector<unsigned char> guarded; // [step] one bit for each analysis band whose side it lowers by more than 1 dB for most of the step
         PhaseAligner::Report alignment {};
     };
 

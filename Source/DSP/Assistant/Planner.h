@@ -80,6 +80,8 @@ public:
         Executor executor = oneAfterTheOther();
         const std::atomic<bool>* cancel = nullptr;
         std::function<void (double)> progress; // 0..1, from the calling thread
+        /** Every attempt of tryOut(): its strength, what was measured, how far beyond the limits. For the command-line tool. */
+        std::function<void (double, const Reading&, double)> trace;
     };
 
     struct Sketch
@@ -111,6 +113,8 @@ public:
     [[nodiscard]] const Reading& before() const noexcept;   // the present settings
     /** There is nothing to do for this goal: a mono sound is as solid as can be, nothing is wrong, the limits are already met. */
     [[nodiscard]] bool nothingToDo() const noexcept;
+    /** Goal::Repair: what was found is corrected or it is not, there is nothing in between: every point is the same proposal. */
+    [[nodiscard]] bool oneWay() const noexcept;
     [[nodiscard]] long long settingsWeighed() const noexcept; // on paper
     [[nodiscard]] int settingsPlayed() const noexcept;        // by the real engine
 

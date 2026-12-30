@@ -1,6 +1,8 @@
 #include "DSP/Assistant/Planner.h"
 
 #include <mutex>
+#include <optional>
+#include <tuple>
 
 namespace zygote::stereo::assistant
 {
@@ -8,7 +10,7 @@ namespace
 {
     constexpr int kBands = Grid::kBands, kMaxSignals = FieldCells::kMaxSignals;
     constexpr double kBassHz = 120.0;     // bass mono, where the assistant takes the side away
-    constexpr double kKeepHz = 150.0;     // where it only takes back what a raise would add
+    constexpr double kKeepHz = 200.0;     // where it only takes back what a raise would add: high enough to hold everything up to 150 Hz
 
     //==============================================================================================
     // The crossovers of the engine: what they do to the side, against the mid, is a real gain that depends on the frequency.
@@ -21,35 +23,59 @@ namespace
         return (up ? a : b) / (a + b);
     }
 
-    /** Bass mono, Cut, taking a share of the side below a frequency. */
-    double bassGain (double hz, double below, double take, double fs) noexcept { return take > 0.0 ? 1.0 - take * shareOf (hz, below, fs, false) : 1.0; }
-
-    /** Six bands of the imager, crossovers at the edges of the analysis bands. */
-    double bandGain (double hz, const std::array<double, kAnalysisBands>& width, double fs) noexcept
+    /** What they let through at five places of every band of the grid: worked out once, asked thousands of times. */
+    struct Crossovers
     {
-        double sum = 0.0, rest = 1.0;
-        for (int j = 0; j < kAnalysisBands - 1; ++j)
-        {
-            const double f = kAnalysisEdgesHz[(std::size_t) j];
-            sum += width[(std::size_t) j] * rest * shareOf (hz, f, fs, false);
-            rest *= shareOf (hz, f, fs, true);
-        }
-        return sum + width[(std::size_t) (kAnalysisBands - 1)] * rest;
-    }
+        static constexpr std::size_t kPlaces = 5;
+        using Places = std::array<double, kPlaces>;
+        std::array<Places, kBands> cut {}, keep {};                     // the bass mono at kBassHz and kKeepHz
+        std::array<std::array<Places, kAnalysisBands>, kBands> band {}; // the six bands of the imager, crossovers at the edges of the analysis bands
 
-    /** RMS over a band of a gain that depends on the frequency. */
-    template <typename F>
-    double overBand (int band, double fs, F&& gain)
-    {
-        const double lo = std::max (30.0, Grid::kEdgesHz[(std::size_t) band]), hi = std::min ({ Grid::kEdgesHz[(std::size_t) band + 1], 20000.0, 0.49 * fs });
-        double sum = 0.0;
-        for (int i = 0; i < 5; ++i)
+        void prepare (double fs) noexcept
         {
-            const double g = gain (lo * std::pow (std::max (1.0, hi / lo), (i + 0.5) / 5.0));
-            sum += g * g;
+            for (std::size_t b = 0; b < kBands; ++b)
+            {
+                const double lo = std::max (30.0, Grid::kEdgesHz[b]), hi = std::min ({ Grid::kEdgesHz[b + 1], 20000.0, 0.49 * fs });
+                for (std::size_t i = 0; i < kPlaces; ++i)
+                {
+                    const double hz = lo * std::pow (std::max (1.0, hi / lo), ((double) i + 0.5) / (double) kPlaces);
+                    cut[b][i] = shareOf (hz, kBassHz, fs, false);
+                    keep[b][i] = shareOf (hz, kKeepHz, fs, false);
+                    double rest = 1.0;
+                    for (std::size_t j = 0; j < kAnalysisBands - 1; ++j)
+                    {
+                        band[b][j][i] = rest * shareOf (hz, kAnalysisEdgesHz[j], fs, false);
+                        rest *= shareOf (hz, kAnalysisEdgesHz[j], fs, true);
+                    }
+                    band[b][kAnalysisBands - 1][i] = rest;
+                }
+            }
         }
-        return std::sqrt (sum / 5.0);
-    }
+
+        /** Bass mono, Cut, taking a share of the side below a frequency: RMS of the gain over a band. */
+        [[nodiscard]] double bass (std::size_t b, double hz, double take) const noexcept
+        {
+            const Places& below = hz < 0.5 * (kBassHz + kKeepHz) ? cut[b] : keep[b];
+            double sum = 0.0;
+            for (double share : below)
+                sum += (1.0 - take * share) * (1.0 - take * share);
+            return std::sqrt (sum / (double) kPlaces);
+        }
+
+        /** Six bands of the imager with these widths. */
+        [[nodiscard]] double bands (std::size_t b, const std::array<double, kAnalysisBands>& width) const noexcept
+        {
+            double sum = 0.0;
+            for (std::size_t i = 0; i < kPlaces; ++i)
+            {
+                double g = 0.0;
+                for (std::size_t j = 0; j < kAnalysisBands; ++j)
+                    g += width[j] * band[b][j][i];
+                sum += g * g;
+            }
+            return std::sqrt (sum / (double) kPlaces);
+        }
+    };
 
     //==============================================================================================
     /** What the engine can add to a sound; each has one amount, in which the engine is linear. */
@@ -74,6 +100,11 @@ namespace
     };
 
     bool isWidthMode (Ingredient i) noexcept { return i == Ingredient::Spectral || i == Ingredient::Decorrelate; }
+    /** A second performance, never the same twice. */
+    bool isPerformance (Ingredient i) noexcept
+    {
+        return i == Ingredient::VoiceNatural || i == Ingredient::VoiceTight || i == Ingredient::Double || i == Ingredient::DoubleTight;
+    }
 
     void put (StereoParameters& p, const Part& part, double amount) noexcept
     {
@@ -167,11 +198,15 @@ struct Planner::Work
     StereoParameters neutral;
     bool nothing = false;
     bool plain = false;       // no crossover in the bass: its phase rotation would push the peaks of a loud master over the top
+    double guardFloor = 0.0;  // Way::Added: correlation at which the integrity guard holds a band (chooseFloor)
+    double blendFrom = 0.0, blendTo = 1.0; // Way::Added: the part of the character axis that has room (chooseBlend)
 
+    Crossovers crossovers;
     FieldCells cells;         // signal 0: the input; then one signal per ingredient
     std::vector<Part> parts;  // parts[k]: signal k + 1
     int clean = -1, rich = -1; // signals of the two ends of the character axis (Way::Added; Match uses clean)
     std::array<double, kMaxSignals> power {}; // side of each ingredient at full amount, against the mid of the input
+    std::array<std::array<double, kBands>, kMaxSignals> copySide {}; // Match: the same by band, as a mean power of the loud moments
     std::vector<Finding> faults;              // Mend, the worst first
 
     mutable std::mutex onPaper;
@@ -189,12 +224,10 @@ struct Planner::Work
     {
         Mixture m;
         m.mid[0] = 1.0;
-        const double own = dbToGain (d.ownDb), fs = trial->grid().fs;
-        for (int b = 0; b < kBands; ++b)
+        const double own = dbToGain (d.ownDb);
+        for (std::size_t i = 0; i < kBands; ++i)
         {
-            const auto i = (std::size_t) b;
-            const double bass = d.bassTake > 0.0 ? overBand (b, fs, [&] (double hz) { return bassGain (hz, d.bassHz, d.bassTake, fs); }) : 1.0;
-            const double bands = d.byBand ? overBand (b, fs, [&] (double hz) { return bandGain (hz, d.bandWidth, fs); }) : 1.0;
+            const double bass = d.bassTake > 0.0 ? crossovers.bass (i, d.bassHz, d.bassTake) : 1.0, bands = d.byBand ? crossovers.bands (i, d.bandWidth) : 1.0;
             m.side[0][i] = own * bands * bass;
             for (std::size_t k = 1; k <= parts.size(); ++k)
                 m.side[k][i] = d.part[k] * bass;
@@ -261,7 +294,7 @@ struct Planner::Work
     [[nodiscard]] double blendOf (double c) const noexcept
     {
         const bool exclusive = way == Way::Match || character == Character::AiryToFull; // no way to be halfway between the two
-        return exclusive ? (c < 0.5 ? 0.0 : 1.0) : clamp ((c - 0.2) / 0.6, 0.0, 1.0);
+        return exclusive ? (c < 0.5 ? 0.0 : 1.0) : blendFrom + (blendTo - blendFrom) * clamp ((c - 0.2) / 0.6, 0.0, 1.0);
     }
 
     /** Amount of an ingredient that adds this much side power (against the mid of the input). */
@@ -292,8 +325,9 @@ struct Planner::Work
         return std::sqrt (most);
     }
 
-    /** What to turn for a strength at a place of the character axis. The strength is, for Way::Added, the root of the added side power. */
-    [[nodiscard]] Dose doseOf (double strength, double c) const
+    /** What to turn for a strength at a place of the character axis. The strength is, for Way::Added, the root of the added side power.
+        lower: of the guard's floor. */
+    [[nodiscard]] Dose doseOf (double strength, double c, double lower = 0.0) const
     {
         Dose d;
         const double blend = blendOf (c);
@@ -320,7 +354,7 @@ struct Planner::Work
                     d.part[(std::size_t) rich] = b;
                 // The guard holds, band by band, the moments that were at the edge already: they do not have to hold back the rest.
                 if (! facts.narrow)
-                    d.floor = std::min (limits.correlation, original.lowestCorrelation - 0.02);
+                    d.floor = std::max (-0.95, guardFloor - lower);
                 break;
             }
             case Way::Solid:
@@ -355,18 +389,13 @@ struct Planner::Work
         const int copy = facts.narrow && blend >= 0.5 ? rich : clean;
         const auto mean = reader.average (reader.input());
         const auto& weights = reader.weights();
-        std::array<double, kBands> wanted {}, added {};
+        const auto& added = copySide[(std::size_t) std::max (0, copy)];
+        std::array<double, kBands> wanted {};
         for (std::size_t b = 0; b < kBands; ++b)
         {
             const double from = std::atan2 (std::sqrt (mean.ss[b]), std::sqrt (mean.mm[b]) + 1.0e-12), to = std::atan (std::sqrt (std::max (0.0, rq.reference.ratio[b])));
             wanted[b] = from + share * (to - from);
         }
-        const int steps = cells.grid().steps - Reader::kSettling;
-        if (copy > 0 && steps > 0)
-            for (int t = Reader::kSettling; t < cells.grid().steps; ++t)
-                for (int b = 0; b < kBands; ++b)
-                    added[(std::size_t) b] += cells.value (FieldCells::SideSide, t, b, copy, copy) / steps;
-
         auto distance = [&] (const Dose& d) {
             const Mixture m = mixtureOf (d);
             double sum = 0.0;
@@ -423,10 +452,15 @@ struct Planner::Work
             }
             else if (! facts.narrow)
             {
-                settle (-12.0, 9.0, [] (Dose& x, double v) { x.ownDb = v; });
+                // Width carries the copy, Side what is left of the sound's own: the copy cannot be more than that.
+                settle (-12.0, 9.0, [copy] (Dose& x, double v) {
+                    x.ownDb = v;
+                    if (copy > 0)
+                        x.part[(std::size_t) copy] = std::min (x.part[(std::size_t) copy], dbToGain (v));
+                });
             }
             if (copy > 0)
-                settle (0.0, 1.0, [copy] (Dose& x, double v) { x.part[(std::size_t) copy] = v; });
+                settle (0.0, std::min (1.0, dbToGain (d.ownDb)), [copy] (Dose& x, double v) { x.part[(std::size_t) copy] = v; });
         }
         if (std::abs (d.ownDb) < 0.2)
             d.ownDb = 0.0;
@@ -442,10 +476,26 @@ struct Planner::Work
     [[nodiscard]] Excess excessOf (const Reading& r) const
     {
         if (way != Way::Solid)
-            return Reader::excess (r, limits);
+        {
+            Excess e = Reader::excess (r, limits);
+            if (way == Way::Added) // who asks for more does not want to lose anything on the way
+                e[(std::size_t) Bound::Correlation] = std::max (e[(std::size_t) Bound::Correlation], (r.takenShare - 0.05) / 0.05);
+            return e;
+        }
         Excess e;
         e.fill (-1.0e6);
         e[(std::size_t) Bound::Range] = 0.4 * original.widthDeg - r.widthDeg;
+        return e;
+    }
+
+    /** The same for a setting, with some room for what changes from one time to the next: the loss of a double in the fold-down varies
+        by a tenth of a dB or so. */
+    [[nodiscard]] Excess excessOf (const Reading& r, const Dose& d) const
+    {
+        Excess e = excessOf (r);
+        for (std::size_t k = 1; k <= parts.size(); ++k)
+            if (d.part[k] > 0.0 && isPerformance (parts[k - 1].what))
+                e[(std::size_t) Bound::Fold] += 0.15;
         return e;
     }
 
@@ -453,7 +503,7 @@ struct Planner::Work
     struct Offset
     {
         Excess by {};
-        double degrees = 0.0, strength = 1.0;
+        double degrees = 0.0, strength = 1.0, lower = 0.0; // lower: see doseOf()
         [[nodiscard]] double share (double s) const noexcept { return clamp (s / std::max (1.0e-9, strength), 0.0, 1.5); }
     };
 
@@ -461,7 +511,8 @@ struct Planner::Work
     [[nodiscard]] double strongest (double c, Bound& which, const Offset& offset = {}) const
     {
         auto over = [&] (double strength, Bound& b) {
-            Excess e = excessOf (paper (doseOf (strength, c)));
+            const Dose d = doseOf (strength, c, offset.lower);
+            Excess e = excessOf (paper (d), d);
             const double share = offset.share (strength);
             for (std::size_t i = 0; i < e.size(); ++i)
                 e[i] += share * offset.by[i];
@@ -495,7 +546,7 @@ struct Planner::Work
         for (int i = 0; i < 13; ++i)
         {
             const double mid = 0.5 * (lo + hi);
-            ((paper (doseOf (mid, c)).widthDeg + offset.share (mid) * offset.degrees < degrees) == rising ? lo : hi) = mid;
+            ((paper (doseOf (mid, c, offset.lower)).widthDeg + offset.share (mid) * offset.degrees < degrees) == rising ? lo : hi) = mid;
         }
         return 0.5 * (lo + hi);
     }
@@ -503,35 +554,107 @@ struct Planner::Work
     //==============================================================================================
     [[nodiscard]] StereoParameters legal (const StereoParameters& p) const { return rq.legal ? rq.legal (p) : Planner::rounded (p); }
 
+    /** Settings that listen before they act. */
+    [[nodiscard]] static bool findsItsPlace (const StereoParameters& p) noexcept
+    {
+        return p.asce == AsceMode::Auto || (p.repairOn && (p.phaseAlign || p.delayAlign || p.polarity == PolarityMode::Auto || p.balanceCorrection > 0.0));
+    }
+
     /** One setting through the real engine. */
-    bool measure (const StereoParameters& p, Reading& reading, Trial::Extras& extras) const
+    static bool play (const Trial& t, const Reader& against, const Limits& allowed, const StereoParameters& p, Reading& reading, Trial::Extras& extras)
     {
         FieldCells one;
-        const bool slow = p.repairOn && (p.phaseAlign || p.delayAlign || p.polarity == PolarityMode::Auto || p.balanceCorrection > 0.0);
-        if (! trial->run ({ p }, false, 1.5, one, &extras, slow))
+        if (! t.run ({ p }, false, 1.5, one, &extras, findsItsPlace (p)))
             return false;
         Field f;
         f.make (one, Mixture::only (0));
-        reading = reader.read (f, limits);
+        f.noteGuard (extras.guarded);
+        reading = against.read (f, allowed);
         reading.truePeakDb = extras.truePeakDb;
-        reading.guardShare = extras.guardShare;
         return true;
     }
+    bool measure (const StereoParameters& p, Reading& reading, Trial::Extras& extras) const { return play (*trial, reader, limits, p, reading, extras); }
 
-    /** As loud as the present settings, with the output gain. */
-    bool matchLoudness (Proposal& result) const
+    /** The user's limiter and clip act on the result of the settings: the search goes on without them, the last word is with them. */
+    [[nodiscard]] static StereoParameters unprotected (StereoParameters p) noexcept
     {
-        const double wanted = before.loudness > -70.0 ? before.loudness : original.loudness;
-        const double gain = clamp (std::round (10.0 * (wanted - result.reading.loudness)) / 10.0, -12.0, 12.0);
-        result.settings.outputGainDb = gain;
-        result.settings = legal (result.settings);
-        if (result.settings.limiterOn || result.settings.ceilingOn)
+        p.limiterOn = p.ceilingOn = false;
+        return p;
+    }
+    [[nodiscard]] StereoParameters asProtected (StereoParameters p) const noexcept
+    {
+        p.limiterOn = rq.present.limiterOn;
+        p.ceilingOn = rq.present.ceilingOn;
+        return p;
+    }
+
+    /** Does the image keep its limits? Not asked about the colour: a repair changes it on purpose, and that of a clip is the user's. */
+    [[nodiscard]] bool imageHolds (const Reading& r) const
+    {
+        Excess e = excessOf (r);
+        for (Bound b : { Bound::Attack, Bound::Colour, Bound::FoldColour })
+            e[(std::size_t) b] = -1.0e6;
+        Bound which = Bound::None;
+        return Reader::worst (e, which) <= 0.05;
+    }
+
+    [[nodiscard]] double wantedLoudness() const noexcept { return before.loudness > -70.0 ? before.loudness : original.loudness; }
+    [[nodiscard]] static double outputGain (double db) noexcept { return clamp (std::round (10.0 * db) / 10.0, -24.0, 24.0); }
+
+    /** As loud as the present settings, with the output gain and through what protects the output. */
+    bool finish (Proposal& result) const
+    {
+        auto& p = result.settings;
+        auto& r = result.reading;
+        const double had = p.outputGainDb;
+        p.outputGainDb = outputGain (had + wantedLoudness() - r.loudness);
+        p = legal (asProtected (p));
+        if (! (p.limiterOn || p.ceilingOn))
         {
-            Trial::Extras extras; // what protects the output hears the gain
-            return measure (result.settings, result.reading, extras);
+            r.loudness += p.outputGainDb - had;
+            r.truePeakDb += p.outputGainDb - had;
+            return true;
         }
-        result.reading.loudness += gain;
-        result.reading.truePeakDb += gain;
+        // They take back a part of the gain, the more the louder: played again until it is as loud as it should be.
+        struct Tried
+        {
+            double gain = 0.0, loudness = 0.0;
+        };
+        std::optional<Tried> low, high, last; // nearest below and above, and the one before
+        StereoParameters best = p;
+        Reading bestReading;
+        double least = 1.0e9;
+        for (int i = 0; i < 8; ++i)
+        {
+            Trial::Extras extras;
+            if (! measure (p, r, extras))
+                return false;
+            const double missing = wantedLoudness() - r.loudness;
+            const Tried now { p.outputGainDb, r.loudness };
+            if (std::abs (missing) < least)
+            {
+                least = std::abs (missing);
+                best = p;
+                bestReading = r;
+            }
+            if (least < 0.06)
+                break;
+            (missing > 0.0 ? low : high) = now;
+            double next = now.gain + missing;
+            if (low && high)
+                next = low->gain + (wantedLoudness() - low->loudness) * (high->gain - low->gain) / std::max (0.01, high->loudness - low->loudness);
+            else if (last)
+                next = now.gain + 1.3 * missing / clamp ((now.loudness - last->loudness) / (now.gain - last->gain), 0.05, 1.0);
+            last = now;
+            next = outputGain (next);
+            if (std::abs (next - now.gain) < 0.05 || (low && std::abs (next - low->gain) < 0.05) || (high && std::abs (next - high->gain) < 0.05))
+                break; // between two steps of the control
+            p.outputGainDb = next;
+            p = legal (p);
+        }
+        p = best;
+        r = bestReading;
+        result.within = result.within && imageHolds (r);
         return true;
     }
 
@@ -542,6 +665,8 @@ struct Planner::Work
     }
 
     void chooseLimits();
+    void chooseFloor();
+    void chooseBlend();
     bool learnParts();
     [[nodiscard]] int cheapest (int first, int count) const;
     [[nodiscard]] StereoParameters mended (const std::vector<Finding>& cures, double strength) const;
@@ -561,6 +686,64 @@ void Planner::Work::chooseLimits()
         case Source::Instrument:
         case Source::Auto: limits = { 1.5, -3.5, 0.0, -7.0, 2.0, 2.0, -15.0 }; break;
     }
+}
+
+/** Where the guard holds while the side goes up. At the limit itself it firms up the moments that came in beyond it, and they no
+    longer hold back all the others. But it works on tenths of a second, the limit on seconds: a sound with much side in its short
+    pauses would keep it busy for nothing, and one that is beyond the limit all the time would lose its width (takenShare). Then
+    lower: the highest place that leaves about as much room as the best one, at both ends of the character. */
+void Planner::Work::chooseFloor()
+{
+    guardFloor = limits.correlation;
+    if (facts.narrow)
+        return;
+    const std::array<double, 4> places { limits.correlation, limits.correlation - 0.2, limits.correlation - 0.4, std::min (limits.correlation - 0.6, original.lowestCorrelation - 0.02) };
+    std::array<double, 4> room {};
+    for (std::size_t i = 0; i < places.size(); ++i)
+    {
+        guardFloor = std::max (-0.95, places[i]);
+        for (double c : { 0.0, 1.0 })
+        {
+            Bound unused = Bound::None;
+            const double strength = strongest (c, unused);
+            room[i] += strength > 0.0 ? std::max (0.0, paper (doseOf (strength, c)).widthDeg - original.widthDeg) : 0.0;
+        }
+    }
+    const double most = *std::max_element (room.begin(), room.end());
+    for (std::size_t i = 0; i < places.size(); ++i)
+        if (room[i] >= 0.9 * most - 0.3)
+        {
+            guardFloor = std::max (-0.95, places[i]);
+            break;
+        }
+}
+
+/** A sound may have no room at one end of the character axis (a mix whose widest moment is at the limit takes no more of its own side,
+    but air on top it takes): the axis then begins where there is some, so that no place on the map is a place where nothing happens. */
+void Planner::Work::chooseBlend()
+{
+    if (clean <= 0 || rich <= 0 || blendOf (0.0) == blendOf (0.4)) // no axis, or one with nothing in between
+        return;
+    constexpr int places = 5;
+    std::array<double, places> room {};
+    for (int i = 0; i < places; ++i)
+    {
+        blendFrom = blendTo = (double) i / (places - 1);
+        Bound unused = Bound::None;
+        room[(std::size_t) i] = paper (doseOf (strongest (0.5, unused), 0.5)).widthDeg - original.widthDeg;
+    }
+    const double enough = std::max (1.0, 0.3 * *std::max_element (room.begin(), room.end()));
+    int first = 0, last = places - 1;
+    while (first < places - 1 && room[(std::size_t) first] < enough)
+        ++first;
+    while (last > 0 && room[(std::size_t) last] < enough)
+        --last;
+    blendFrom = 0.0;
+    blendTo = 1.0;
+    if (first > last)
+        return; // nowhere: nothing to do
+    blendFrom = (double) std::min (first, places - 2) / (places - 1);
+    blendTo = std::max (blendFrom + 1.0 / (places - 1), (double) last / (places - 1));
 }
 
 /** Of several ingredients that could do the same job, the one that costs least at the same width; one that is near the end of its
@@ -687,6 +870,13 @@ bool Planner::Work::learnParts()
     cells = cells.only (kept);
     parts = chosen;
     power = powers;
+    if (way == Way::Match)
+        for (std::size_t k = 1; k <= parts.size(); ++k)
+        {
+            Field copy;
+            copy.make (cells, Mixture::only ((int) k));
+            copySide[k] = reader.average (copy).ss;
+        }
     return true;
 }
 
@@ -723,6 +913,20 @@ StereoParameters Planner::Work::mended (const std::vector<Finding>& cures, doubl
     return p;
 }
 
+/** The measure that shows a fault. */
+static double evidenceOf (Fault fault, const Reading& r) noexcept
+{
+    switch (fault)
+    {
+        case Fault::Polarity:
+        case Fault::Phase: return r.foldGapDb;
+        case Fault::Balance: return r.centreDb;
+        case Fault::BassSide: return r.sideDb[0];
+        case Fault::Unstable: return r.lowestCorrelation;
+    }
+    return 0.0;
+}
+
 /** Looks for what is wrong, and keeps a fault only if the engine can show that its correction makes it better. */
 bool Planner::Work::diagnose()
 {
@@ -733,17 +937,21 @@ bool Planner::Work::diagnose()
     std::vector<Finding> cures;
     Reading now = original;
     Trial::Extras extras;
-    auto cured = [&] (Finding f, auto&& measureOf, double least, double severity) {
+    // least: by how much the measure has to get better, on a scale where more is better.
+    auto cured = [&] (Fault fault, int band, double least, double severity) {
+        Finding f { fault, evidenceOf (fault, now), 0.0, band };
         auto with = cures;
         with.push_back (f);
         Reading after;
         if (! measure (legal (mended (with, 1.0)), after, extras))
             return false;
-        if (measureOf (after) >= measureOf (now) + least && after.foldGapDb > now.foldGapDb - 0.3)
+        auto good = [fault] (const Reading& r) {
+            const double x = evidenceOf (fault, r);
+            return fault == Fault::Balance ? -std::abs (x) : (fault == Fault::BassSide ? -x : x);
+        };
+        if (good (after) >= good (now) + least && after.foldGapDb > now.foldGapDb - 0.3)
         {
-            f.after = f.fault == Fault::Balance ? after.centreDb : measureOf (after) * (f.fault == Fault::BassSide ? -1.0 : 1.0);
             cures = with;
-            cures.back() = f;
             found.push_back ({ severity, f });
             now = after;
         }
@@ -751,37 +959,39 @@ bool Planner::Work::diagnose()
     };
 
     const double upper = upperCorrelation (reader.average (reader.input()));
-    auto fold = [] (const Reading& r) { return r.foldGapDb; };
     if (upper < 0.9 && original.foldGapDb < -0.5)
     {
-        const std::size_t none = found.size();
-        if (! cured ({ Fault::Phase, original.foldGapDb, 0.0, -1 }, fold, 0.7, 10.0))
-            return false;
-        const bool simple = extras.alignment.engaged && extras.alignment.inverted && extras.alignment.sections == 0 && std::abs (extras.alignment.lagMs) < 0.03;
-        if (found.size() > none && (simple || ! extras.alignment.engaged))
-        {
-            found.pop_back(); // only upside down (or a coincidence): the plain switch does it
-            cures.pop_back();
-            now = original;
-        }
-        if (found.size() == none && upper < -0.3)
-            if (! cured ({ Fault::Polarity, original.foldGapDb, 0.0, -1 }, fold, 0.7, 10.0))
+        // Upside down: the plain switch, unless an alignment at every frequency does clearly better.
+        if (upper < -0.3)
+            if (! cured (Fault::Polarity, -1, 0.7, 10.0))
                 return false;
+        if (now.foldGapDb < -0.3)
+        {
+            const auto turned = std::make_tuple (found, cures, now);
+            found.clear();
+            cures.clear();
+            now = original;
+            if (! cured (Fault::Phase, -1, 0.3, 10.0))
+                return false;
+            const auto& report = extras.alignment; // a little is enough if the aligner has found something to align
+            const bool real = report.engaged && (report.inverted || report.sections > 0 || std::abs (report.lagMs) > 0.04);
+            const bool better = ! found.empty() && real && now.foldGapDb > std::get<2> (turned).foldGapDb + (std::get<0> (turned).empty() ? 0.0 : 0.5);
+            if (! better)
+                std::tie (found, cures, now) = turned;
+        }
     }
     const double lean = now.centreDb;
     if (std::abs (lean) > 0.8 && std::abs (lean) < 6.0 && now.centreShare > 0.12)
-        if (! cured ({ Fault::Balance, lean, 0.0, -1 }, [] (const Reading& r) { return -std::abs (r.centreDb); }, 0.4, std::abs (lean) / 1.5))
+        if (! cured (Fault::Balance, -1, 0.4, std::abs (lean) / 1.5))
             return false;
-    if (now.sideDb[0] > -12.0 && facts.levelDb[0] > -25.0)
+    if (now.sideDb[0] > -8.0 && facts.levelDb[0] > -25.0) // 0.6 dB of the bass are lost in mono, and on every system with one subwoofer
     {
-        const auto mean = reader.average (reader.input());
-        const double mm = mean.mm[0] + mean.mm[1] + mean.mm[2], ss = mean.ss[0] + mean.ss[1] + mean.ss[2];
-        const bool upsideDown = ss > 1.5 * mm; // cutting the side would delete it: it is folded into the centre
-        if (! cured ({ Fault::BassSide, now.sideDb[0], 0.0, upsideDown ? -1 : 0 }, [] (const Reading& r) { return -r.sideDb[0]; }, 3.0, (now.sideDb[0] + 12.0) / 4.0))
+        const bool upsideDown = now.sideDb[0] > 1.8; // cutting the side would delete it: it is folded into the centre
+        if (! cured (Fault::BassSide, upsideDown ? -1 : 0, 3.0, (now.sideDb[0] + 8.0) / 3.0))
             return false;
     }
-    if (now.lowestCorrelation < -0.2)
-        if (! cured ({ Fault::Unstable, now.lowestCorrelation, 0.0, now.lowestBand }, [] (const Reading& r) { return r.lowestCorrelation; }, 0.05, -3.0 * now.lowestCorrelation))
+    if (now.negativeShare > 0.05 && now.lowestCorrelation < -0.3) // not one second in half a minute
+        if (! cured (Fault::Unstable, now.lowestBand, 0.05, -3.0 * now.lowestCorrelation))
             return false;
     std::stable_sort (found.begin(), found.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
     for (const auto& f : found)
@@ -802,6 +1012,11 @@ const Limits& Planner::limits() const noexcept { return work->limits; }
 const Reading& Planner::original() const noexcept { return work->original; }
 const Reading& Planner::before() const noexcept { return work->before; }
 bool Planner::nothingToDo() const noexcept { return work->nothing; }
+bool Planner::oneWay() const noexcept
+{
+    const auto& f = work->faults;
+    return work->way == Work::Way::Mend && f.size() == 1 && (f[0].fault == Fault::Polarity || f[0].fault == Fault::Phase);
+}
 long long Planner::settingsWeighed() const noexcept { return work->weighed.load(); }
 int Planner::settingsPlayed() const noexcept { return work->trial != nullptr ? work->trial->runs() : 0; }
 
@@ -851,9 +1066,10 @@ bool Planner::prepare (Request request)
     const Grid grid = Grid::of (w.rq.clip.sampleRate, w.rq.clip.samples);
     if (grid.steps < 10)
         return false;
-    w.neutral = neutralFor (w.rq.present);
+    w.neutral = Work::unprotected (neutralFor (w.rq.present));
     w.facts = listenTo (w.rq.clip, w.rq.present);
     w.trial = std::make_unique<Trial> (w.rq.clip, grid, w.facts.onsets, w.rq.executor, w.rq.cancel);
+    w.crossovers.prepare (grid.fs);
     w.progress (0.15);
 
     // The input, as the chain receives it: neutral settings are an exact identity.
@@ -936,6 +1152,8 @@ bool Planner::prepare (Request request)
         }
         if (w.way != Work::Way::Match && w.way != Work::Way::Solid)
         {
+            w.chooseFloor();
+            w.chooseBlend();
             // Already as far as the limits allow, whichever way it goes?
             Bound b;
             double room = 0.0;
@@ -976,8 +1194,8 @@ Planner::Sketch Planner::sketch (Point p) const
     if (w.way == Work::Way::Match)
         s.targetDeg = s.reading.widthDeg;
     s.settings = w.settingsOf (d);
-    s.settings.outputGainDb = clamp (std::round (10.0 * ((w.before.loudness > -70.0 ? w.before.loudness : w.original.loudness) - s.reading.loudness)) / 10.0, -12.0, 12.0);
-    s.settings = w.legal (s.settings);
+    s.settings.outputGainDb = Work::outputGain (w.wantedLoudness() - s.reading.loudness);
+    s.settings = w.legal (w.asProtected (s.settings));
     s.reading.loudness += s.settings.outputGainDb;
     return s;
 }
@@ -999,21 +1217,26 @@ bool Planner::tryOut (Point p, Proposal& result) const
         result.settings = w.legal (w.mended (cures, strength));
         if (! w.measure (result.settings, result.reading, extras))
             return false;
-        result.repaired = cures;
-        result.within = true;
+        result.within = w.imageHolds (result.reading);
         result.predictedWidthDeg = result.reading.widthDeg;
         result.predictedFoldLossDb = result.reading.foldLossDb;
-        return w.matchLoudness (result);
+        if (! w.finish (result))
+            return false;
+        for (auto& f : cures)
+            f.after = evidenceOf (f.fault, result.reading);
+        result.repaired = std::move (cures);
+        return true;
     }
 
     const Sketch start = sketch (p);
-    const double c = clamp (p.character, 0.0, 1.0);
-    double strength = start.strength;
+    const double c = clamp (p.character, 0.0, 1.0), close = std::max (0.25, 0.02 * start.targetDeg);
     result.heldBy = start.heldBy;
+    // The largest strength found within the limits and the smallest found beyond, with how far.
+    double strength = start.strength, lo = 0.0, hi = 1.0e9, underLo = 1.0, overHi = 1.0, lower = 0.0;
     bool have = false;
     for (int attempt = 0; attempt < 12; ++attempt)
     {
-        const Dose d = w.doseOf (strength, c);
+        const Dose d = w.doseOf (strength, c, lower);
         Proposal tried = result;
         tried.settings = w.legal (w.settingsOf (d));
         if (! w.measure (tried.settings, tried.reading, extras))
@@ -1022,37 +1245,64 @@ bool Planner::tryOut (Point p, Proposal& result) const
         tried.predictedWidthDeg = said.widthDeg;
         tried.predictedFoldLossDb = said.foldLossDb;
         Bound by = Bound::None;
-        const Excess measured = w.excessOf (tried.reading);
-        tried.within = Reader::worst (measured, by) <= 0.05;
+        const Excess measured = w.excessOf (tried.reading, d);
+        const double over = Reader::worst (measured, by);
+        tried.within = over <= 0.05;
+        if (w.rq.trace)
+            w.rq.trace (strength, tried.reading, over);
         // Within the limits beats nearer to the target.
         const double miss = std::abs (tried.reading.widthDeg - start.targetDeg);
         if (! have || (tried.within && ! result.within) || (tried.within == result.within && miss < std::abs (result.reading.widthDeg - start.targetDeg)))
             result = tried;
         have = true;
-        if (tried.within && miss <= std::max (0.25, 0.02 * start.targetDeg))
+        if (tried.within && miss <= close)
             break;
-        if (attempt >= 3)
+        if (tried.within && strength > lo)
         {
-            if (result.within)
-                break;
-            strength *= 0.75; // no more finesse: down until the limits hold (at zero the sound is as it came)
+            lo = strength;
+            underLo = std::max (0.05, -over);
+        }
+        if (! tried.within && strength < hi)
+        {
+            hi = strength;
+            overHi = over;
+        }
+        if (attempt >= 5 && result.within)
+            break;
+        const bool busy = tried.reading.guardShare > w.limits.guardShare || tried.reading.takenShare > 0.05;
+        if (w.way == Work::Way::Added && ! result.within && busy && strength < 0.7 * start.strength && lower < 1.0)
+        {
+            // Less does not help: it is the net that hangs too high for this sound. Lower, and from the beginning.
+            lower += 0.4;
+            strength = start.strength;
+            lo = 0.0;
+            hi = 1.0e9;
+            continue;
+        }
+        if (attempt >= 7)
+        {
+            strength *= 0.5; // no more finesse: down until the limits hold; at zero the sound is as it came
             continue;
         }
         // The paper is wrong by a little (the guard, the steps of the controls): the same question again, with the difference.
         Work::Offset offset;
         offset.strength = strength;
+        offset.lower = lower;
         offset.degrees = tried.reading.widthDeg - said.widthDeg;
-        const Excess onPaper = w.excessOf (said);
+        const Excess onPaper = w.excessOf (said, d);
         for (std::size_t i = 0; i < offset.by.size(); ++i)
             offset.by[i] = onPaper[i] > -1.0e5 ? std::max (0.0, measured[i] - onPaper[i]) + 0.01 : 0.0;
         Bound unused = Bound::None;
         const double most = w.strongest (c, unused, offset);
-        const double next = std::min (most, w.way == Work::Way::Match ? strength : w.strengthFor (start.targetDeg, c, w.mostOf (c), offset));
-        if (std::abs (next - strength) < 0.004 * std::max (0.05, strength) && result.within)
+        double next = std::min (most, w.way == Work::Way::Match ? strength : w.strengthFor (start.targetDeg, c, w.mostOf (c), offset));
+        // What the engine has shown counts more than the paper: between the two strengths, nearer to the one that is nearer to the limit.
+        if (next >= hi || (lo > 0.0 && hi < 1.0e8))
+            next = lo + (hi - lo) * clamp (0.95 * underLo / (underLo + overHi), 0.25, 0.8);
+        if (result.within && (std::abs (next - strength) < 0.01 * std::max (0.05, strength) || hi - lo < 0.04 * hi))
             break;
         strength = next;
     }
-    return w.matchLoudness (result);
+    return w.finish (result);
 }
 
 Reading Planner::elsewhere (const Clip& clip, const StereoParameters& settings, const Limits& limits, const Executor& executor, Reading* input)
@@ -1061,9 +1311,9 @@ Reading Planner::elsewhere (const Clip& clip, const StereoParameters& settings, 
     const Facts facts = listenTo (clip, settings);
     Trial trial (clip, grid, facts.onsets, executor ? executor : oneAfterTheOther(), nullptr);
     FieldCells one;
-    Field in, out;
+    Field in;
     Trial::Extras extras;
-    (void) trial.run ({ neutralFor (settings) }, false, 0.0, one, &extras);
+    (void) trial.run ({ Work::unprotected (neutralFor (settings)) }, false, 0.0, one, &extras);
     in.make (one, Mixture::only (0));
     const Reader reader (std::move (in));
     if (input != nullptr)
@@ -1071,11 +1321,8 @@ Reading Planner::elsewhere (const Clip& clip, const StereoParameters& settings, 
         *input = reader.read (reader.input(), limits);
         input->truePeakDb = extras.truePeakDb;
     }
-    (void) trial.run ({ settings }, false, 1.5, one, &extras);
-    out.make (one, Mixture::only (0));
-    Reading r = reader.read (out, limits);
-    r.truePeakDb = extras.truePeakDb;
-    r.guardShare = extras.guardShare;
+    Reading r;
+    (void) Work::play (trial, reader, limits, settings, r, extras);
     return r;
 }
 

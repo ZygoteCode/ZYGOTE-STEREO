@@ -27,12 +27,23 @@ struct Field
 {
     Grid grid;
     std::vector<double> mm, ss, ms, heardM, heardS; // [step * kBands + band]
-    std::vector<char> guarded; // [step] the guard of the mixture lowers the side of a band by more than 1 dB
+    std::vector<unsigned char> guarded; // [step] one bit for each analysis band that can be heard and whose side the integrity guard lowers by more than 1 dB
     double attackMid = 0.0, attackSide = 0.0;
     int onsets = 0;
 
     /** The statistics of a mixture, without making it. Keeps its memory from call to call. */
     void make (const FieldCells& cells, const Mixture& mixture);
+    /** What the guard of the engine did, noted during a trial: [step] one bit for each analysis band, heard or not. */
+    void noteGuard (const std::vector<unsigned char>& bands);
+
+    /** Powers of the analysis bands in one step, and which of them are heard: not those 25 dB under everything above 150 Hz. */
+    struct Moment
+    {
+        std::array<double, kAnalysisBands> mid {}, side {};
+        double wide = 1.0e-14; // everything from 150 Hz up
+        [[nodiscard]] bool heard (std::size_t group) const noexcept { return mid[group] + side[group] >= 0.00316 * wide; }
+    };
+    [[nodiscard]] Moment moment (int step) const noexcept;
 };
 
 /** What a proposal may cost. The windows are the worst ones, never the average; where the sound already came worse than a
@@ -41,12 +52,12 @@ struct Limits
 {
     double foldLossDb = 1.0;    // what the mono fold-down loses against the stereo, more than at the input, over any 3 s
     double sideDb = -5.0;       // side against mid over any 3 s, as loudness
-    double correlation = 0.0;   // of each band above 150 Hz over any second
+    double correlation = 0.0;   // of each band above 150 Hz over a second, for 95 % of the time; never more than 0.4 lower
     double attackDb = -10.0;    // side against mid in the first 30 ms of the attacks
     double colourDb = 1.5;      // of each channel: RMS deviation of the spectrum by band
     double foldColourDb = 1.5;  // the same for the mono fold-down
     double bassSideDb = -20.0;  // side against mid under 150 Hz, unless it came wider
-    double guardShare = 0.12;   // of the time: the integrity guard is a net, not a way of working
+    double guardShare = 0.25;   // of the loud steps: the integrity guard is a net, not a way of working
 };
 
 /** The numbers of one stereo signal against the input it was made from. */
@@ -65,10 +76,13 @@ struct Reading
     double balanceDb = 0.0;                    // left against right, as loudness
     double centreDb = 0.0, centreShare = 0.0;  // where the centre of the image stands (left against right), and how much of the sound says so
     double truePeakDb = -120.0;                // measured on the samples, by the trial
-    double guardShare = 0.0;                   // share of the time in which the integrity guard lowers a band by more than 1 dB
+    double guardShare = 0.0;                   // share of the loud steps in which the integrity guard lowers a band by more than 1 dB
+    double takenShare = 0.0;                   // the same, where the guard leaves a band with 1.5 dB less side than it came with
 
     // how far beyond the limits that depend on the window (<= 0: within)
     double sideOverDb = -60.0, correlationShort = -1.0, bassOverDb = -60.0;
+    double lowShare = 0.0;      // of the loud seconds: a band is under Limits::correlation, and lower than it came in
+    double negativeShare = 0.0; // of the loud seconds: the correlation of a band is under -0.2
 };
 
 /** What holds a proposal back. */
@@ -117,7 +131,7 @@ private:
     [[nodiscard]] static double integrated (const Field& f, double* gate = nullptr);
 
     Field in;
-    std::vector<char> loud;
+    std::vector<char> loud, sounding; // [step] part of a 400 ms block that counts for the loudness; loud enough by itself
     std::array<double, Grid::kBands> wide {}, all {};
     double gate = 0.0; // K-weighted power under which a moment does not count
 };

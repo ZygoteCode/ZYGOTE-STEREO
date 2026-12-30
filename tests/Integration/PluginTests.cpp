@@ -5,6 +5,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <thread>
+
 namespace
 {
 juce::AudioBuffer<float> noiseBuffer (int channels, int samples, int seed)
@@ -355,7 +357,7 @@ struct Song
             juce::AudioBuffer<float> io (2, 480);
             for (int c = 0; c < 2; ++c)
                 for (int i = 0; i < 480; ++i)
-                    io.setSample (c, i, sung (at + i, c, wide));
+                    io.setSample (c, i, (c == 1 ? right : 1.0f) * sung (at + i, c, wide));
             juce::MidiBuffer midi;
             processor.processBlock (io, midi);
             for (int c = 0; c < 2; ++c)
@@ -377,6 +379,7 @@ struct Song
     }
     zygote::ZygoteStereoProcessor& processor;
     double wide;
+    float right = 1.0f; // gain of the right channel
     juce::int64 at = 0;
 };
 
@@ -674,6 +677,141 @@ TEST_CASE ("The assistant can be interrupted at any moment", "[plugin][assistant
     a.tick();
     REQUIRE (a.getStage() == Stage::Ready);
     REQUIRE (a.getProblem().isNotEmpty());
+}
+
+TEST_CASE ("A search given up leaves the proposals that were there", "[plugin][assistant]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    const TemporaryFolder folder;
+    using Stage = zygote::AssistantController::Stage;
+    zygote::ZygoteStereoProcessor p;
+    Song song (p);
+    auto& a = p.getAssistant();
+    letItSearch (song);
+    a.play (2);
+    a.keep();
+    const auto one = a.getCard (1).settings, two = a.getCard (2).settings;
+    auto stillThere = [&] {
+        REQUIRE (a.getStage() == Stage::Ready);
+        REQUIRE (a.getCard (1).valid);
+        REQUIRE (a.getCard (1).settings == one);
+        REQUIRE (a.getCard (2).settings == two);
+        REQUIRE (a.getPlaying() == 2);
+        REQUIRE (a.isKept());
+        REQUIRE_THAT (a.getHeardSeconds(), Catch::Matchers::WithinAbs (a.getFindings().facts.seconds, 0.01));
+        REQUIRE (a.getFindings().goal == Goal::Wider);
+    };
+    stillThere();
+    a.listen(); // given up while it listens
+    (void) song.play (4.0);
+    a.cancel();
+    stillThere();
+    a.listen(); // while it searches
+    (void) song.play (12.0);
+    a.propose();
+    juce::Thread::sleep (30);
+    a.cancel();
+    REQUIRE (a.waitForWorker (60000));
+    stillThere();
+    a.listen(); // before the search has begun
+    (void) song.play (12.0);
+    a.propose();
+    a.cancel();
+    REQUIRE (a.waitForWorker (60000));
+    stillThere();
+    a.setGoal (Goal::Reference); // no recording to follow: a question, not a loss
+    REQUIRE (a.getProblem().isNotEmpty());
+    stillThere();
+    a.loadReference (folder.folder.getChildFile ("nothing.wav"));
+    REQUIRE (a.waitForWorker (60000));
+    stillThere();
+    a.setGoal (Goal::Wider);
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE (a.getStage() == Stage::Ready);
+    REQUIRE_FALSE (a.isKept()); // a new comparison, from what was kept
+    REQUIRE (a.getPlaying() == 0);
+    // Too quiet to search: said, and nothing lost.
+    a.play (1);
+    a.listen();
+    juce::AudioBuffer<float> faint (2, 480);
+    for (int b = 0; b < 1200; ++b)
+    {
+        for (int i = 0; i < 480; ++i)
+            faint.setSample (0, i, i == 0 ? 0.0025f : 0.0f); // a tick now and then: recorded, but nothing to work on
+        faint.copyFrom (1, 0, faint, 0, 0, 480);
+        juce::MidiBuffer midi;
+        p.processBlock (faint, midi);
+    }
+    REQUIRE (a.canPropose());
+    a.propose();
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE (a.getProblem().isNotEmpty());
+    REQUIRE (a.getStage() == Stage::Ready);
+    REQUIRE (a.getPlaying() == 1);
+}
+
+TEST_CASE ("Only what is wrong: a channel upside down has one cure, and it can be kept", "[plugin][assistant][editor]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    const TemporaryFolder folder;
+    zygote::ZygoteStereoProcessor p;
+    Song song (p, 0.3);
+    song.right = -1.0f;
+    auto& a = p.getAssistant();
+    a.setGoal (Goal::Repair);
+    letItSearch (song);
+    REQUIRE_FALSE (a.getFindings().nothingToDo);
+    REQUIRE (a.getCard (1).valid);
+    REQUIRE_FALSE (a.getCard (2).valid);
+    REQUIRE (a.getCard (1).within);
+    REQUIRE (a.getCard (1).repaired.size() == 1);
+    REQUIRE (a.getCard (1).repaired[0].after > a.getCard (1).repaired[0].before + 3.0);
+    a.play (2); // there is none
+    REQUIRE (a.getPlaying() == 0);
+    a.play (1);
+    REQUIRE (a.getPlaying() == 1);
+    REQUIRE (a.getCard (1).repaired[0].fault == Fault::Polarity);
+    REQUIRE (p.getValueTreeState().getRawParameterValue (zygote::params::id::polarity)->load() == 3.0f); // Invert Right
+    REQUIRE_FALSE (a.canRefine());
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditorAndMakeActive());
+    dynamic_cast<zygote::ZygoteStereoEditor&> (*editor).showPage (zygote::ZygoteStereoEditor::Page::Assistant);
+    for (int i = 0; i < 10; ++i)
+        dynamic_cast<zygote::ZygoteStereoEditor&> (*editor).refreshFromProcessor();
+    REQUIRE (editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f).isValid());
+    p.editorBeingDeleted (editor.get());
+    editor.reset();
+    a.keep();
+    REQUIRE (a.isKept());
+    REQUIRE (a.getNumChoices() == 0); // nothing to like or dislike
+    REQUIRE (a.getPromise().on);
+}
+
+TEST_CASE ("A session restored from another thread arrives whole", "[plugin][assistant][state]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    juce::MemoryBlock saved, again;
+    auto fresh = [] { return std::make_unique<zygote::ZygoteStereoProcessor>(); }; // three of them are too much for a stack
+    {
+        const auto p = fresh();
+        p->getAssistant().setGoal (Goal::Solid);
+        p->getAssistant().setSource (Source::Mix);
+        p->getAssistant().setWatching (true);
+        p->getStateInformation (saved);
+    }
+    const auto q = fresh();
+    std::thread host ([&] {
+        q->setStateInformation (saved.getData(), (int) saved.getSize());
+        q->getStateInformation (again); // and saved again before anybody has looked
+    });
+    host.join();
+    q->getAssistant().tick();
+    REQUIRE (q->getAssistant().getGoal() == Goal::Solid);
+    REQUIRE (q->getAssistant().getSource() == Source::Mix);
+    REQUIRE (q->getAssistant().getPromise().on);
+    const auto r = fresh();
+    r->setStateInformation (again.getData(), (int) again.getSize());
+    REQUIRE (r->getAssistant().getGoal() == Goal::Solid);
+    REQUIRE (r->getAssistant().getPromise().on);
 }
 
 TEST_CASE ("Like another track: the file is read once and its width is saved with the session", "[plugin][assistant][state]")

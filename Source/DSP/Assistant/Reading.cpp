@@ -22,6 +22,33 @@ namespace
 } // namespace
 
 //==================================================================================================
+Field::Moment Field::moment (int step) const noexcept
+{
+    Moment now;
+    for (int b = 0; b < kBands; ++b)
+    {
+        const auto at = (std::size_t) (step * kBands + b), group = (std::size_t) Grid::kGroup[(std::size_t) b];
+        now.mid[group] += mm[at];
+        now.side[group] += ss[at];
+        now.wide += b >= Grid::kFirstWide ? mm[at] + ss[at] : 0.0;
+    }
+    return now;
+}
+
+void Field::noteGuard (const std::vector<unsigned char>& bands)
+{
+    guarded.assign ((std::size_t) grid.steps, 0);
+    for (int t = 0; t < std::min (grid.steps, (int) bands.size()); ++t)
+    {
+        if (bands[(std::size_t) t] == 0)
+            continue;
+        const Moment now = moment (t);
+        for (std::size_t g = 0; g < (std::size_t) kGroups; ++g)
+            if ((bands[(std::size_t) t] >> g & 1) != 0 && now.heard (g))
+                guarded[(std::size_t) t] |= (unsigned char) (1u << g);
+    }
+}
+
 void Field::make (const FieldCells& cells, const Mixture& mixture)
 {
     grid = cells.grid();
@@ -67,31 +94,62 @@ void Field::make (const FieldCells& cells, const Mixture& mixture)
     guarded.assign ((std::size_t) steps, 0);
     if (mixture.floor > -1.0)
     {
-        // The guard: in every analysis band the side is lowered to what the floor allows (at most 24 dB, 12 dB in the bass).
-        const double most = (1.0 - mixture.floor) / (1.0 + mixture.floor);
+        // The guard: in every analysis band the side is lowered to what the floor allows (at most 24 dB, 12 dB in the bass), unless
+        // it is 50 dB under the whole and more (44 dB: in full). In time as IntegrityStage: it hears powers smoothed over 50 ms, so that a
+        // loud stroke in the centre covers what follows it, goes down in 20 ms and up in a quarter of a second.
+        const double most = (1.0 - mixture.floor) / (1.0 + mixture.floor), dt = grid.stepSeconds();
+        struct Glide
+        {
+            double left, mean; // of the distance from the target: at the end of a step, and on average during it
+            Glide (double tau, double step) : left (std::exp (-step / tau)), mean (tau / step * (1.0 - left)) {}
+        };
+        const Glide power (0.050, dt), down (0.020, dt), up (0.250, dt);
+        std::array<double, kGroups> held, tailM {}, tailS {};
+        held.fill (1.0);
         for (int t = 0; t < steps; ++t)
+        {
+            const Moment now = moment (t);
+            std::array<double, kGroups> mid {}, side {}; // as the guard hears them
+            double whole = kTiny;
+            for (std::size_t g = 0; g < (std::size_t) kGroups; ++g)
+            {
+                double m = 0.0, s = 0.0;
+                for (std::size_t b = 0; b < (std::size_t) kBands; ++b)
+                {
+                    const double w = cells.guardHears (g, b);
+                    m += w * mm[(std::size_t) (t * kBands) + b];
+                    s += w * ss[(std::size_t) (t * kBands) + b];
+                }
+                mid[g] = m + power.mean * (tailM[g] - m);
+                side[g] = s + power.mean * (tailS[g] - s);
+                tailM[g] = m + power.left * (tailM[g] - m);
+                tailS[g] = s + power.left * (tailS[g] - s);
+                whole += mid[g] + side[g];
+            }
             for (int b = 0; b < kBands;)
             {
-                const int group = Grid::kGroup[(std::size_t) b], first = b;
-                double m = 0.0, s = 0.0;
-                for (; b < kBands && Grid::kGroup[(std::size_t) b] == group; ++b)
-                {
-                    m += mm[(std::size_t) (t * kBands + b)];
-                    s += ss[(std::size_t) (t * kBands + b)];
-                }
-                if (s <= most * m)
+                const int first = b;
+                const auto group = (std::size_t) Grid::kGroup[(std::size_t) b];
+                while (b < kBands && (std::size_t) Grid::kGroup[(std::size_t) b] == group)
+                    ++b;
+                const double m = mid[group], s = side[group], share = std::clamp ((s / whole - 1.0e-5) / 3.0e-5, 0.0, 1.0);
+                const double target = s > most * m ? std::max (group == 0 ? 0.2512 : 0.0631, 1.0 - share * (1.0 - std::sqrt (most * m / s))) : 1.0;
+                const Glide& way = target < held[group] ? down : up;
+                const double gain = target + way.mean * (held[group] - target);
+                held[group] = target + way.left * (held[group] - target);
+                if (gain > 0.9999)
                     continue;
-                const double k = std::max (group == 0 ? 0.0631 : 0.00398, most * m / s), root = std::sqrt (k);
-                if (k < 0.794)
-                    guarded[(std::size_t) t] = 1;
+                if (gain < 0.8913 && now.heard (group))
+                    guarded[(std::size_t) t] |= (unsigned char) (1u << group);
                 for (int i = first; i < b; ++i)
                 {
                     const auto at = (std::size_t) (t * kBands + i);
-                    ss[at] *= k;
-                    heardS[at] *= k;
-                    ms[at] *= root;
+                    ss[at] *= gain * gain;
+                    heardS[at] *= gain * gain;
+                    ms[at] *= gain;
                 }
             }
+        }
     }
 
     attackMid = attackSide = 0.0;
@@ -152,6 +210,7 @@ Reader::Reader (Field inputField) : in (std::move (inputField))
     (void) integrated (in, &gate);
     const int steps = in.grid.steps;
     loud.assign ((std::size_t) steps, 0);
+    sounding = loud;
     std::vector<double> energy ((std::size_t) steps, 0.0);
     for (int t = 0; t < steps; ++t)
         for (int b = 0; b < kBands; ++b)
@@ -165,6 +224,8 @@ Reader::Reader (Field inputField) : in (std::move (inputField))
         if (e / length > gate)
             std::fill (loud.begin() + t, loud.begin() + t + length, (char) 1);
     }
+    for (int t = from; t < steps; ++t)
+        sounding[(std::size_t) t] = energy[(std::size_t) t] > gate ? 1 : 0;
 
     const auto heard = average (in).heard;
     double sumWide = 0.0, sumAll = 0.0, most = 0.0;
@@ -326,6 +387,7 @@ Reading Reader::read (const Field& out, const Limits& limits) const
     {
         const int n = std::min (g.stepsIn (1.0), std::max (1, steps - kSettling)), from = std::min (kSettling, steps - n);
         const auto wholeM = prefix (in.mm, Grid::kFirstWide, kBands - 1), wholeS = prefix (in.ss, Grid::kFirstWide, kBands - 1);
+        std::vector<char> low ((std::size_t) steps, 0), negative = low;
         for (int first = Grid::kFirstWide; first < kBands;)
         {
             const int group = Grid::kGroup[(std::size_t) first];
@@ -348,19 +410,44 @@ Reading Reader::read (const Field& out, const Limits& limits) const
                     r.lowestCorrelation = is1;
                     r.lowestBand = group;
                 }
-                r.correlationShort = std::max (r.correlationShort, std::min (limits.correlation, was - 0.02) - is1);
+                // The lowest second of a few dozen is a matter of chance: under the limit one in twenty may be, a moment that came in
+                // under it may lose a little, and none falls apart.
+                if (is1 < std::min (limits.correlation, was - 0.02))
+                    low[i] = 1;
+                if (is1 < -0.2)
+                    negative[i] = 1;
+                r.correlationShort = std::max (r.correlationShort, std::min (limits.correlation - 0.4, was - 0.15) - is1);
             }
             first = last + 1;
         }
+        int seconds = 0, under = 0, against = 0;
+        for (int t = from; t + n <= steps; ++t)
+            if ((over (inM, t, n) + over (inS, t, n)) / n > gate)
+            {
+                ++seconds;
+                under += low[(std::size_t) t];
+                against += negative[(std::size_t) t];
+            }
+        r.lowShare = seconds > 0 ? (double) under / seconds : 0.0;
+        r.negativeShare = seconds > 0 ? (double) against / seconds : 0.0;
     }
-    int moments = 0, held = 0;
+    int moments = 0, held = 0, taken = 0;
     for (int t = 0; t < steps; ++t)
-        if (loud[(std::size_t) t] != 0)
+        if (sounding[(std::size_t) t] != 0) // what the guard does between the notes is not heard
         {
             ++moments;
-            held += out.guarded.empty() || out.guarded[(std::size_t) t] == 0 ? 0 : 1;
+            const unsigned bands = out.guarded.empty() ? 0u : out.guarded[(std::size_t) t];
+            if (bands == 0)
+                continue;
+            ++held;
+            const Field::Moment had = in.moment (t), has = out.moment (t);
+            bool less = false;
+            for (std::size_t k = 1; k < (std::size_t) kGroups; ++k)
+                less = less || ((bands >> k & 1) != 0 && has.side[k] < 0.708 * had.side[k]);
+            taken += less ? 1 : 0;
         }
     r.guardShare = moments > 0 ? (double) held / moments : 0.0;
+    r.takenShare = moments > 0 ? (double) taken / moments : 0.0;
     findCentre (out, r.centreDb, r.centreShare);
     r.attackDb = out.onsets > 0 ? ratioDb (out.attackSide, out.attackMid) : -60.0;
     return r;
@@ -386,10 +473,10 @@ void Reader::findCentre (const Field& f, double& db, double& share) const
                 continue;
             const double weight = std::pow (heard, 0.3), ll = 0.5 * total + f.ms[at], rr = 0.5 * total - f.ms[at], lr = 0.5 * (f.mm[at] - f.ss[at]);
             whole += weight;
-            if (lr * lr < 0.9 * ll * rr || lr <= 0.0)
+            if (! (ll > 0.0 && rr > 0.0) || lr <= 0.0 || lr * lr < 0.9 * ll * rr) // one channel alone: panned, wherever the centre is
                 continue;
             const double place = (10.0 * std::log10 (ll / rr) + 12.0) * 4.0 + 1.0;
-            if (place <= 0.0 || place >= kPlaces + 1.0)
+            if (! (place > 0.0 && place < kPlaces + 1.0))
                 continue;
             const int k = (int) place;
             pile[(std::size_t) k] += weight * (1.0 - (place - k));
@@ -429,7 +516,7 @@ Excess Reader::excess (const Reading& r, const Limits& limits) noexcept
     auto at = [&e] (Bound b) -> double& { return e[(std::size_t) b]; };
     at (Bound::Fold) = r.foldLossDb - limits.foldLossDb;
     at (Bound::Side) = r.sideOverDb / 2.0;
-    at (Bound::Correlation) = std::max (r.correlationShort / 0.15, (r.guardShare - limits.guardShare) / 0.1);
+    at (Bound::Correlation) = std::max ({ r.correlationShort / 0.15, (r.lowShare - 0.05) / 0.05, (r.guardShare - limits.guardShare) / 0.1 });
     at (Bound::Bass) = (r.bassOverDb - 1.0) / 2.0; // 1 dB: a crossover is not a wall
     at (Bound::Attack) = (r.attackDb - limits.attackDb) / 2.0;
     at (Bound::Colour) = r.colourDb - limits.colourDb;
