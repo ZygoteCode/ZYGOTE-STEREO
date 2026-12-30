@@ -2,7 +2,7 @@
 
 All notable changes to ZYGOTE STEREO. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - 2026-12-31
+## [0.4.0] - not released yet
 
 An assistant that tries before it proposes. The sound engine is that of 0.3.0, sample for sample: sessions and presets of every earlier
 version render as before. No new host parameters.
@@ -34,7 +34,9 @@ version render as before. No new host parameters.
 - The preset name in the header, and the star that marks it as modified, did not follow undo, redo, A/B and changes made by the host.
 
 ### Measured
-@@MEASURED@@
+- On 138 recordings never used for the design (`docs/validation/ASSISTANT.md`): every one of 440 proposals within its limits on the part that
+  was heard, confirmed by an independent script on the audio (loss in mono never more than 0.1 dB over the limit).
+- On 40 mixes, at least as wide as the widest of 27 mastering presets that keeps the limits in 37; the other kinds of recording are still to be compared.
 
 ### Known limitations
 - The assistant vouches for what it has heard, not for the rest of the song: that is what *Watch* is for. Let it hear the chorus.

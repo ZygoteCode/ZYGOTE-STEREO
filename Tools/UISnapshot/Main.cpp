@@ -4,6 +4,7 @@
 //
 //   zystereo_ui_snapshot <out.png> [width height [page [view [parameter=value ...]]]]
 //     stage=idle|listening|ready|kept|warning  (page assistant): how far the assistant has got;  goal=0..3
+//     audio=file.wav: plays this (from the start, round and round) instead of the synthetic programme
 //     page: assistant|imager|bands|pan|repair|shaper|doubler|voices|voice|motion|lookahead|global   view: bands|ms|lr|panmap
 
 #include "PluginEditor/PluginEditor.h"
@@ -37,16 +38,29 @@ int main (int argc, char** argv)
     set (zygote::params::id::monoBelow, 120.0f);
     set (pageName == "voice" ? zygote::params::id::vocalOn : zygote::params::id::doublerOn, 1.0f);
     juce::String stage ("ready");
+    juce::AudioBuffer<float> music;
+    double fs = 48000.0;
     for (int a = 6; a < argc; ++a)
     {
         const juce::String setting (argv[a]);
         if (setting.startsWith ("stage="))
             stage = setting.fromFirstOccurrenceOf ("=", false, false);
+        if (setting.startsWith ("audio="))
+        {
+            const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (setting.fromFirstOccurrenceOf ("=", false, false)));
+            juce::WavAudioFormat wav;
+            const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.createInputStream().release(), true));
+            if (reader == nullptr)
+                return 1;
+            music.setSize (2, (int) reader->lengthInSamples);
+            reader->read (&music, 0, music.getNumSamples(), 0, true, true);
+            fs = reader->sampleRate;
+            continue;
+        }
         if (setting.startsWith ("goal="))
             processor.getAssistant().setGoal ((zygote::stereo::assistant::Goal) setting.fromFirstOccurrenceOf ("=", false, false).getIntValue());
         set (setting.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
     }
-    const double fs = 48000.0;
     const int block = 480;
     processor.setPlayConfigDetails (2, 2, fs, block);
     processor.prepareToPlay (fs, block);
@@ -86,7 +100,7 @@ int main (int argc, char** argv)
         }
         if (assisted && b >= 1460 && b % 10 == 0)
         {
-            juce::Thread::sleep (12); // the assistant counts the seconds that were heard on the clock
+            juce::Thread::sleep (60); // the assistant counts the seconds that were heard on the clock
             assistant.tick();
             if (b == 1660)
                 assistant.play (2);
@@ -111,6 +125,9 @@ int main (int argc, char** argv)
             }
             buffer.setSample (0, i, (float) (voice + 0.8 * inst + amb1));
             buffer.setSample (1, i, (float) (voice + 0.3 * inst + amb2));
+            if (music.getNumSamples() > 0)
+                for (int c = 0; c < 2; ++c)
+                    buffer.setSample (c, i, music.getSample (c, (b * block + i) % music.getNumSamples()));
         }
         processor.processBlock (buffer, midi);
         if (b % 3 == 0)

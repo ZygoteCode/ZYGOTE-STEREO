@@ -286,7 +286,7 @@ juce::StringArray AssistantPanel::linesOf (int card) const
     const double loss = r.foldLossDb;
     const bool sameInMono = r.foldColourDb < 0.02;
     lines.add ("In mono\t" + (std::abs (loss) < 0.05 ? juce::String (sameInMono ? "nothing lost" : "0.0 dB") : (loss > 0.0 ? "-" : "+") + number (std::abs (loss)) + " dB")
-               + (f.goal == Goal::Wider || f.goal == Goal::Reference ? "  (limit " + number (f.limits.foldLossDb) + ")" : juce::String()));
+               + (card > 0 && (f.goal == Goal::Wider || f.goal == Goal::Reference) ? "  (limit " + number (f.limits.foldLossDb) + ")" : juce::String()));
     lines.add ("Mono tone\t" + (sameInMono ? juce::String ("identical") : number (r.foldColourDb) + " dB of colour"));
     lines.add ("Colour\t" + number (r.colourDb) + " dB");
     if (f.facts.onsetsPerSecond > 0.5 && r.attackDb > -59.0)

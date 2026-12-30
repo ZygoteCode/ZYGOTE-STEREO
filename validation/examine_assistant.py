@@ -165,6 +165,7 @@ def part_heard() -> None:
             res["seconds"] = d["seconds"]
             for i, p in enumerate(d["proposals"]):
                 fs, x, y = through(path(r), p["settings"], tmp, f"{r['file']}_{i}")
+                x, y = x[: int(30 * fs)], y[: int(30 * fs)]  # what it has heard, no more
                 loss, level = fold_loss(x, y, fs)
                 res["proposals"].append({"point": p["point"], "within": p["within"], "width": [d["input"]["width"], p["reading"]["width"], p["saidWidth"]], "loss": [p["reading"]["loss"], loss],
                                          "level": level, "correlation": correlation(x, y, fs, LIMITS[src][1]), "colour": p["reading"]["colour"], "peak": p["reading"]["peak"] - d["input"]["peak"], "guard": p["guardShare"]})
@@ -196,22 +197,30 @@ def part_heard() -> None:
 def part_rest() -> None:
     rows = clips(("mix", "voice", "guitar"))
 
+    def beyond(x: dict, r: dict, point: list, d: dict) -> list[str]:
+        """Limits of the sound that are exceeded, by enough to matter (how busy the guard is does not count: it is there for this)."""
+        colour, fold = {"voice": (1.5, 1.5), "instrument": (2.0, 2.0), "drums": (1.5, 1.0), "mix": (1.0, 0.3)}[SOURCE[r["kind"]]]
+        attack = {"voice": -10, "instrument": -7, "drums": -12, "mix": -12}[SOURCE[r["kind"]]]
+        checks = {"fold-down": x["loss"] > LIMITS[SOURCE[r["kind"]]][0] + 0.05, "side": x["sideOver"] > 0.5, "correlation": x["lowShare"] > 0.10 or x["corrShort"] > 0.05, "bass": x["bassOver"] > 1.5,
+                  "attacks": d["facts"]["narrow"] == 1 and x["attack"] > attack + 1.0, "colour": x["colour"] > colour + 0.2 or x["foldColour"] > fold + 0.2}
+        return [k for k, v in checks.items() if v]
+
     def go(r: dict) -> dict:
         d = assist(path(r), "--source", SOURCE[r["kind"]], "--seconds", "15", "--rest", "--point", "0.3,0.2", "--point", "0.7,0.6", "--point", "1,0", "--point", "1,1")
-        return {"file": r["file"], "kind": r["kind"], "proposals": [{"point": p["point"], "over": p["restOver"], "by": p["restBy"], "loss": p["rest"]["loss"], "input": p["restInput"]["widest"], "heard": d["input"]["widest"]}
-                                                                    for p in d.get("proposals", [])]}
+        return {"file": r["file"], "kind": r["kind"], "proposals": [{"point": p["point"], "over": p["restOver"], "by": p["restBy"], "loss": p["rest"]["loss"], "input": p["restInput"]["widest"], "heard": d["input"]["widest"],
+                                                                     "beyond": beyond(p["rest"], r, p["point"], d)} for p in d.get("proposals", [])]}
 
     res = every(go, rows)
     save("rest", res)
     done = [r for r in res if r["proposals"]]
     for i in range(4):
         q = [(r, r["proposals"][i]) for r in done]
-        beyond = [(r, p) for r, p in q if p["over"] > 0.05]
+        others = {k: sum(k in p["beyond"] for _, p in q) for k in ("side", "correlation", "bass", "attacks", "colour")}
         limit = lambda r: LIMITS[SOURCE[r["kind"]]][0]  # noqa: E731
         silent = [(r["file"], round(p["loss"], 2)) for r, p in q if limit(r) + 0.05 < p["loss"] <= limit(r) + 0.3]
         said = [(r["file"], round(p["loss"], 2)) for r, p in q if p["loss"] > limit(r) + 0.3]
-        print(f"point {q[0][1]['point']}: {len(q)} recordings; some limit exceeded in the part not heard: {len(beyond)}; loss in mono beyond the limit: {len(silent) + len(said)}, of which {len(said)} by more than 0.3 dB (the watch speaks)"
-              f"; largest loss beyond it {max(p['loss'] - limit(r) for r, p in q):+.2f} dB")
+        print(f"point {q[0][1]['point']}: {len(q)} recordings; in the part not heard, loss in mono beyond the limit in {len(silent) + len(said)}, of which {len(said)} by more than 0.3 dB (the watch speaks)"
+              f"; largest loss beyond it {max(p['loss'] - limit(r) for r, p in q):+.2f} dB; every limit kept in {sum(not p['beyond'] for _, p in q)}; the others exceeded: {others}")
 
 
 def part_presets() -> None:

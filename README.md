@@ -14,7 +14,7 @@ after every change: **ZSIA**, the ZYGOTE Spatial Intelligence Architecture.
   extraction 21 ms, true-peak limiter 2 ms); the host is told, and dry, bypassed and parallel signals stay aligned.
 - **Neutral is neutral:** with the controls at rest the output is the input, bit for bit.
 - **Licence:** GNU AGPL v3.0. Free and open source.
-- **Status:** v0.4.0. Every feature below processes audio and is covered by automated tests; comparisons with other
+- **Status:** v0.4.0 in preparation (the assistant); the latest release is v0.3.0. Every feature below processes audio and is covered by automated tests; comparisons with other
   products are objective measurements, and no blind listening test has been run yet.
 
 ## What it does
@@ -41,8 +41,6 @@ auto gain and bypass at equal loudness (LUFS weighting).
 **Sessions and presets of every earlier version sound the same.** Version 0.4 uses the engine of 0.3; those of 0.1 and 0.2 open with the engine they were made with (GLOBAL
 page, *Engine*) and render identically, sample for sample. New instances and the factory presets use *Engine 0.3*; switch an old
 session to it when you want its sound.
-
-![Assistant](docs/images/assistant.png)
 
 ![Voice Doubler](docs/images/voice-doubler.png)
 
@@ -121,7 +119,7 @@ These are measurements, not listening tests.
 
 ## Install
 
-1. Download `ZYGOTE-STEREO-v0.4.0-windows-x64-VST3.zip` from the
+1. Download `ZYGOTE-STEREO-v0.3.0-windows-x64-VST3.zip` from the
    [latest release](https://github.com/ZygoteCode/ZYGOTE-STEREO/releases/latest).
 2. Copy the `ZYGOTE STEREO.vst3` folder to `C:\Program Files\Common Files\VST3\`.
 3. Rescan plug-ins in your host. Layouts: stereo to stereo, mono to stereo, mono to mono.
