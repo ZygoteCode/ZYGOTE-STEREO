@@ -31,7 +31,7 @@ version render as before. No new host parameters.
 - `zystereo_assist`: the same on a file, from the command line.
 
 ### Fixed
-- The preset name in the header, and the star that marks it as modified, did not follow undo, redo, A/B and changes made by the host.
+- The preset name in the header, and the asterisk that marks it as modified, did not follow undo, redo, A/B and changes made by the host.
 
 ### Measured
 On 138 recordings never used for the design (`docs/validation/ASSISTANT.md`):
@@ -41,6 +41,8 @@ On 138 recordings never used for the design (`docs/validation/ASSISTANT.md`):
   wider on average;
 - faults put in on purpose: 17 of 18 upside-down channels, 14 of 14 delays, 6 of 6 off-centre images, 14 of 14 basses out of phase, all corrected;
 - what is playing is recognised in 106 of 138; the page says what it took it for, and you can correct it.
+
+657 sessions saved by the released plug-ins (213 of 0.1.0, 215 of 0.2.0, 229 of 0.3.0) open in 0.4.0 and render the same audio, sample for sample.
 
 ### Known limitations
 - The assistant vouches for what it has heard, not for the rest of the song: that is what *Watch* is for. Let it hear the chorus.

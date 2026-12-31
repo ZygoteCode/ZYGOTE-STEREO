@@ -589,10 +589,11 @@ struct Planner::Work
     }
 
     /** Does the image keep its limits? Not asked about the colour: a repair changes it on purpose, and that of a clip is the user's. */
-    [[nodiscard]] bool imageHolds (Reading r) const
+    [[nodiscard]] bool imageHolds (const Reading& r) const
     {
+        // A repair is not to be compared band by band with what was broken: no passage may lose in mono more than it did, that is all.
         if (way == Way::Mend)
-            r.guardShare = 0.0; // there the guard is the cure
+            return r.foldLossDb <= limits.foldLossDb + 0.05;
         Excess e = excessOf (r);
         for (Bound b : { Bound::Attack, Bound::Colour, Bound::FoldColour })
             e[(std::size_t) b] = -1.0e6;

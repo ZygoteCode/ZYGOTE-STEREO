@@ -145,6 +145,9 @@ Un difetto conta solo se la misura lo mostra **e** il motore dimostra che la cor
 coerenti e il loro rapporto dice dove sta; ciò che sta in mezzo (voce, basso, rullante) dà sempre la stessa risposta e si accumula in un punto.
 Oltre 6 dB si pensa a una scelta.
 
+Una correzione è segnata *over a limit* se, pur migliorando l'insieme, qualche passaggio di 3 s perde in mono più di prima oltre il limite della sorgente.
+Gli altri limiti qui non valgono: confronterebbero con il suono guasto.
+
 La prima proposta corregge il difetto peggiore, la seconda tutti. Con un difetto solo: il 60 % e per intero; un canale capovolto si gira o non
 si gira, e la proposta è una.
 

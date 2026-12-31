@@ -66,6 +66,8 @@ Si contano i mix in cui il difetto si può dimostrare: per il centro, quelli dov
 Sui venti mix com'erano dice «niente di sbagliato» in 13. Negli altri sette ciò che trova è misurato, ma può darsi che l'autore lo volesse: in quattro allineare la fase fa guadagnare al fold-down da 0,8 a 4,9
 dB (in uno è un errore vero: da −5,0 a 0,0), in tre una banda resta in antifase per parte del tempo, in due i bassi stanno più ai lati di −8 dB. È una proposta: decide chi ascolta.
 
+Su 82 correzioni proposte in tutto, in due casi (lo stesso brano) un passaggio perde in mono 0,8–0,9 dB più di prima, pur migliorando l'insieme di 1,4: la pagina lo segnala.
+
 ## Come un altro brano
 
 23 coppie di mix a caso. Verso un brano più stretto la distanza media su cinque bande scende da 7,9 a 4,4 dB (una larghezza sola) o 3,4 (banda per banda). Verso uno più largo, da 8,3 a 5,1: i

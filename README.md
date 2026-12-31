@@ -90,8 +90,8 @@ session to it when you want its sound.
 - It recognises what is playing in 106 cases of 138; the page says what it took it for, and you can correct it.
 - These figures say that the limits are kept, not that a proposal sounds good: that is for you to judge.
 
-**Compatibility:** 428 sessions saved by the released plug-ins, one per factory preset of 0.1.0 (213) and of 0.2.0 (215), open in
-0.3.0 and render the same audio, sample for sample (`validation/session_compat.py`, `validation/regression.py`).
+**Compatibility:** 657 sessions saved by the released plug-ins, one per factory preset of 0.1.0 (213), 0.2.0 (215) and 0.3.0 (229),
+open in 0.4.0 and render the same audio, sample for sample (`validation/session_compat.py`, `validation/regression.py`).
 
 **Factory presets:** 229 of 229 conform to their stated intent (wider or narrower, no band of the mono fold-down lost,
 no clipping), and the 32 repair presets also correct the defect they are for (inverted channel, 1 ms delay, a 6 dB

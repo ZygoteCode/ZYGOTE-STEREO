@@ -457,8 +457,12 @@ juce::String AssistantPanel::getTooltip()
             const auto& c = assistant.getCard (i);
             juce::String s ("Click to listen: as loud as the settings that were there before. ");
             s << describe (c.settings).joinIntoString (", ") << ".";
-            if (! c.within)
+            if (! c.within && assistant.getFindings().goal == Goal::Repair)
+                s << " Better on the whole, but some passage loses more in mono than it did before: listen for it.";
+            else if (! c.within && (c.settings.ceilingOn || c.settings.limiterOn))
                 s << " Your clip or limiter takes it over one of the limits: give it more room and listen again.";
+            else if (! c.within)
+                s << " It goes over one of the limits.";
             if (assistant.getFindings().goal == Goal::Wider && juce::String (reasonOf (c.heldBy)).isNotEmpty())
                 s << " What decides how far this can go: " << reasonOf (c.heldBy) << ".";
             return s;
