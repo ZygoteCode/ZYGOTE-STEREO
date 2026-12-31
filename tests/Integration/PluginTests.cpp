@@ -955,10 +955,153 @@ TEST_CASE ("The assistant page shows every state, and closing the editor leaves 
     a.play (2);
     a.keep();
     look (*editor);
-    close (editor); // kept: the recording is not needed any more
-    REQUIRE (a.getHeardSeconds() == 0.0);
+    close (editor); // kept: the recording stays as long as the watch may want to add to it
+    REQUIRE (a.getStage() == zygote::AssistantController::Stage::Idle);
+    REQUIRE (a.hasRecording());
     REQUIRE (a.getPromise().on);
     editor = open();
     look (*editor);
+    a.listen (true); // a passage added afterwards: three seconds are enough, and both count
+    (void) song.play (4.0);
+    REQUIRE (a.canPropose());
+    a.propose();
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE_THAT (a.getFindings().facts.seconds, Catch::Matchers::WithinAbs (15.0, 0.1));
+    look (*editor);
+    a.play (1);
+    a.keep();
     close (editor);
+    a.setWatching (false);
+    REQUIRE_FALSE (a.hasRecording());
+
+    // A choice in the two boxes reaches the controller a moment later: the page must not write the old one over it.
+    editor = open();
+    look (*editor);
+    std::function<juce::ComboBox*(juce::Component&, const juce::String&)> find = [&find] (juce::Component& c, const juce::String& title) -> juce::ComboBox* {
+        if (auto* box = dynamic_cast<juce::ComboBox*> (&c); box != nullptr && box->getTitle() == title)
+            return box;
+        for (auto* child : c.getChildren())
+            if (auto* box = find (*child, title))
+                return box;
+        return nullptr;
+    };
+    auto* goal = find (*editor, "What you want");
+    REQUIRE (goal != nullptr);
+    REQUIRE (goal->getSelectedId() == 1);
+    goal->setSelectedId (2, juce::sendNotificationAsync);
+    look (*editor);
+    REQUIRE (goal->getSelectedId() == 2);
+    a.setGoal (Goal::Repair); // changed elsewhere: shown
+    look (*editor);
+    REQUIRE (goal->getSelectedId() == 3);
+    close (editor);
+}
+
+TEST_CASE ("Proposals: what is not heard does not count, what is being measured is not kept, a new session clears the table", "[plugin][assistant][state]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    const TemporaryFolder folder;
+    using Stage = zygote::AssistantController::Stage;
+    zygote::ZygoteStereoProcessor p;
+    Song song (p);
+    auto& a = p.getAssistant();
+    juce::MemoryBlock same, other;
+    p.getStateInformation (same);
+    letItSearch (song);
+    // With BYPASS on neither of the two is heard.
+    setParam (p, zygote::params::id::bypass, 1.0f);
+    for (int which : { 1, 2 })
+    {
+        a.play (which);
+        song.listenTo (1.15);
+        REQUIRE (a.getCard (which).heard == 0.0);
+    }
+    setParam (p, zygote::params::id::bypass, 0.0f);
+    // Let go on the map and kept at once: not before it has been measured.
+    a.play (2);
+    a.moveTo (2, { 0.8, 0.2 }, true);
+    REQUIRE (a.isTrying());
+    a.keep();
+    REQUIRE_FALSE (a.isKept());
+    // Undone while it was being measured: the answer does not bring it back.
+    p.getEditHistory().undo();
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE (a.getCard (2).measured);
+    REQUIRE (a.getPlaying() == 0);
+    // The same session again (some hosts do it): the proposals are still good. Another one: they are not.
+    p.setStateInformation (same.getData(), (int) same.getSize());
+    REQUIRE (a.getStage() == Stage::Ready);
+    REQUIRE (a.getCard (1).valid);
+    {
+        const auto q = std::make_unique<zygote::ZygoteStereoProcessor>();
+        setParam (*q, zygote::params::id::width, 0.7f);
+        q->getStateInformation (other);
+    }
+    p.setStateInformation (other.getData(), (int) other.getSize());
+    REQUIRE (a.getStage() == Stage::Idle);
+    REQUIRE_FALSE (a.getCard (0).valid);
+    REQUIRE_FALSE (a.getCard (1).valid);
+    REQUIRE_FALSE (a.hasRecording());
+    REQUIRE_THAT (p.getValueTreeState().getRawParameterValue (zygote::params::id::width)->load(), Catch::Matchers::WithinAbs (0.7, 1.0e-5));
+    // In the middle of a search too.
+    a.listen();
+    (void) song.play (11.0);
+    a.propose();
+    REQUIRE (a.getStage() == Stage::Searching);
+    p.setStateInformation (same.getData(), (int) same.getSize());
+    REQUIRE (a.getStage() == Stage::Idle);
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE (a.getStage() == Stage::Idle);
+    // A recording that waits for a file to follow is not lost if the user thinks better of it.
+    a.setGoal (Goal::Reference);
+    a.listen();
+    (void) song.play (11.0);
+    a.propose();
+    REQUIRE (a.getProblem().isNotEmpty());
+    REQUIRE (a.getStage() == Stage::Idle);
+    a.setGoal (Goal::Wider);
+    REQUIRE (a.getStage() == Stage::Searching);
+    REQUIRE (a.waitForWorker (60000));
+    REQUIRE (a.getStage() == Stage::Ready);
+}
+
+TEST_CASE ("The file of the choices: read when the page opens, never lost, never believed blindly", "[plugin][assistant][state]")
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    const TemporaryFolder folder;
+    folder.folder.createDirectory();
+    const auto file = folder.folder.getChildFile ("Assistant taste.json"), aside = folder.folder.getChildFile ("Assistant taste (not readable).json");
+    const juce::String good = R"({"schema":"zygote-stereo-taste","schemaVersion":1,"choices":[)"
+                              R"({"goal":0,"source":1,"mono":true,"preferred":[0.7,0.6],"other":[0.3,0.2]},)"
+                              R"({"goal":0,"source":1,"mono":true,"preferred":["nan",0.6],"other":[0.3,"inf"]},)"
+                              R"({"goal":99,"source":-4,"mono":true,"preferred":[7e300,-3],"other":[0.3,0.2]},)"
+                              R"({"goal":0,"preferred":0.5}]})";
+    REQUIRE (file.replaceWithText (good));
+    zygote::ZygoteStereoProcessor p;
+    auto& a = p.getAssistant();
+    REQUIRE (a.getNumChoices() == 0);
+    a.pageOpened();
+    REQUIRE (a.getNumChoices() == 2); // the first, and the third with its numbers brought back where they can be
+    const auto b = a.getBelief();
+    for (double x : { b.mean[0], b.mean[1], b.vAmount, b.vCharacter, b.cov })
+        REQUIRE (std::isfinite (x));
+
+    // Damaged while we were working: what is known stays, the damaged file is set aside, the new choice is written.
+    const juce::String damaged = "{ \"schema\": \"zygote-ste";
+    REQUIRE (file.replaceWithText (damaged));
+    Song song (p);
+    letItSearch (song);
+    a.play (1);
+    song.listenTo (1.15);
+    a.play (2);
+    song.listenTo (1.15);
+    a.keep();
+    REQUIRE (a.getNumChoices() == 3);
+    REQUIRE (aside.loadFileAsString() == damaged);
+    zygote::ZygoteStereoProcessor q;
+    q.getAssistant().pageOpened();
+    REQUIRE (q.getAssistant().getNumChoices() == 3);
+    q.getAssistant().forgetTaste();
+    REQUIRE_FALSE (aside.existsAsFile());
+    REQUIRE (q.getAssistant().getNumChoices() == 0);
 }

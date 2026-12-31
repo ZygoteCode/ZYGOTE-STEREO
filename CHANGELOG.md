@@ -2,7 +2,7 @@
 
 All notable changes to ZYGOTE STEREO. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - not released yet
+## [0.4.0] - 2026-12-31
 
 An assistant that tries before it proposes. The sound engine is that of 0.3.0, sample for sample: sessions and presets of every earlier
 version render as before. No new host parameters.
@@ -23,9 +23,9 @@ version render as before. No new host parameters.
     computer and that a button erases.
   - **Watch**: after *Keep* it goes on comparing the mono fold-down with what was promised while the song plays, also with the window closed,
     and names the point of the song where a part loses more, or is much wider than what it had heard. *Hear this too* adds that part to
-    the recording and searches again on both. It warns, it does not correct.
+    the recording and searches again on both (the recording lasts as long as the plug-in is open: it is not saved with the session). It warns, it does not correct.
   - It turns the plug-in's own controls and nothing else, only when you ask to hear something, and the whole comparison is one step of undo. It
-    never adds latency. While it listens, searches or watches the sound is bit-identical, and the search steps aside when the computer is busy.
+    adds no latency (with *Linear Phase* on, the crossovers it may use are linear-phase ones, as everywhere else). While it listens, searches or watches the sound is bit-identical, and the search uses the cores that are idle, or one thread if none is.
   - No neural network and no training: a search under limits, made short by algebra, and a model of taste with five numbers
     (`docs/dsp/assistant.md`).
 - `zystereo_assist`: the same on a file, from the command line.
@@ -34,9 +34,13 @@ version render as before. No new host parameters.
 - The preset name in the header, and the star that marks it as modified, did not follow undo, redo, A/B and changes made by the host.
 
 ### Measured
-- On 138 recordings never used for the design (`docs/validation/ASSISTANT.md`): every one of 440 proposals within its limits on the part that
-  was heard, confirmed by an independent script on the audio (loss in mono never more than 0.1 dB over the limit).
-- On 40 mixes, at least as wide as the widest of 27 mastering presets that keeps the limits in 37; the other kinds of recording are still to be compared.
+On 138 recordings never used for the design (`docs/validation/ASSISTANT.md`):
+- every one of 440 proposals within its limits on the part that was heard; measured again on the audio by an independent script, the loss in
+  mono is never more than 0.1 dB over the limit. On parts that were not heard (52 recordings) it is over it in 4 settings of 208, by 0.24 dB at most;
+- at least as wide as the widest factory preset that keeps the same limits on 79 recordings of 82 (mixes, voices, guitars, drums), 3 to 5 degrees
+  wider on average;
+- faults put in on purpose: 17 of 18 upside-down channels, 14 of 14 delays, 6 of 6 off-centre images, 14 of 14 basses out of phase, all corrected;
+- what is playing is recognised in 106 of 138; the page says what it took it for, and you can correct it.
 
 ### Known limitations
 - The assistant vouches for what it has heard, not for the rest of the song: that is what *Watch* is for. Let it hear the chorus.

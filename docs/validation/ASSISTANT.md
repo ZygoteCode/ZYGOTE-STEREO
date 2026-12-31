@@ -19,8 +19,8 @@ altri lavori: i tempi sono indicativi.
 | limiti rispettati sul pezzo ascoltato, **sempre** | **sì**: 440 proposte su 440 (110 registrazioni, quattro punti della mappa, due dei quali al bordo) |
 | la perdita in mono, rimisurata da fuori | mai oltre il limite di più di 0,1 dB; differenza mediana 0,001 dB, massima 0,22 (i doppi cambiano ogni volta) |
 | stessa loudness | differenza mediana 0,03 LU, massima 0,45 (una chitarra raddoppiata) |
-| sul resto del brano, che non ha sentito: limiti rispettati o avviso | 52 registrazioni: perdita in mono mai oltre il limite di più di 0,24 dB (4 proposte su 208 lo superano), quindi l'avviso, che parte a 0,3, non serviva. Gli altri limiti, che l'avviso non guarda, vanno ricontati |
-| contro i preset di fabbrica per quella sorgente: almeno altrettanto largo senza rompere un limite, in 8 casi su 10 | mix: **37 su 40**. Voci, chitarre e batterie: da fare |
+| sul resto del brano, che non ha sentito: limiti rispettati o avviso | **in mono sì**: 4 proposte su 208 oltre il limite, al massimo di 0,24 dB (l'avviso parte da 0,3). Gli altri limiti, che l'avviso non guarda, non sempre: sotto |
+| contro i preset di fabbrica per quella sorgente: almeno altrettanto largo senza rompere un limite, in 8 casi su 10 | **sì**: 79 su 82 (96 %) |
 | il thread audio mentre cerca | nessun blocco, nessuna allocazione, suono identico campione per campione (test automatici) |
 | ascolto alla cieca del proprietario | **da fare** |
 
@@ -33,12 +33,20 @@ Le altre 28 registrazioni erano già ai limiti: l'assistente l'ha detto e non ha
 **Correlazione per banda.** Con finestre e soglie diverse dalle nostre, lo script indipendente trova 430 proposte su 440 sotto il 5 % del tempo ammesso; le altre dieci arrivano al 6–12 % (17 % in un
 estratto di 7 s). È il limite meno netto dei sei.
 
+**La parte che non ha sentito.** 52 registrazioni da 30–50 s, di cui l'assistente ascolta solo i primi 15. Tutti e sei i limiti reggono anche sul resto in 50 e 48 casi per le due proposte che vede un
+utente nuovo, in 41 e 45 al bordo della mappa. Quando uno cede, il più delle volte è la correlazione di una banda. È il motivo per far sentire il ritornello, e per non mettersi sempre al bordo.
+
 ## Contro i preset
 
 | Registrazioni | Preset provati | Almeno altrettanto largo | Larghezza media: assistente | miglior preset |
 |---|---|---|---|---|
 | 40 mix | 27 | 37 (92 %) | 26,8° | 22,0° |
-| voci, chitarre, batterie | | da fare | | |
+| 16 voci | 49 | 16 (100 %) | 23,4° | 20,2° |
+| 12 chitarre | 45 | 12 (100 %) | 29,5° | 24,5° |
+| 14 batterie | 6 | 14 (100 %) | 29,4° | 25,8° |
+
+Per l'assistente conta il bordo destro della mappa (*fino ai limiti*), perché è la stessa domanda: quanto si può allargare senza rompere niente. I preset, applicati così come sono a
+queste registrazioni, un limite lo rompono nel 12 % dei casi sui mix, 8 % sulle voci, 21 % sulle chitarre, 37 % sulle batterie.
 
 «Migliore preset» è, per ogni registrazione, il più largo fra quelli che non superano i limiti: chi sceglie a mano non lo sa in anticipo.
 

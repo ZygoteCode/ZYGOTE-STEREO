@@ -1,7 +1,7 @@
 # L'assistente: ascolta, prova davvero, propone, impara il gusto
 
 > **Fatto nella 0.4.0 (30 dicembre 2026).** Questo è lo studio di prima, lasciato com'era; ciò che è stato costruito è in [`docs/dsp/assistant.md`](../../docs/dsp/assistant.md).
-> Le differenze: la ricerca sta quasi tutta in forma chiusa (1–3 prove vere per proposta, non 60); al posto del «prezzo per manopola» ogni proposta usa pochi mezzi scelti; i gusti sono
+> Le differenze: la ricerca sta quasi tutta in forma chiusa (circa 7 esecuzioni del motore in tutto, non 60); al posto del «prezzo per manopola» ogni proposta usa pochi mezzi scelti; i gusti sono
 > su due assi insieme e non uno per volta, perché due punti su una mappa li interrogano entrambi; niente distanza dai preset; l'obiettivo «più naturale» non c'è, c'è «solo ciò che è sbagliato».
 
 ZYGOTE STEREO, studio sull'intelligenza artificiale. 26 dicembre 2026. **Solo carta: niente implementato o misurato.** Formule nel capitolo 8 di

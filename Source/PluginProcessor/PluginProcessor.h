@@ -53,6 +53,8 @@ public:
     presets::PresetManager& getPresetManager();
     EditHistory& getEditHistory() noexcept { return history; }
     AssistantController& getAssistant() noexcept { return assistant; }
+    /** Held while a session is being restored, by whatever thread the host does it on: the state is not to be read meanwhile. */
+    const juce::CriticalSection& getRestoreLock() const noexcept { return restoring; }
 
     /** Message thread: latest engine telemetry (returns false if nothing new). */
     bool readTelemetry (stereo::EngineTelemetry& out) noexcept { return telemetry.read (out); }
@@ -95,6 +97,7 @@ private:
     std::unique_ptr<presets::PresetManager> presetManager;
     TripleBuffer<stereo::EngineTelemetry> telemetry;
 
+    juce::CriticalSection restoring;
     AssistantController assistant; // after what it refers to: it goes first
 
     juce::AudioBuffer<float> scratch, inputCopy;

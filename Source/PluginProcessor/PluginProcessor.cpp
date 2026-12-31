@@ -244,7 +244,10 @@ void ZygoteStereoProcessor::setStateInformation (const void* data, int sizeInByt
     juce::StringArray present;
     for (const auto& child : tree)
         present.add (child.getProperty ("id").toString());
-    state.replaceState (tree);
+    {
+        const juce::ScopedLock lock (restoring);
+        state.replaceState (tree);
+    }
     // Parameters a session does not contain: it was saved by an older version.
     for (auto* p : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))

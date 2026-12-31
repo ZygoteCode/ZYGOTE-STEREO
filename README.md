@@ -14,7 +14,7 @@ after every change: **ZSIA**, the ZYGOTE Spatial Intelligence Architecture.
   extraction 21 ms, true-peak limiter 2 ms); the host is told, and dry, bypassed and parallel signals stay aligned.
 - **Neutral is neutral:** with the controls at rest the output is the input, bit for bit.
 - **Licence:** GNU AGPL v3.0. Free and open source.
-- **Status:** v0.4.0 in preparation (the assistant); the latest release is v0.3.0. Every feature below processes audio and is covered by automated tests; comparisons with other
+- **Status:** v0.4.0. Every feature below processes audio and is covered by automated tests; comparisons with other
   products are objective measurements, and no blind listening test has been run yet.
 
 ## What it does
@@ -42,6 +42,8 @@ auto gain and bypass at equal loudness (LUFS weighting).
 page, *Engine*) and render identically, sample for sample. New instances and the factory presets use *Engine 0.3*; switch an old
 session to it when you want its sound.
 
+![Assistant](docs/images/assistant.png)
+
 ![Voice Doubler](docs/images/voice-doubler.png)
 
 ![Pan map](docs/images/pan-map.png)
@@ -50,7 +52,7 @@ session to it when you want its sound.
 
 ## Measured
 
-**Automated tests** (`tests/`, 65 DSP and 9 plug-in test cases, all passing), on deterministic signals:
+**Automated tests** (`tests/`, 89 DSP and 22 plug-in test cases, all passing), on deterministic signals:
 
 - Defaults are an exact identity at 44.1, 48 and 96 kHz; the output does not depend on the host block size (1 to
   2048 samples, bit for bit, ASCE Auto included); `process()` makes no heap allocation with every module on.
@@ -75,6 +77,18 @@ session to it when you want its sound.
   held note leave its level within 0.8 dB.
 - Switching any module, or throwing a control from one end to the other while audio plays, does not click (83 cases, with engine
   0.2 and 0.3); switches thrown at random leave nothing behind.
+
+**The assistant**, on 138 recordings never used for its design ([`docs/validation/ASSISTANT.md`](docs/validation/ASSISTANT.md), Italian):
+
+- 440 proposals of 440 within every limit on the part it had heard; measured again on the audio by an independent script, the loss in mono
+  is never more than 0.1 dB over the limit. On the parts it had not heard (52 recordings) it is over the limit in 4 settings of 208, by
+  0.24 dB at most.
+- As wide as the widest factory preset that keeps the same limits, or wider, on 79 recordings of 82 (37 of 40 mixes, all the voices, guitars
+  and drums); 3 to 5 degrees wider on average.
+- Faults put in on purpose are found and corrected: 17 of 18 upside-down channels, 14 of 14 delays, 6 of 6 off-centre images, 14 of 14 basses out of
+  phase. On 20 mixes as they came it finds nothing wrong in 13.
+- It recognises what is playing in 106 cases of 138; the page says what it took it for, and you can correct it.
+- These figures say that the limits are kept, not that a proposal sounds good: that is for you to judge.
 
 **Compatibility:** 428 sessions saved by the released plug-ins, one per factory preset of 0.1.0 (213) and of 0.2.0 (215), open in
 0.3.0 and render the same audio, sample for sample (`validation/session_compat.py`, `validation/regression.py`).
@@ -119,7 +133,7 @@ These are measurements, not listening tests.
 
 ## Install
 
-1. Download `ZYGOTE-STEREO-v0.3.0-windows-x64-VST3.zip` from the
+1. Download `ZYGOTE-STEREO-v0.4.0-windows-x64-VST3.zip` from the
    [latest release](https://github.com/ZygoteCode/ZYGOTE-STEREO/releases/latest).
 2. Copy the `ZYGOTE STEREO.vst3` folder to `C:\Program Files\Common Files\VST3\`.
 3. Rescan plug-ins in your host. Layouts: stereo to stereo, mono to stereo, mono to mono.

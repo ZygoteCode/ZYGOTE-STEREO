@@ -467,6 +467,37 @@ TEST_CASE ("Repair says what each proposal does, not what it could do", "[assist
         REQUIRE (planner.tryOut ({ 0.8, 0.5 }, p));
         REQUIRE_THAT (p.repaired[0].after, WithinAbs (p.reading.foldGapDb, 1.0e-9));
     }
+    {
+        // A band against itself for two fifths of the time: there the guard is the cure, however long it works.
+        Sound s = healthy;
+        const int n = (int) s.l.size();
+        const auto noise = test::noise (n, 71, 1.0f);
+        SvfCoefficients low, high;
+        high.set (1700.0, kButterworthQ, s.fs);
+        low.set (3500.0, kButterworthQ, s.fs);
+        std::array<PairSvf, 4> filter;
+        for (int i = 0; i < n; ++i)
+        {
+            Pair x (noise[(size_t) i], 0.0);
+            x = filter[0].process (x, high).hp;
+            x = filter[1].process (x, high).hp;
+            x = filter[2].process (x, low).lp;
+            x = filter[3].process (x, low).lp;
+            const float side = std::fmod (i / s.fs, 2.5) < 1.0 ? 0.35f * (float) x.first() : 0.0f;
+            s.l[(size_t) i] += side;
+            s.r[(size_t) i] -= side;
+        }
+        Planner planner;
+        REQUIRE (planner.prepare (requestFor (s, Goal::Repair, Source::Mix)));
+        REQUIRE_FALSE (planner.nothingToDo());
+        Proposal p;
+        REQUIRE (planner.tryOut ({ 0.8, 0.5 }, p));
+        INFO ("guard " << p.reading.guardShare << ", correlation " << planner.original().lowestCorrelation << " > " << p.reading.lowestCorrelation);
+        REQUIRE (std::any_of (p.repaired.begin(), p.repaired.end(), [] (const Finding& f) { return f.fault == Fault::Unstable; }));
+        REQUIRE (p.reading.guardShare > planner.limits().guardShare);
+        REQUIRE (p.reading.lowestCorrelation > planner.original().lowestCorrelation + 0.1);
+        REQUIRE (p.within);
+    }
 }
 
 TEST_CASE ("Like another recording: the width of every band moves towards it, within the limits", "[assistant]")
@@ -904,6 +935,7 @@ TEST_CASE ("The watch speaks when a passage loses more in mono than promised, an
         FoldWatch::Promise promise;
         promise.on = true;
         promise.limitDb = 1.0f;
+        promise.heard = true;
         promise.widestDb = -10.0f;
         promise.narrowestDb = -14.0f;
         promise.loudness = -14.0f;
@@ -953,6 +985,32 @@ TEST_CASE ("The watch speaks when a passage loses more in mono than promised, an
             REQUIRE (y[i].passages == x[i].passages);
         }
     }
+}
+
+TEST_CASE ("The watch calls nothing wider than what was heard if nothing was heard, or if it cannot be heard", "[assistant][watch]")
+{
+    const double fs = 48000.0;
+    const int n = (int) fs * 4;
+    const auto a = test::noise (n, 41, 0.25f), b = test::noise (n, 42, 0.25f);
+    auto unheard = [&] (bool heard, float side) {
+        FoldWatch watch;
+        watch.prepare (fs);
+        FoldWatch::Promise promise; // a mono recording, or none at all: the range is that of silence in the side
+        promise.on = true;
+        promise.heard = heard;
+        promise.loudness = -14.0f;
+        watch.follow (promise);
+        for (int i = 0; i < n; ++i)
+        {
+            const Pair x (a[(size_t) i] + side * b[(size_t) i], a[(size_t) i] - side * b[(size_t) i]);
+            watch.push (x, x);
+        }
+        REQUIRE (watch.get().ready);
+        return watch.get().unheardDb;
+    };
+    REQUIRE (unheard (false, 0.5f) == 0.0f);
+    REQUIRE (unheard (true, 0.0056f) == 0.0f); // -45 dB
+    REQUIRE_THAT (unheard (true, 0.316f), WithinAbs (15.0, 0.5)); // -10 dB, against the -25 under which a side does not count
 }
 
 TEST_CASE ("The watch only looks: the sound is the same with it, and it allocates nothing", "[assistant][watch]")
@@ -1013,6 +1071,7 @@ TEST_CASE ("The watch measures what the assistant had measured", "[assistant][wa
     promise.on = true;
     promise.loudness = (float) planner.original().loudness;
     promise.limitDb = (float) planner.limits().foldLossDb;
+    promise.heard = true;
     promise.widestDb = (float) planner.original().widestDb;
     promise.narrowestDb = (float) planner.original().narrowestDb;
     engine.foldWatch().follow (promise);

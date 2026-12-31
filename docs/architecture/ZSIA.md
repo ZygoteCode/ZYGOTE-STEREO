@@ -64,7 +64,7 @@ campione ([`engine.md`](../dsp/engine.md) §0).
 ## L'assistente nell'architettura
 
 Sta **accanto** al flusso, non dentro. Il thread audio gli dà due cose: una copia dell'ingresso mentre ascolta e, se richiesto, le misure di
-`FoldWatch` (ingresso contro uscita, prima del monitoraggio). Il resto accade in un thread a bassa priorità, con motori suoi: la stessa classe
+`FoldWatch` (ingresso contro uscita, prima del monitoraggio). Il resto accade in un thread a parte, con motori suoi: la stessa classe
 `StereoEngine` che suona. Per l'host una proposta è un cambio di parametri come quello di un preset. Il suono resta identico campione per
 campione mentre ascolta, cerca o sorveglia.
 

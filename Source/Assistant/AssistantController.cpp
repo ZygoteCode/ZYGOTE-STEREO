@@ -11,6 +11,7 @@ const juce::Identifier AssistantController::kStateType { "Assistant" };
 namespace
 {
     constexpr float kSoundThreshold = 0.0018f; // -55 dBFS: the recorder's
+    constexpr const char* kSetAside = "Assistant taste (not readable).json";
     int newMergeKey() { return juce::Random::getSystemRandom().nextInt (0x3fffffff) + 1; }
 
     /** What presets leave alone comes from one side, everything else from the other. */
@@ -38,6 +39,12 @@ namespace
     {
         return (E) juce::jlimit (0, count - 1, (int) v);
     }
+    /** A number from a file: whatever is written there, between lo and hi. */
+    double numberFrom (const juce::var& v, double lo, double hi, double otherwise)
+    {
+        const double x = (double) v;
+        return std::isfinite (x) ? juce::jlimit (lo, hi, x) : otherwise;
+    }
 } // namespace
 
 AssistantController::AssistantController (juce::AudioProcessorValueTreeState& s, const params::ParameterReader& r, EditHistory& h)
@@ -48,7 +55,11 @@ AssistantController::AssistantController (juce::AudioProcessorValueTreeState& s,
 AssistantController::~AssistantController()
 {
     recorder.disarm();
-    stopWork.store (true);
+    {
+        const juce::ScopedLock lock (jobLock); // a job about to begin does not begin, one that has begun stops
+        next = {};
+        stopWork.store (true);
+    }
     signalThreadShouldExit();
     notify();
     stopThread (20000); // the engines look at stopWork every few milliseconds
@@ -75,6 +86,7 @@ void AssistantController::tick()
         const juce::ScopedLock lock (jobLock);
         answer = std::move (answered);
     }
+    notePlaying(); // before an answer is received: undo, presets and the host may have turned something since
     if (answer != nullptr)
         receive (*answer);
 
@@ -92,7 +104,8 @@ void AssistantController::tick()
     }
     notePlaying();
     comparing.store (stage == Stage::Ready && open && ! kept);
-    if (comparing.load() && playing >= 0 && now - lastSound.load (std::memory_order_relaxed) < 300)
+    const bool bypassed = state.getRawParameterValue (params::id::bypass)->load() > 0.5f; // then none of the three is heard
+    if (comparing.load() && playing >= 0 && ! bypassed && now - lastSound.load (std::memory_order_relaxed) < 300)
         cards[(size_t) playing].heard += elapsed;
 
     FoldWatch::Report latest;
@@ -132,7 +145,7 @@ void AssistantController::setGoal (Goal g)
 /** Another question about the same recording. */
 void AssistantController::searchAgain()
 {
-    if (take != nullptr && ! readingReference && (stage == Stage::Ready || stage == Stage::Searching))
+    if (take != nullptr && ! readingReference && stage != Stage::Listening && take->seconds() >= kLeastSeconds - 0.005)
         startSearch();
 }
 
@@ -147,6 +160,7 @@ void AssistantController::listen (bool add)
     }
     if (stage == Stage::Searching)
         cancel();
+    recorder.disarm();
     const bool goOn = add && take != nullptr && std::abs (take->sampleRate - fs) < 0.5 && take->written.load() > 0;
     const int had = goOn ? take->written.load() : 0, room = (int) (kMostSeconds * fs);
     // A new take, also to go on: the planner may still be reading the old one.
@@ -339,7 +353,7 @@ void AssistantController::learnFromChoice()
 
 void AssistantController::keep()
 {
-    if (stage != Stage::Ready || playing < 1)
+    if (stage != Stage::Ready || playing < 1 || trying) // what is being measured may still move a little
         return;
     if (! kept && ! findings.alike)
         learnFromChoice();
@@ -370,6 +384,7 @@ void AssistantController::moveTo (int which, Point p, bool letGo)
 {
     if (stage != Stage::Ready || which < 1 || which > 2 || knowledge == nullptr || findings.nothingToDo || findings.goal == Goal::Repair || trying)
         return;
+    notePlaying();
     const bool wasPlaying = playing == which;
     if (kept)
     {
@@ -425,6 +440,8 @@ void AssistantController::forgetTaste()
 {
     taste.clear();
     tasteRead = true;
+    tasteUnreadable = false; // whatever is written there goes, and what had been set aside too
+    tasteFile().getSiblingFile (kSetAside).deleteFile();
     writeTaste();
 }
 
@@ -433,29 +450,44 @@ juce::File AssistantController::tasteFile()
     return presets::PresetManager::getRootDirectory().getChildFile ("Assistant taste.json");
 }
 
+void AssistantController::pageOpened()
+{
+    if (! tasteRead)
+        readTaste();
+}
+
 void AssistantController::readTaste()
 {
     tasteRead = true;
-    juce::var root;
+    tasteUnreadable = false;
     const auto file = tasteFile();
-    taste.clear();
-    if (! file.existsAsFile() || juce::JSON::parse (file.loadFileAsString(), root).failed() || root.getProperty ("schema", {}).toString() != "zygote-stereo-taste")
+    if (! file.existsAsFile())
+    {
+        taste.clear();
         return;
+    }
+    juce::var root;
+    if (juce::JSON::parse (file.loadFileAsString(), root).failed() || root.getProperty ("schema", {}).toString() != "zygote-stereo-taste")
+    {
+        tasteUnreadable = true; // what is known stays, and the file is not written over
+        return;
+    }
+    taste.clear();
     if (const auto* list = root.getProperty ("choices", {}).getArray())
         for (const auto& v : *list)
         {
             auto place = [&v] (const char* key) {
                 const auto a = v.getProperty (key, {});
-                return a.isArray() && a.size() == 2 ? Point { juce::jlimit (0.0, 1.0, (double) a[0]), juce::jlimit (0.0, 1.0, (double) a[1]) } : Point { -1.0, -1.0 };
+                return a.isArray() && a.size() == 2 ? Point { numberFrom (a[0], 0.0, 1.0, -1.0), numberFrom (a[1], 0.0, 1.0, -1.0) } : Point { -1.0, -1.0 };
             };
             const Point better = place ("preferred"), other = place ("other");
-            if (better.amount < 0.0 || other.amount < 0.0)
+            if (juce::jmin (better.amount, better.character, other.amount, other.character) < 0.0)
                 continue;
             taste.add ({ enumFrom<Goal> (v.getProperty ("goal", 0), kNumGoals), enumFrom<Source> (v.getProperty ("source", 0), 5), (bool) v.getProperty ("mono", true), better, other });
         }
 }
 
-void AssistantController::writeTaste() const
+void AssistantController::writeTaste()
 {
     juce::Array<juce::var> list;
     for (const auto& c : taste.all())
@@ -476,6 +508,9 @@ void AssistantController::writeTaste() const
     const juce::var text (root);
     const auto file = tasteFile();
     file.getParentDirectory().createDirectory();
+    if (tasteUnreadable) // set aside, not lost
+        file.moveFileTo (file.getSiblingFile (kSetAside));
+    tasteUnreadable = false;
     file.replaceWithText (juce::JSON::toString (text));
 }
 
@@ -485,7 +520,7 @@ void AssistantController::startWatching()
     const auto& r = cards[(size_t) juce::jmax (1, playing)].reading;
     {
         const juce::ScopedLock lock (sharedLock);
-        promise.on = true;
+        promise.on = promise.heard = true;
         promise.limitDb = (float) juce::jmax (findings.limits.foldLossDb, r.foldLossDb);
         promise.narrowestDb = (float) findings.original.narrowestDb;
         promise.widestDb = (float) findings.original.widestDb;
@@ -505,6 +540,8 @@ void AssistantController::setWatching (bool on)
         promise.on = on;
         ++promise.number;
     }
+    if (! on && knowledge == nullptr && stage == Stage::Idle)
+        take.reset(); // it was there for the watch
     watchReport = {};
     sendPromise();
 }
@@ -532,12 +569,34 @@ void AssistantController::editorClosed()
         cancel();
     if (kept && stage == Stage::Ready)
     {
-        // Done: the numbers stay, the recording and what was learned from it go.
+        // Done: what was learned from the recording goes. The recording itself stays while the watch is on: it may find a passage to add.
         knowledge.reset();
-        take.reset();
+        if (! promise.on)
+            take.reset();
         stage = Stage::Idle;
         open = false;
     }
+}
+
+/** The settings changed under the proposals, all at once (a session, a program of the host): they speak of something that is gone. */
+void AssistantController::forgetProposals()
+{
+    recorder.disarm();
+    {
+        const juce::ScopedLock lock (jobLock);
+        next = {};
+        answered.reset();
+        stopWork.store (busy.load());
+    }
+    knowledge.reset();
+    take.reset();
+    cards = {};
+    findings = {};
+    open = kept = trying = readingReference = false;
+    playing = -1;
+    round = 0;
+    stage = Stage::Idle;
+    problem = {};
 }
 
 //==================================================================================================
@@ -551,6 +610,7 @@ juce::ValueTree AssistantController::saveState() const
     tree.setProperty ("source", (int) source, nullptr);
     {
         tree.setProperty ("watch", promise.on, nullptr);
+        tree.setProperty ("heard", promise.heard, nullptr);
         tree.setProperty ("limit", promise.limitDb, nullptr);
         tree.setProperty ("narrowest", promise.narrowestDb, nullptr);
         tree.setProperty ("widest", promise.widestDb, nullptr);
@@ -582,6 +642,9 @@ void AssistantController::restoreState (const juce::ValueTree& tree)
 
 void AssistantController::applyState (const juce::ValueTree& tree)
 {
+    notePlaying();
+    if ((open && playing < 0) || stage == Stage::Searching)
+        forgetProposals();
     const juce::ScopedLock lock (sharedLock);
     goal = Goal::Wider;
     source = Source::Auto;
@@ -594,10 +657,12 @@ void AssistantController::applyState (const juce::ValueTree& tree)
         if (tree.isValid())
         {
             promise.on = (bool) tree.getProperty ("watch", false);
-            promise.limitDb = (float) tree.getProperty ("limit", promise.limitDb);
-            promise.narrowestDb = (float) tree.getProperty ("narrowest", promise.narrowestDb);
-            promise.widestDb = (float) tree.getProperty ("widest", promise.widestDb);
-            promise.loudness = (float) tree.getProperty ("loudness", promise.loudness);
+            promise.heard = (bool) tree.getProperty ("heard", false);
+            auto stored = [&tree] (const char* key, float lo, float hi, float otherwise) { return (float) numberFrom (tree.getProperty (key, otherwise), lo, hi, otherwise); };
+            promise.limitDb = stored ("limit", 0.1f, 20.0f, promise.limitDb);
+            promise.narrowestDb = stored ("narrowest", -60.0f, 30.0f, promise.narrowestDb);
+            promise.widestDb = stored ("widest", -60.0f, 30.0f, promise.widestDb);
+            promise.loudness = stored ("loudness", -70.0f, 10.0f, promise.loudness);
         }
     }
     if (tree.isValid())
@@ -608,8 +673,8 @@ void AssistantController::applyState (const juce::ValueTree& tree)
         if (ratios.size() == (int) reference.ratio.size())
         {
             for (int i = 0; i < ratios.size(); ++i)
-                reference.ratio[(size_t) i] = juce::jlimit (0.0, 1.0e3, ratios[i].getDoubleValue());
-            reference.widthDeg = juce::jlimit (0.0, 90.0, (double) tree.getProperty ("referenceWidth", 0.0));
+                reference.ratio[(size_t) i] = numberFrom (ratios[i].getDoubleValue(), 0.0, 1.0e3, 0.0);
+            reference.widthDeg = numberFrom (tree.getProperty ("referenceWidth", 0.0), 0.0, 90.0, 0.0);
             referenceName = tree.getProperty ("referenceName").toString();
             reference.valid = true;
         }
@@ -653,7 +718,7 @@ void AssistantController::submit (Job job)
         progress.store (0.0f);
     }
     if (! isThreadRunning())
-        startThread (Priority::low);
+        startThread (Priority::normal); // at a lower one a busy computer leaves it standing for minutes; audio threads come first anyway
     notify();
 }
 
@@ -678,6 +743,7 @@ void AssistantController::run()
             continue;
         }
         Answer answer;
+        processorLoad.measure(); // from here on: how busy it was before says nothing
         try
         {
             answer = job.kind == Job::Kind::Search ? search (job) : (job.kind == Job::Kind::Try ? tryPoint (job) : readReference (job));
@@ -714,28 +780,29 @@ bool AssistantController::waitForWorker (int milliseconds)
     return true;
 }
 
-/** Jobs of a trial on this thread and up to three helpers. While the computer is busy (a host in the middle of a mix) the helpers step
-    aside: low priority alone does not stop them from sharing a core with an audio thread. */
+/** Jobs of a trial on this thread and up to three helpers: as many as there are idle cores (not logical processors: two of them share
+    one, and an audio thread should not have to), and none when the computer is busy. If it gets busy meanwhile, they finish what they
+    are doing and take nothing else. */
 void AssistantController::runJobs (int count, const std::function<void (int)>& job)
 {
     struct Shared // outlives this call: a helper touches it last
     {
         std::atomic<int> nextJob { 0 }, helpers { 0 };
-        std::atomic<bool> failed { false };
+        std::atomic<bool> failed { false }, crowded { false };
         juce::WaitableEvent finished;
     };
     const auto shared = std::make_shared<Shared>();
-    auto work = [&job, count] (Shared& s, bool mayRest) {
-        ProcessorLoad load;
-        load.measure();
+    auto work = [this, &job, count] (Shared& s, bool helper) {
         try
         {
-            while (! s.failed.load() && ! (mayRest && load.measure() > 0.80))
+            while (! s.failed.load() && ! (helper && s.crowded.load()))
             {
                 const int i = s.nextJob.fetch_add (1);
                 if (i >= count)
                     break;
                 job (i);
+                if (! helper)
+                    s.crowded.store (processorLoad.measure() > 0.80);
             }
         }
         catch (...)
@@ -743,11 +810,12 @@ void AssistantController::runJobs (int count, const std::function<void (int)>& j
             s.failed.store (true); // no memory: nothing may leave a thread of the host's process
         }
     };
-    const int wanted = juce::jlimit (0, 3, juce::jmin (count - 1, juce::SystemStats::getNumCpus() / 3 - 1));
+    const int spare = (int) ((1.0 - processorLoad.measure()) * 0.5 * juce::SystemStats::getNumCpus());
+    const int wanted = juce::jlimit (0, 3, juce::jmin (count - 1, spare - 1));
     for (int i = 0; i < wanted; ++i)
     {
         shared->helpers.fetch_add (1);
-        const bool started = juce::Thread::launch (Priority::low, [shared, &work] {
+        const bool started = juce::Thread::launch (Priority::normal, [shared, &work] {
             work (*shared, true);
             shared->helpers.fetch_sub (1);
             shared->finished.signal();

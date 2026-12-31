@@ -97,13 +97,13 @@ soltanto i controlli del plug-in, e solo quando chiedi di sentire. Non è una re
 | BETTER: NEXT | Questa è la migliore delle due: resta, e l'altra viene sostituita da una nuova. Fino a dieci giri. |
 | Mappa | A sinistra *com'era*, a destra *fino ai limiti*; in verticale il carattere (per una voce: *CLEAN* o *DOUBLED*). Trascina 1 o 2 dove vuoi: ogni punto rispetta i limiti ed è a pari volume. La nuvola viola è dove le tue scelte dicono che ti piacerà. |
 | YOUR TASTE / FORGET | Quante scelte hai fatto finora, e come cancellarle. Stanno in `Documenti\ZYGOTE STEREO\Assistant taste.json`: posti sulla mappa, niente audio. |
-| WATCH | Si accende con KEEP. Mentre il brano va, anche a finestra chiusa, controlla che il fold-down mono non perda più di quanto promesso, e ti dice **a che punto del brano** succede. **HEAR THIS TOO**: suona quel passaggio e premi, viene aggiunto a ciò che era stato ascoltato. **OK**: ho capito, ricomincia a contare. Avvisa soltanto, non corregge. |
+| WATCH | Si accende con KEEP. Mentre il brano va, anche a finestra chiusa, controlla che il fold-down mono non perda più di quanto promesso, e ti dice **a che punto del brano** succede. **HEAR THIS TOO**: suona quel passaggio e premi, viene aggiunto a ciò che era stato ascoltato (in una sessione riaperta la registrazione non c'è più: il pulsante dice *HEAR THIS* e cerca solo su quel passaggio). **OK**: ho capito, ricomincia a contare. Avvisa soltanto, non corregge. |
 
 **Che cosa garantisce.** Sul pezzo ascoltato, che nessun limite è superato: è misurato, non previsto. Sul resto del brano non può: per questo c'è WATCH. Se
 il suono è già ai limiti, o non c'è niente di sbagliato, lo dice e non propone nulla. Non può sapere che cosa è bello: per quello ci sei tu.
 
 Le proposte rimettono a riposo ciò che non serve e lasciano stare guadagno d'ingresso, qualità, Linear Phase, Limiter, Safety Clip e monitor. Non aggiungono
-mai latenza.
+latenza (se hai acceso LINEAR PHASE, anche i crossover che usano sono a fase lineare, con i loro 48 ms).
 
 ### IMAGER
 
@@ -247,7 +247,7 @@ Latenza zero, salvo gli stadi della pagina LOOKAHEAD: allora il plug-in dichiara
 segnale in bypass e il secco del Mix restano allineati. Il costo di CPU dipende dai moduli accesi e dalla qualità: tabelle in
 `docs/benchmarks/CPU.md`.
 
-L'assistente lavora in un thread a bassa priorità e usa meno processore se il computer è occupato. Mentre ascolta, cerca o controlla, il suono resta identico.
+L'assistente cerca per uno o pochi secondi in thread suoi, usando solo i core liberi: se il computer è occupato ne usa uno e ci mette di più. Mentre ascolta, cerca o controlla, il suono resta identico.
 
 ## 7. Limiti noti
 

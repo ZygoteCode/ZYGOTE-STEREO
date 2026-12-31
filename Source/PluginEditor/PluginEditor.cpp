@@ -506,7 +506,9 @@ void ZygoteStereoEditor::refreshFromProcessor()
     if (++nameTick >= 8) // undo, A/B, the assistant and the host change the preset's name too, and any control makes it "modified"
     {
         nameTick = 0;
-        presetBar.update();
+        const juce::ScopedTryLock lock (processor.getRestoreLock());
+        if (lock.isLocked())
+            presetBar.update();
     }
     if (page == Page::Assistant)
         assistantPanel.refresh (processor.getMainBusNumOutputChannels() == 1, processor.getValueTreeState().getRawParameterValue (id::bypass)->load() > 0.5f);

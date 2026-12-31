@@ -20,8 +20,8 @@ namespace zygote
     and to undo a proposal is a preset. Everything heard of one search, however often the user goes from one to the other, is one step
     of undo.
 
-    Threads. The audio thread writes into the recorder and into the watch, and never waits. One thread of low priority searches, with up
-    to three helpers that step aside when the computer is busy. Everything else is the message thread; tick() is called there by the
+    Threads. The audio thread writes into the recorder and into the watch, and never waits. One ordinary thread searches, with up to three
+    helpers if the computer has cores to spare; when it is busy the one thread goes on alone. Everything else is the message thread; tick() is called there by the
     processor's timer, whether or not an editor is open. */
 class AssistantController final : private juce::Thread
 {
@@ -121,6 +121,8 @@ public:
 
     [[nodiscard]] Stage getStage() const noexcept { return stage; }
     [[nodiscard]] double getHeardSeconds() const noexcept;
+    /** There is something to add a passage to. */
+    [[nodiscard]] bool hasRecording() const noexcept { return take != nullptr && take->written.load() > 0; }
     [[nodiscard]] bool isHearing() const noexcept { return recorder.isHearing(); }
     [[nodiscard]] float getProgress() const noexcept { return progress.load (std::memory_order_relaxed); }
     /** The worker is trying a point out (the cards stay as they are meanwhile). */
@@ -130,7 +132,9 @@ public:
     /** Something to tell the user (empty: nothing). */
     [[nodiscard]] juce::String getProblem() const { return problem; }
 
-    /** The editor has closed: the recording goes if it is not needed any more. */
+    /** The page is on the screen: what the user has chosen so far is wanted. */
+    void pageOpened();
+    /** The editor has closed: of a finished comparison only the recording stays, for as long as the watch may want to add to it. */
     void editorClosed();
 
     //============================================================================== any thread but the audio thread
@@ -202,6 +206,7 @@ private:
     void startSearch();
     void searchAgain();
     void backToWhatWas();
+    void forgetProposals();
     void applyState (const juce::ValueTree& tree);
     [[nodiscard]] std::vector<float> valuesOf (const stereo::StereoParameters& settings) const;
     void notePlaying();
@@ -209,7 +214,7 @@ private:
     void startWatching();
     void sendPromise();
     void readTaste();
-    void writeTaste() const;
+    void writeTaste();
     [[nodiscard]] static juce::File tasteFile();
     [[nodiscard]] bool bothHeard() const noexcept { return cards[1].heard >= 1.0 && cards[2].heard >= 1.0; }
 
@@ -233,7 +238,7 @@ private:
     stereo::assistant::SideProfile reference;
     juce::String referenceName;
     stereo::assistant::Taste taste;
-    bool tasteRead = false;
+    bool tasteRead = false, tasteUnreadable = false; // unreadable: the file is there, but it is not one of ours, or damaged
     juce::uint32 lastTick = 0;
     stereo::assistant::FoldWatch::Promise promise;
     stereo::assistant::FoldWatch::Report watchReport;
@@ -243,6 +248,7 @@ private:
     Job next;
     std::unique_ptr<Answer> answered;
     std::atomic<bool> stopWork { false }, busy { false };
+    ProcessorLoad processorLoad; // the worker only
     std::atomic<float> progress { 0.0f };
     std::atomic<double> sampleRate { 0.0 };
 

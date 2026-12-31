@@ -22,6 +22,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void visibilityChanged() override;
     juce::String getTooltip() override;
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
@@ -58,6 +59,7 @@ private:
     bool forgetArmed = false;    // the button asks once more
     juce::uint32 forgetTime = 0;
     bool mono = false, silent = false; // as refresh() was told
+    int shownSource = -1, shownGoal = -1; // last written into the two boxes: they are written only when the controller has changed its mind
     juce::String seen;           // what is on the screen, to repaint only when it changes
 };
 

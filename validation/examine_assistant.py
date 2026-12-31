@@ -293,11 +293,12 @@ def part_repair() -> None:
             p = d["proposals"][0] if d.get("proposals") else None
             return {"file": j[0], "defect": j[1], "found": [names[f["fault"]] for f in p["faults"]] if p else [], "gap": [d["input"]["gap"], p["reading"]["gap"] if p else d["input"]["gap"]],
                     "centre": [d["input"]["centre"], p["reading"]["centre"] if p else d["input"]["centre"], d["input"]["centreShare"]], "side": [d["input"]["side"][0], p["reading"]["side"][0] if p else d["input"]["side"][0]],
-                    "narrow": d["facts"]["narrow"], "bass": d["facts"]["level"][0]}
+                    "narrow": d["facts"]["narrow"], "bass": d["facts"]["level"][0], "within": p["within"] if p else 1}
 
         res = every(go, jobs)
     save("repair", res)
     healthy = {r["file"]: r for r in res if r["defect"] == "healthy"}
+    print(f"{sum(bool(r['found']) for r in res)} corrections proposed, {sum(bool(r['found']) and not r['within'] for r in res)} of them over a limit")
     print(f"{len(healthy)} mixes as they are: " + ", ".join(f"{n} in {sum(n in r['found'] for r in healthy.values())}" for n in names) + f"; nothing wrong in {sum(not r['found'] for r in healthy.values())}")
     for d in ("polarity", "phase", "balance", "bass"):
         q = [r for r in res if r["defect"] == d and d not in healthy[r["file"]]["found"] and not healthy[r["file"]]["narrow"]]

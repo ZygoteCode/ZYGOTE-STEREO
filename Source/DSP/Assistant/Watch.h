@@ -22,6 +22,7 @@ public:
     {
         bool on = false;
         float limitDb = 1.0f;                              // of the loss over three seconds
+        bool heard = false;                                // the range below comes from a recording; without one nothing is wider or narrower than it
         float narrowestDb = -60.0f, widestDb = -60.0f;     // side against mid of the input, as loudness, over three seconds
         float loudness = -20.0f;                           // LUFS; passages 12 LU quieter are not judged
         int number = 0;                                    // a new number starts the count again
@@ -95,6 +96,7 @@ public:
 
 private:
     static constexpr int kRing = 30; // three seconds
+    static constexpr float kMono = -25.0f;
 
     void restart() noexcept
     {
@@ -147,8 +149,9 @@ private:
         const double gapIn = gapDb (mean[0], mean[1]), gapOut = gapDb (mean[2], mean[3]);
         report.lossDb = (float) (gapIn - gapOut);
         report.sideDb = (float) std::clamp (10.0 * std::log10 (std::max (1.0e-6, mean[0] / (mean[1] + 1.0e-15) - 1.0)), -60.0, 30.0);
-        report.unheardDb = report.sideDb > promise.widestDb + 1.0f ? report.sideDb - promise.widestDb
-                           : (report.sideDb < promise.narrowestDb - 1.0f ? report.sideDb - promise.narrowestDb : 0.0f);
+        // Under -25 dB a side is not heard: all mono, however little there is.
+        const float side = std::max (kMono, report.sideDb), widest = std::max (kMono, promise.widestDb), narrowest = std::max (kMono, promise.narrowestDb);
+        report.unheardDb = ! promise.heard ? 0.0f : (side > widest + 1.0f ? side - widest : (side < narrowest - 1.0f ? side - narrowest : 0.0f));
 
         // Half a second beyond the limit makes a passage, two seconds within it end the passage.
         const bool over = report.lossDb > promise.limitDb + kTolerance;

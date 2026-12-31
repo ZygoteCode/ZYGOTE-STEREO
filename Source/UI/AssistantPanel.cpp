@@ -128,7 +128,6 @@ AssistantPanel::AssistantPanel (AssistantController& c) : assistant (c)
     };
     watch.setTooltip ("Goes on checking the mono fold-down while the song plays, also with this window closed, against what was promised on the part that was heard.");
     watch.onClick = [this] { assistant.setWatching (watch.getToggleState()); refresh(); };
-    hearThis.setTooltip ("Play that part and press: it is added to what was heard, and the search starts again on both.");
     hearThis.onClick = [this] { assistant.listen (true); refresh(); };
     fine.setTooltip ("Understood: starts counting again.");
     fine.onClick = [this] { assistant.acknowledgeWatch(); refresh(); };
@@ -174,6 +173,12 @@ void AssistantPanel::filesDropped (const juce::StringArray& files, int, int)
     refresh();
 }
 
+void AssistantPanel::visibilityChanged()
+{
+    if (isVisible())
+        assistant.pageOpened();
+}
+
 //==================================================================================================
 void AssistantPanel::refresh (bool monoOutput, bool bypassed)
 {
@@ -181,8 +186,17 @@ void AssistantPanel::refresh (bool monoOutput, bool bypassed)
     silent = bypassed;
     const auto stage = assistant.getStage();
     const bool ready = stage == Stage::Ready, listening = stage == Stage::Listening, searching = stage == Stage::Searching;
-    source.setSelectedId ((int) assistant.getSource() + 1, juce::dontSendNotification);
-    goal.setSelectedId ((int) assistant.getGoal() + 1, juce::dontSendNotification);
+    // Only when it has changed: a choice just made by the user reaches the controller a moment later, and must not be written over.
+    if (shownSource != (int) assistant.getSource())
+    {
+        shownSource = (int) assistant.getSource();
+        source.setSelectedId (shownSource + 1, juce::dontSendNotification);
+    }
+    if (shownGoal != (int) assistant.getGoal())
+    {
+        shownGoal = (int) assistant.getGoal();
+        goal.setSelectedId (shownGoal + 1, juce::dontSendNotification);
+    }
     const double heard = assistant.getHeardSeconds();
     if (listening)
         mainButton.setButtonText (assistant.canPropose() ? "PROPOSE NOW" : "LISTENING...");
@@ -199,7 +213,7 @@ void AssistantPanel::refresh (bool monoOutput, bool bypassed)
         const bool offered = ready && ! assistant.getFindings().nothingToDo && assistant.getCard (i + 1).valid;
         const bool here = offered && assistant.getPlaying() == i + 1;
         keep[(size_t) i].setVisible (offered);
-        keep[(size_t) i].setEnabled (! (assistant.isKept() && here));
+        keep[(size_t) i].setEnabled (! (assistant.isKept() && here) && ! assistant.isTrying());
         keep[(size_t) i].setButtonText (assistant.isKept() && here ? "KEPT" : "KEEP");
         refine[(size_t) i].setVisible (offered && assistant.getFindings().goal != Goal::Repair);
         refine[(size_t) i].setEnabled (here && assistant.canRefine());
@@ -213,6 +227,10 @@ void AssistantPanel::refresh (bool monoOutput, bool bypassed)
     watch.setToggleState (watching, juce::dontSendNotification);
     const bool news = watching && (report.passages > 0 || std::abs (report.unheardDb) > 3.0f);
     hearThis.setVisible (news && ! listening && ! searching);
+    const bool more = assistant.hasRecording();
+    hearThis.setButtonText (more ? "HEAR THIS TOO" : "HEAR THIS");
+    hearThis.setTooltip (more ? "Play that part and press: it is added to what was heard, and the search starts again on both."
+                              : "Play that part and press: the search starts on it. What was heard before was not kept with the session.");
     fine.setVisible (watching && report.passages > 0);
 
     // Everything that is drawn, in one string: nothing new, no repaint.
@@ -291,7 +309,8 @@ juce::StringArray AssistantPanel::linesOf (int card) const
     lines.add ("Colour\t" + number (r.colourDb) + " dB");
     if (f.facts.onsetsPerSecond > 0.5 && r.attackDb > -59.0)
         lines.add ("Attacks, side\t" + juce::String (juce::roundToInt (r.attackDb)) + " dB");
-    lines.add ("Peak\t" + number (r.truePeakDb) + " dBTP");
+    if (c.measured) // paper knows nothing about peaks
+        lines.add ("Peak\t" + number (r.truePeakDb) + " dBTP");
     return lines;
 }
 
@@ -344,6 +363,7 @@ juce::String AssistantPanel::watchText() const
     const auto& p = assistant.getPromise();
     if (! p.on)
         return "Off: after KEEP it goes on checking the mono fold-down while the song plays.";
+    const char* word = p.heard ? "promised " : "limit ";
     if (r.passages > 0)
     {
         juce::String s;
@@ -351,18 +371,17 @@ juce::String AssistantPanel::watchText() const
             s << "At " << clock (r.worstAt) << " a part loses ";
         else
             s << "A part lost ";
-        s << number (r.worstDb) << " dB in mono (promised " << number (p.limitDb) << ")";
+        s << number (r.worstDb) << " dB in mono (" << word << number (p.limitDb) << ")";
         if (r.passages > 1)
-            s << ", and " << r.passages - 1 << (r.passages == 2 ? " more part." : " more parts.");
-        else
-            s << ".";
+            s << ", " << r.passages << " times so far"; // a passage played again counts again
+        s << ".";
         return s;
     }
     if (std::abs (r.unheardDb) > 3.0f)
         return "This part is " + juce::String (juce::roundToInt (std::abs (r.unheardDb))) + (r.unheardDb > 0.0f ? " dB wider" : " dB narrower") + " than what was heard.";
     if (! r.ready)
-        return r.watched > 1.0 ? "Watching. " + clock (r.watched) + " checked, all within the promise." : juce::String ("Watching: waits for sound.");
-    return "Now " + number (juce::jmax (0.0f, r.lossDb)) + " dB lost in mono, promised " + number (p.limitDb) + ". " + clock (r.watched) + " checked.";
+        return r.watched > 1.0 ? "Watching. " + clock (r.watched) + " checked, all within " + (p.heard ? "the promise." : "the limit.") : juce::String ("Watching: waits for sound.");
+    return "Now " + number (juce::jmax (0.0f, r.lossDb)) + " dB lost in mono, " + word + number (p.limitDb) + ". " + clock (r.watched) + " checked.";
 }
 
 //==================================================================================================
@@ -430,10 +449,10 @@ void AssistantPanel::mouseUp (const juce::MouseEvent& e)
 juce::String AssistantPanel::getTooltip()
 {
     const auto p = getMouseXYRelative().toFloat();
-    if (cardArea[0].contains (p))
+    if (cardArea[0].contains (p) && assistant.getStage() == Stage::Ready)
         return "The settings that were there before, measured on the same recording. Click to go back to them.";
     for (int i = 1; i < 3; ++i)
-        if (cardArea[(size_t) i].contains (p) && assistant.getCard (i).valid)
+        if (cardArea[(size_t) i].contains (p) && assistant.getCard (i).valid && assistant.getStage() == Stage::Ready)
         {
             const auto& c = assistant.getCard (i);
             juce::String s ("Click to listen: as loud as the settings that were there before. ");
@@ -642,7 +661,7 @@ void AssistantPanel::paintCard (juce::Graphics& g, int card, juce::Rectangle<flo
         return;
     }
     {
-        juce::String state = playing ? "PLAYING" : "CLICK TO LISTEN";
+        juce::String state = playing ? "PLAYING" : (stage == Stage::Ready ? "CLICK TO LISTEN" : "");
         const bool over = card > 0 && c.measured && ! c.within;
         if (assistant.isTrying() && ! c.measured && card > 0)
             state = "MEASURING...";

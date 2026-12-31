@@ -46,7 +46,7 @@ M = M_0 + Σ a_k M_k      E|M|² = Σ_ij a_i a_j E[M_i M_j]       (e lo stesso p
 è lineare, è rifatta sulla carta come nel motore: stessi filtri a 12 dB per ottava, potenze lisciate su 50 ms, discesa 20 ms, risalita 250 ms,
 niente intervento 50 dB sotto il tutto.
 
-Sul materiale di sviluppo la larghezza misurata dista da quella calcolata 0,008 gradi in mediana e 0,46 al massimo (360 proposte). Il resto lo
+Su 110 registrazioni mai usate per il progetto la larghezza misurata dista da quella calcolata 0,010 gradi in mediana e 0,54 al massimo (440 proposte). Il resto lo
 corregge la prova vera (capitolo 5).
 
 ## 3. Le grandezze (`Reading`)
@@ -84,7 +84,7 @@ qui le prime due colonne; le altre sono scelte nostre, tarate su registrazioni d
 - La **guardia per banda** resta accesa come rete per le sorgenti stereo: non deve lavorare per più di un quarto dei momenti forti, né
   togliere più di 1,5 dB del side di partenza per più del 5 %. Il suo pavimento è il più alto fra quelli che lasciano quasi tutto lo spazio.
 - I **doppi** cambiano da una volta all'altra (circa 0,1 dB di perdita in mono): la ricerca si tiene 0,15 dB di margine.
-- Latenza: nessuna proposta ne aggiunge.
+- Latenza: nessuna proposta ne aggiunge. Se l'utente ha acceso Linear Phase, anche i crossover delle proposte sono a fase lineare (48 ms ciascuno).
 
 ## 5. La ricerca (`Planner`)
 
@@ -111,7 +111,8 @@ estremo non c'è spazio, l'asse comincia dove ce n'è.
 realizzano. È ciò che si vede mentre si trascina un punto.
 
 **Con il motore** (`tryOut`): si suona, si misura, si corregge. La differenza fra carta e misura entra nella domanda successiva; quando si
-conoscono una forza dentro i limiti e una fuori, si va per interpolazione fra le due. In media 1–3 prove per proposta. Vince chi rispetta i
+conoscono una forza dentro i limiti e una fuori, si va per interpolazione fra le due. Di solito basta una prova per proposta (1,1 in media su 90
+registrazioni, 5 al massimo); in tutto una ricerca fa suonare il motore circa 7 volte. Vince chi rispetta i
 limiti; a parità, chi è più vicino al punto chiesto. Alla fine il guadagno d'uscita (passi di 0,1 dB) porta la proposta **alla stessa loudness
 delle impostazioni di prima**; se il Limiter o il Safety Clip dell'utente sono accesi, si cerca senza e l'ultima parola è con loro.
 
@@ -158,8 +159,8 @@ si gira, e la proposta è una.
 | mix | energia dai bassi agli acuti |
 | strumento | il resto |
 
-Mono vuol dire side sotto −20 dB. Sbaglia in circa un caso su cinque sulle tracce singole di un mix; nel dubbio dice *mix*, che ha i limiti
-più severi. Il risultato è scritto nella riga di stato e si può correggere: la ricerca riparte sullo stesso pezzo.
+Mono vuol dire side sotto −20 dB. Su 138 registrazioni nuove ne riconosce 106: quasi sempre voci, batterie e bassi, meno i mix e gli strumenti a banda piena. Nel dubbio
+dice *mix*, che ha i limiti più severi. Il risultato è scritto nella riga di stato e si può correggere: la ricerca riparte sullo stesso pezzo.
 
 ## 9. Il gusto (Taste)
 
@@ -178,6 +179,7 @@ estremi significano altro. In simulazione, con 300 ascoltatori che a volte si co
 
 Una scelta conta solo se **entrambe** le proposte sono state ascoltate per almeno un secondo di suono. Il file è
 `Documenti\ZYGOTE STEREO\Assistant taste.json`: posti sulla mappa, sorgente e obiettivo, al massimo 400 scelte, niente audio e niente nomi. *FORGET* lo svuota.
+Se il file è danneggiato non viene sovrascritto: è messo da parte con un altro nome.
 
 ## 10. Mentre suona (While it plays)
 
@@ -185,12 +187,15 @@ Una scelta conta solo se **entrambe** le proposte sono state ascoltate per almen
 stereo resta nel fold-down, in uscita contro l'ingresso, con la pesatura K. Dice qualcosa quando la perdita supera la promessa di 0,3 dB per mezzo
 secondo; due secondi dentro chiudono il passaggio; i momenti 12 LU più piani del pezzo ascoltato non si giudicano. Avvisa anche se arriva un
 suono più largo o più stretto di 3 dB di tutto ciò che era stato ascoltato: *HEAR THIS TOO* lo aggiunge (almeno 3 s, 90 in tutto) e ricerca su
-entrambi. Funziona con la finestra chiusa e la promessa è salvata con la sessione. Non corregge mai: quello è ASCE *Auto*.
+entrambi. Sotto −25 dB un side non conta: è mono. La registrazione resta in memoria finché la sorveglianza è accesa, anche a finestra chiusa, e non si salva: in
+una sessione riaperta il pulsante diventa *HEAR THIS* e la ricerca riparte su quel passaggio solo. Funziona con la finestra chiusa e la promessa è salvata con la sessione. Non corregge mai: quello è ASCE *Auto*.
 
 ## 11. Thread, sessione, annulla
 
-- Un thread a bassa priorità cerca, con al massimo tre aiutanti che si fanno da parte quando il processore è sopra l'80 %.
-- *CANCEL*, un'altra domanda o la chiusura dell'host fermano la ricerca entro pochi millisecondi; le proposte di prima restano.
+- Cerca un thread normale, con al massimo tre aiutanti: tanti quanti sono i core liberi, nessuno sopra l'80 % di carico. A priorità più bassa un computer
+  occupato lo lascerebbe fermo per minuti; i thread audio passano comunque davanti.
+- *CANCEL*, un'altra domanda o la chiusura dell'host fermano la ricerca in circa un decimo di secondo; le proposte di prima restano.
+- Una sessione caricata sopra (o un programma dell'host) chiude il confronto: le proposte parlavano di impostazioni che non ci sono più.
 - Tutto ciò che si ascolta di una ricerca, anche andando avanti e indietro, è **un solo passo di annulla**; tornare a *BEFORE* lo toglie.
 - Nella sessione c'è un elemento `<Assistant>` in più (obiettivo, sorgente, larghezze del riferimento, promessa) che la 0.3.0 ignora. Nessun
   parametro nuovo per l'host, nessun cambiamento nei preset.

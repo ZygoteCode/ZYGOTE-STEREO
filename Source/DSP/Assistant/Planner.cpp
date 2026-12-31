@@ -589,14 +589,19 @@ struct Planner::Work
     }
 
     /** Does the image keep its limits? Not asked about the colour: a repair changes it on purpose, and that of a clip is the user's. */
-    [[nodiscard]] bool imageHolds (const Reading& r) const
+    [[nodiscard]] bool imageHolds (Reading r) const
     {
+        if (way == Way::Mend)
+            r.guardShare = 0.0; // there the guard is the cure
         Excess e = excessOf (r);
         for (Bound b : { Bound::Attack, Bound::Colour, Bound::FoldColour })
             e[(std::size_t) b] = -1.0e6;
         Bound which = Bound::None;
         return Reader::worst (e, which) <= 0.05;
     }
+
+    /** Nobody waits for the answer any more. Only for the worker: sketch() may be asked at any time. */
+    [[nodiscard]] bool stopped() const noexcept { return rq.cancel != nullptr && rq.cancel->load (std::memory_order_relaxed); }
 
     [[nodiscard]] double wantedLoudness() const noexcept { return before.loudness > -70.0 ? before.loudness : original.loudness; }
     [[nodiscard]] static double outputGain (double db) noexcept { return clamp (std::round (10.0 * db) / 10.0, -24.0, 24.0); }
@@ -699,7 +704,7 @@ void Planner::Work::chooseFloor()
         return;
     const std::array<double, 4> places { limits.correlation, limits.correlation - 0.2, limits.correlation - 0.4, std::min (limits.correlation - 0.6, original.lowestCorrelation - 0.02) };
     std::array<double, 4> room {};
-    for (std::size_t i = 0; i < places.size(); ++i)
+    for (std::size_t i = 0; i < places.size() && ! stopped(); ++i)
     {
         guardFloor = std::max (-0.95, places[i]);
         for (double c : { 0.0, 1.0 })
@@ -726,7 +731,7 @@ void Planner::Work::chooseBlend()
         return;
     constexpr int places = 5;
     std::array<double, places> room {};
-    for (int i = 0; i < places; ++i)
+    for (int i = 0; i < places && ! stopped(); ++i)
     {
         blendFrom = blendTo = (double) i / (places - 1);
         Bound unused = Bound::None;
@@ -759,7 +764,7 @@ int Planner::Work::cheapest (int first, int count) const
     };
     double common = 90.0, furthest = 0.0;
     std::array<double, kMaxSignals> reach {}; // width at the first limit, or at the end of the control
-    for (int k = first; k < first + count; ++k)
+    for (int k = first; k < first + count && ! stopped(); ++k)
     {
         const double most = parts[(std::size_t) (k - 1)].most;
         Bound which = Bound::None;
@@ -1172,6 +1177,8 @@ bool Planner::prepare (Request request)
         {
             w.chooseFloor();
             w.chooseBlend();
+            if (w.stopped())
+                return false;
             // Already as far as the limits allow, whichever way it goes?
             Bound b;
             double room = 0.0;
